@@ -1,0 +1,75 @@
+/* Shared optics: one sky, one body of water, one light model. Needs palette constants. */
+uniform float uTime, uEnergy; uniform vec3 uSun, uSunW;
+uniform sampler2D uNoise, uCaustic, uShadow; uniform mat4 uShadowM;
+uniform vec4 uPulse[4], uPulseC[4], uBlob[10];
+
+vec3 sky(vec3 d){
+  float h = max(d.y, 0.);
+  vec3 c = mix(vec3(.62, .84, .92), vec3(.105, .33, .62), pow(h, .5));
+  c = mix(c, vec3(.92, .88, .74), .42 * exp(-h * 9.));
+  vec2 q = d.xz / (h + .16);
+  float n = texture(uNoise, q * .055 + uTime * .0006).r * .62 + texture(uNoise, q * .17 - uTime * .0009).r * .38;
+  float n2 = texture(uNoise, q * .055 + uSun.xz * .012 + uTime * .0006).r;
+  float cl = smoothstep(.485, .66, n + .05 * exp(-h * 5.)) * smoothstep(.01, .10, h);
+  c = mix(c, mix(vec3(.66, .76, .84), vec3(1.12, 1.08, 1.), clamp(.62 + (n - n2) * 4.5, 0., 1.)), cl * .92);
+  float s = max(dot(d, uSun), 0.);
+  return c + vec3(1., .82, .52) * (.32 * pow(s, 9.) + .5 * pow(s, 80.)) + vec3(1., .94, .8) * 26. * smoothstep(.99935, .9997, s);
+}
+
+float waterLen(vec3 p, vec3 c){
+  float L = distance(p, c); if (c.y <= 0. && p.y <= 0.) return L; if (c.y > 0. && p.y > 0.) return 0.;
+  float t = abs(p.y) / (abs(p.y) + abs(c.y) + 1e-4); return L * (p.y < 0. ? t : 1. - t);
+}
+/* In-scattered light looking along d from a given depth. */
+vec3 waterCol(vec3 d, float depth){
+  float up = d.y * .5 + .5;
+  vec3 c = mix(ABYSS * .9, PELAGIC * 1.25, smoothstep(.0, .5, up)); c = mix(c, SURF * .78, smoothstep(.42, .95, up));
+  float s = max(dot(d, uSunW), 0.); c += SURF * .55 * pow(s, 3.5) + mix(SURF, FOAM, .5) * .55 * pow(s, 22.);
+  return c * mix(1.06, .42, smoothstep(5., 60., depth)) * (1. + uEnergy * .16);
+}
+vec3 submerge(vec3 col, vec3 wp){
+  float L = waterLen(wp, cameraPosition); vec3 d = normalize(wp - cameraPosition);
+  if (cameraPosition.y > 0.) {
+    vec3 T = exp(-L * vec3(.115, .042, .036)); vec3 c = mix(SURF * .62, PELAGIC * .9, smoothstep(5., 34., -wp.y)); col = mix(c, col, T);
+    if (wp.y > -.5) col = mix(sky(normalize(vec3(d.x, .05, d.z))) * .92, col, exp(-distance(wp, cameraPosition) * .0016));
+    return col;
+  }
+  vec3 T = exp(-L * vec3(.038, .0225, .0200)); return col * T + waterCol(d, max(0., -cameraPosition.y)) * (1. - T);
+}
+float caustic(vec3 wp, float lod){
+  vec2 q = wp.xz - uSunW.xz / uSunW.y * wp.y;
+  float a = texture(uCaustic, q * .17, lod).r, b = texture(uCaustic, vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) * .215 + .37, lod).r;
+  float n = min(a, b); return (n * n * 2.6 + n * 1.0 + a * .22) * mix(1., .35, smoothstep(9., 34., -wp.y)) * smoothstep(.2, -1.2, wp.y);
+}
+float shadowAt(vec3 wp, vec3 N){
+  float s = 1.;
+#ifndef NO_SHADOW
+  vec4 q = uShadowM * vec4(wp + N * .22, 1.); vec3 u = q.xyz * .5 + .5;
+  if (u.x > .004 && u.y > .004 && u.x < .996 && u.y < .996 && u.z < 1.) { float a = 0.; for (int i = 0; i < 6; i++) { float t = float(i) * 1.047 + .4; a += step(u.z - .0022, texture(uShadow, u.xy + vec2(cos(t), sin(t)) * (i % 2 == 0 ? .0011 : .0021)).r); } s = mix(.14, 1., a / 6.); }
+#endif
+  return s;
+}
+float blobShadow(vec3 wp){
+  float s = 1.;
+  for (int i = 0; i < 10; i++) { vec4 b = uBlob[i]; if (b.w <= 0.) continue; float h = b.y - wp.y; if (h < 0.) continue; vec2 c = b.xz - uSunW.xz / uSunW.y * h; float r = b.w + h * .05, d = length(wp.xz - c) / r; s *= 1. - .62 * (b.w / r) * smoothstep(1., .25, d) * exp(-h * .06); }
+  return s;
+}
+/* gloss 0..1, sss = light bleeding through thin tissue */
+vec3 light(vec3 alb, vec3 N, vec3 V, vec3 wp, float gloss, float sss, float sh, float ao){
+  float depth = max(-wp.y, 0.); vec3 c;
+  if (wp.y > -.02) {
+    vec3 L = uSun; float nl = max(dot(N, L), 0.); vec3 H = normalize(L + V); float F = pow(1. - max(dot(N, V), 0.), 5.);
+    c = alb * (vec3(1.55, 1.42, 1.2) * nl * mix(sh, 1., .3) + mix(vec3(.22, .30, .30), vec3(.40, .56, .72), N.y * .5 + .5) * ao + sss * vec3(.5, .42, .3) * max(dot(-V, L), 0.));
+    c += gloss * (sky(reflect(-V, N)) * (.05 + .75 * F) + vec3(1., .94, .82) * pow(max(dot(N, H), 0.), 180.) * 5.);
+  } else {
+    vec3 at = exp(-depth * vec3(.017, .011, .010)); vec3 L = uSunW; float nl = dot(N, L); float wrap = max((nl + sss * .5) / (1. + sss * .5), 0.);
+    float k = caustic(wp, 0.) ; vec3 sun = vec3(1.62, 1.36, 1.00) * at * sh;
+    vec3 amb = mix(mix(PELAGIC * 1.3, SAND * .34, exp(-depth * .05)), mix(SURF, FOAM, .52) * .80, N.y * .5 + .5) * at * (.72 + .28 * sh);
+    c = alb * (sun * wrap * (.40 + k * 2.3 * (.4 + .6 * clamp(N.y + .3, 0., 1.))) + amb * ao);
+    c += alb * SURF * sss * .6 * pow(max(dot(-V, L), 0.), 2.) * sh;
+    vec3 H = normalize(L + V); float F = pow(1. - max(dot(N, V), 0.), 4.);
+    c += gloss * (vec3(1., .97, .88) * at * sh * (pow(max(dot(N, H), 0.), 60.) * .55 + pow(max(dot(N, H), 0.), 320.) * 1.6) * (.5 + k) + waterCol(reflect(-V, N), depth) * (.06 + .55 * F));
+  }
+  for (int i = 0; i < 4; i++) { vec4 p = uPulse[i]; if (p.w < 0.) continue; float d = distance(wp, p.xyz) - p.w, w = .10 * p.w + .14; float b = exp(-d * d / (w * w)) + .16 * smoothstep(0., -w * 5., d) * smoothstep(-w * 22., -w * 3., d); c += uPulseC[i].rgb * uPulseC[i].a * b * (.22 + alb * .8) * (.45 + .55 * max(dot(N, normalize(p.xyz - wp)), 0.)); }
+  return c;
+}

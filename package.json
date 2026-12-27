@@ -1,0 +1,23 @@
+{
+  "name": "echotide-dolphin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ECHOTIDE — A BBC Blue Planet 3D dolphin & continuous multi-scale ocean game built with Three.js/WebGL2 shaders and procedural Web Audio.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
