@@ -1,3 +1,6 @@
+import { SPECIMEN } from '../core/genome';
+import { beastSkin } from '../eras/beastSkin';
+import { chimera } from '../eras/chimera';
 import { Mesh, Vector4, type BufferGeometry, type ShaderMaterial } from 'three';
 import { noise3 } from '../core/math';
 import { seaMaterial, usePart } from '../core/materials';
@@ -111,7 +114,7 @@ function crabGeo() {
 }
 
 // ------------------------------------------------------------------ skins
-const SKIN: Record<OceanForm, SkinDef> = { ...WILD_SKIN, ...CEPH_SKIN,
+const SKIN: Record<Exclude<OceanForm, 'custom'>, SkinDef> = { ...WILD_SKIN, ...CEPH_SKIN,
   dolphin: { shadow: 0.55,
     local: `${flap('p.y -= s * s * .10 * sin(uSwim.x + 1.2) * uSwim.y * 4. + s * .05 * uSwim.w * aPart.w; p.z += s * .03 * uSwim.w * aPart.w;')} if (aPart.x > 2.5 && aPart.x < 3.5) { float a = -.62 * uSwim.y * 6. * cos(uSwim.x - 5.1) ; a = clamp(a, -.6, .6); float dz = p.z - 1.05; p.y += -dz * sin(a) * .9; p.y -= abs(p.x) * abs(p.x) * .5 * sin(uSwim.x - 6.) * uSwim.y * 4.; n.z += sin(a) * n.y; } ${spine(-1.27, 2.4, 'y', '3.4', '.62')}`,
     frag: `float z = vO.z, y = vO.y, nz = texture(uNoise, vO.zy * .7).r - .5; float cape = smoothstep(-.02, .07, y - (.085 + .05 * sin(z * 3.2 + .6) - .05 * smoothstep(.0, .9, z)) + nz * .03); float belly = smoothstep(.015, -.06, y + .085 + .045 * sin(z * 2.6 + .4) + .055 * smoothstep(.15, .9, z) + nz * .02);
@@ -158,10 +161,11 @@ const SKIN: Record<OceanForm, SkinDef> = { ...WILD_SKIN, ...CEPH_SKIN,
 };
 
 const cache = new Map<OceanForm, BufferGeometry>();
-const BUILD: Record<OceanForm, () => BufferGeometry> = { ...WILD_GEO, ...CEPH_GEO, dolphin: dolphinGeo, whale: whaleGeo, manta: mantaGeo, turtle: turtleGeo, fish: () => fishGeo(true), crab: crabGeo };
+const BUILD: Record<Exclude<OceanForm, 'custom'>, () => BufferGeometry> = { ...WILD_GEO, ...CEPH_GEO, dolphin: dolphinGeo, whale: whaleGeo, manta: mantaGeo, turtle: turtleGeo, fish: () => fishGeo(true), crab: crabGeo };
 export interface Skin { mesh: Mesh<BufferGeometry, ShaderMaterial>; swim: Vector4; act: Vector4; dir: Vector4; shadow: number }
 
 export function makeSkin(form: OceanForm): Skin {
+  if (form === 'custom') { const M = chimera(SPECIMEN.genome); return beastSkin(M.geo, M.bones, M.unit, M.look, 'sea'); }
   let g = cache.get(form); if (!g) cache.set(form, (g = BUILD[form]()));
   const swim = new Vector4(0, 0.1, 0, 0), act = new Vector4(), dir = new Vector4(1, 0, 0, 0), s = SKIN[form];
   const m = usePart(seaMaterial({ uniforms: { uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uPal: PLUMAGE.uPal, uTail: PLUMAGE.uTail }, vhead: `${HEAD} uniform vec4 uDir; varying float vBend; uniform float uTail; varying float vTop; ${form === 'crab' ? 'attribute vec3 aPivA, aPivB;' : ''}`, fhead: 'uniform vec4 uSwim, uDir; varying float vBend; uniform vec4 uAct; uniform vec3 uPal[7]; uniform float uTail; varying float vTop;', local: `vTop = normal.y; vBend = 0.; ${s.local}`, frag: `${s.frag} ${form === 'crab' || form in CEPH_SKIN ? '' : WET} ${AURA}`, transparent: s.clear })); if (s.clear) m.depthWrite = true;

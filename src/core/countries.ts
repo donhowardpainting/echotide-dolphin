@@ -24,7 +24,10 @@ export interface Country {
   butterfly: [deep: string, bright: string];
 }
 
-export const FAUNA: Record<OceanForm, number> = { dolphin: 3, whale: 1, manta: 3, turtle: 3, fish: 5, crab: 16, orca: 3, shark: 2, bird: 4, butterfly: 5, dragonfly: 3, octopus: 3, squid: 3, 'giant-squid': 1 };
+/** The part of a country that light, water and land shaders read. The other eras have one of these too. */
+export type Climate = Pick<Country, 'water' | 'light' | 'sky' | 'land'>;
+
+export const FAUNA: Record<OceanForm, number> = { dolphin: 3, whale: 1, manta: 3, turtle: 3, fish: 5, crab: 16, orca: 3, shark: 2, bird: 4, butterfly: 5, dragonfly: 3, octopus: 3, squid: 3, 'giant-squid': 1, custom: 0 };
 
 export const COUNTRIES: Record<CountryId, Country> = {
   bahamas: {

@@ -11,7 +11,7 @@ export interface SeaMat {
   /** GLSL before main() in each stage. */ vhead?: string; fhead?: string;
   /** Edits `p`, `n` in object space / `w` in world space. */ local?: string; world?: string;
   /** Edits alb, N, gloss, sss, ao, emis, alpha. In scope: vW, vO (object position), vUv, vPart, vTint, V. */ frag?: string;
-  uniforms?: Record<string, IUniform>; side?: Side; transparent?: boolean; additive?: boolean; noShadow?: boolean; noFog?: boolean;
+  uniforms?: Record<string, IUniform>; side?: Side; transparent?: boolean; additive?: boolean; noShadow?: boolean; noFog?: boolean; /** GLSL expression over `c` and `vW` that replaces the sea's own fog. */ fog?: string;
 }
 
 /** One light model for every solid thing in the sea; each species only describes its shape and skin. */
@@ -43,7 +43,7 @@ void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vW); ${(o.si
   vec3 alb = vec3(.5), emis = vec3(0.); float gloss = .15, sss = 0., ao = 1., alpha = 1.;
   { ${o.frag ?? ''} }
   float sh = shadowAt(vW, N); vec3 c = light(alb, N, V, vW, gloss, sss, sh, ao) + emis;
-  gl_FragColor = vec4(${o.noFog ? 'c' : 'submerge(c, vW)'}, alpha); }`,
+  gl_FragColor = vec4(${o.fog ?? (o.noFog ? 'c' : 'submerge(c, vW)')}, alpha); }`,
   });
 }
 export const usePart = (m: ShaderMaterial) => { m.defines.HAS_PART = ''; return m; };

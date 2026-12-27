@@ -1,6 +1,6 @@
 # ECHOTIDE
 
-Become anything, from a star to an atom. You open mid-swim as a dolphin over a sunlit reef; get close to a creature, press `E`, and you are it, while the body you left keeps living. Leap and flip, hunt with the orcas, crawl the reef as an octopus, light up the deep as a giant squid, fly over the island as a seabird, land in the meadow as a butterfly, and travel between five coasts. Vite, TypeScript, Three.js, GLSL and Web Audio. Every mesh, texture and sound is procedural.
+Become anything, from a star to an atom. You open mid-swim as a dolphin over a sunlit reef; get close to a creature, press `E`, and you are it, while the body you left keeps living. Leap and flip, hunt with the orcas, crawl the reef as an octopus, light up the deep as a giant squid, fly over the island as a seabird, land in the meadow as a butterfly, and travel between five coasts. Then change the time: prowl the savanna as a lion, map a cave by echo as a bat, or be a T-Rex, a raptor, a pteranodon or a mosasaur 66 million years ago. Or design an animal of your own and see whether it survives. Vite, TypeScript, Three.js, GLSL and Web Audio. Every mesh, texture and sound is procedural.
 
     npm install && npm run dev
     npm run typecheck && npm run build && npm run test:e2e
@@ -18,8 +18,25 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | `E` / click the reticle | Become the highlighted creature |
 | `Z` / `X` / wheel | Dive to a smaller scale / rise to a larger one |
 | `1`-`7` / click the ladder | Star, planet, whale, dolphin, crab, plankton, atom |
-| `C` / Globe button | Travel to another country (`1`-`5` picks one) |
+| `C` / Globe button | Travel to another era or country (`1`-`5` a country, `6` savanna, `7` Cretaceous) |
+| `I` / Field Guide tab | Read about the animal you are |
+| `L` / Lab button | Creature Lab |
 | `J` `M` `R` | Journal, mute, reset |
+
+**Savanna and Cretaceous**: `Space` is the ability alone (roar, echolocation, ground roar, pack call, dive-swoop, ambush surge), `Shift` dashes and then sprints, and `F` pounces, bites, leaps or snatches.
+
+| Animal | Do this |
+| --- | --- |
+| Lion | `Q` to crouch and stalk, again to stand (on a phone, push the stick gently), `F` to pounce, `Space` to roar: prey bolts and the pride rallies |
+| Bat | `Space`, `F` or `Q` sends an echo that lights the cave and its moths. Fly into a lit moth to eat it |
+| T-Rex | `F` clamps the jaws, `Space` shakes the ground |
+| Velociraptor | `F` leaps, `Space` calls the pack onto your target |
+| Pteranodon | Circle over the volcano for lift, `Space` folds the wings and falls |
+| Mosasaurus | `Q` / `T` dive and rise, `F` strikes, `Space` surges |
+
+**Field guide**: era, habitat, diet, real numbers, the evolutionary superpower and why it evolved, for every form. Notes in it are written by doing: roar, catch a moth by echo, hunt with the pack.
+
+**Creature Lab**: pick a body plan, limbs, coat, an ability, a colour and a size. Speed, agility, armor, energy cost and the fit for each biome follow from the choices (`src/core/genome.ts`), so every gain costs something. *Drop into Wild* makes you that animal; small prey runs from a big predator, and rivals stand or back off by how dangerous it looks.
 
 **Creature history**: the panel on the right lists every form you have been, marks the one you are, and counts them. Click one to be it again. On a phone it is a pill under the score; tap to open.
 
@@ -41,7 +58,7 @@ Scales affect each other. A solar flare lights the planet's aurora, a tidal puls
 
 ## Review mode
 
-`/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod`
+`/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod|savanna-lion|savanna-bat|cretaceous-trex|cretaceous-raptor|cretaceous-pteranodon|cretaceous-mosasaurus`
 
 The checkpoint is simulated to the same state every time, then held in near-stillness until the first input. Add `&freeze=1` to stop it completely, `&country=bahamas|japan|norway|brazil|australia` to set the coast, `&quality=high|mobile|low` to force a tier. `window.__GAME_READY__` turns true after the first frames.
 
@@ -49,6 +66,9 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 
 - `setCountry(id)`, `becomeForm(formId)`, `triggerFlip(kind?)`
 - `step(frames, ctl)` (the player's `x`, `y` are read relative to the camera), `seekCheckpoint(name)`, `freeze()`, `resume()`
+- `setEra('modern-ocean'|'savanna'|'cretaceous')`, `triggerSonar()`, `useAbility()`, `stalk(on)`, `startChallenge()`, `placeAt(x, y, z, yaw)`; read `era`, `eraWildlife`, `echo`
+- `openFieldGuide(formId?)`, `closeFieldGuide()`; read `fieldNotes`
+- `openLab()`, `closeLab()`, `setLabConfig({ plan, limbs, coat, ability, color, size, name })`, `dropLabCreature(era?)`; read `customCreature`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
 ## Layout
@@ -56,8 +76,9 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `src/game` loop, possession, travel, journal, checkpoints, debug API
 - `src/core` countries, forms, scale director, chase camera, post and lens transitions, shared materials, input
 - `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod defence
+- `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
 - `src/worlds` reef, island and landmarks, star, planet, plankton, atom
-- `src/ui` HUD, creature history, wildlife banner, country sheet, planet beacons
+- `src/ui` HUD, creature history, field guide, Creature Lab, wildlife banner, country sheet, planet beacons
 - `src/shaders` sky, water optics, caustics, light shafts, lens, grade
 
 Tests look for `CHROMIUM_PATH`, then Playwright's browser, then any other installed Chromium. Screenshots land in `shots/`. `tools/shoot.mjs` captures checkpoints from a running preview.

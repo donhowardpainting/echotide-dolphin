@@ -5,11 +5,12 @@ interface Saved { best: number; forms: FormId[]; chain: number; leap: number }
 /** Light bookkeeping: it notices what you do and never tells you what to do. */
 export class Journal {
   score = 0; possessed = 0; breaches = 0; tricks = 0; countries = new Set<string>(); arches = 0; forms = new Set<FormId>(['dolphin']); /** Blows landed as a predator. */ strikes = 0; chain: RungId[] = []; bestChain = 0; bestLeap = 0; private chainT = 0; best = 0; everForms = new Set<FormId>(); isBest = false;
+  /** Told every time a form is entered. */ onInhabit = (_: FormId) => {};
   constructor() { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>; this.best = Number(s.best) || 0; this.bestChain = Number(s.chain) || 0; this.bestLeap = Number(s.leap) || 0; (s.forms ?? []).filter((f) => ALL_FORMS.includes(f)).forEach((f) => this.everForms.add(f)); } catch { /* private mode */ } }
   private save() { try { localStorage.setItem(KEY, JSON.stringify({ best: this.best, forms: [...this.everForms], chain: this.bestChain, leap: this.bestLeap } satisfies Saved)); } catch { /* private mode */ } }
   add(n: number) { this.score += Math.round(n); if (this.score > this.best) { this.best = this.score; this.isBest = true; } this.save(); }
   /** @returns true the first time this session. */
-  inhabit(f: FormId) { const first = !this.forms.has(f); this.forms.add(f); this.everForms.add(f); this.add(first ? 250 : 25); return first; }
+  inhabit(f: FormId) { const first = !this.forms.has(f); this.forms.add(f); this.everForms.add(f); this.add(first ? 250 : 25); this.onInhabit(f); return first; }
   /** Every form inhabited this session, in the order it was discovered. */
   get history(): FormId[] { return [...this.forms]; }
   leap(h: number) { this.breaches++; if (h > this.bestLeap) this.bestLeap = h; }

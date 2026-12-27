@@ -26,7 +26,7 @@ function shape(x: number, z: number): { y: number; rock: number } {
 const { N, CELL, X: OX, Z: OZ } = GRID;
 /** Height field sampled exactly as it is drawn, so a 12 cm crab's feet touch the triangles. */
 export class Terrain {
-  readonly mesh: Mesh; private h = new Float32Array(N * N); private rk = new Float32Array(N * N); private h0: Float32Array; private rk0: Float32Array; private g = new BufferGeometry(); private tex: DataTexture;
+  readonly mesh: Mesh; private h = new Float32Array(N * N); private rk = new Float32Array(N * N); private h0: Float32Array; private rk0: Float32Array; private g = new BufferGeometry(); readonly tex: DataTexture;
   constructor() {
     const pos = new Float32Array(N * N * 3), idx = new Uint32Array((N - 1) * (N - 1) * 6);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = OX + i * CELL, z = OZ + j * CELL, s = shape(x, z); this.h[k] = s.y; this.rk[k] = s.rock; pos[k * 3] = x; pos[k * 3 + 1] = s.y; pos[k * 3 + 2] = z; }

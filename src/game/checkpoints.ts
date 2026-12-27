@@ -1,24 +1,31 @@
 import type { CountryId } from '../core/countries';
-import type { FormId, OceanForm, WorldId } from '../core/forms';
+import type { EraForm, EraWorldId, FormId, OceanForm, WorldId } from '../core/forms';
+import type { Beast, Species } from '../eras/Beast';
+import type { EraWorld } from '../eras/EraWorld';
 import { G } from '../core/globals';
 import type { Ctl } from '../core/Input';
 import { RIGS, type Creature } from '../creatures/Creature';
 import { channelX } from '../worlds/Terrain';
 import { IDLE, type Game } from './Game';
 
-export const CHECKPOINTS = ['dolphin', 'dolphin-flip', 'breach', 'orca', 'bird', 'insect', 'crab', 'whale', 'micro', 'atom', 'planet', 'star', 'octopus', 'squid', 'giant-squid', 'shark-pod'] as const;
+export const CHECKPOINTS = ['dolphin', 'dolphin-flip', 'breach', 'orca', 'bird', 'insect', 'crab', 'whale', 'micro', 'atom', 'planet', 'star', 'octopus', 'squid', 'giant-squid', 'shark-pod', 'savanna-lion', 'savanna-bat', 'cretaceous-trex', 'cretaceous-raptor', 'cretaceous-pteranodon', 'cretaceous-mosasaurus'] as const;
 /** The coast that shows each scene at its best, unless one was asked for. */
 const STAGE: Record<string, CountryId> = { insect: 'brazil', bird: 'brazil' };
 
 /** Every checkpoint is reached by really playing the simulation, then held in near-stillness until you touch something. */
 export function seek(g: Game, name: string) {
-  const asked = g.chosen, land = asked ?? STAGE[name] ?? 'bahamas'; g.staging = true; if (g.country.id !== land) g.enter(land); g.chosen = asked;
+  const asked = g.chosen, coast = asked ?? STAGE[name] ?? 'bahamas'; g.staging = true; if (g.country.id !== coast) g.enter(coast); g.chosen = asked;
   g.start(); g.dirty = 3; g.hud.clearToast(); g.hud.clearTrick(); g.checkpoint = name;
   const R = g.reef, d = g.body, all = (f: OceanForm) => R.creatures.filter((c) => c.form === f);
   const sim = (sec: number, ctl: Ctl = IDLE, until: () => boolean = () => false) => { for (let i = 0; i < Math.round(sec * 60) && !until(); i++) g.stepSim(1 / 60, ctl); };
   const to = (c: Creature | undefined, x: number, y: number, z: number, yaw: number, r = 6) => { if (!c) return; c.place(x, y, z, yaw); const s = c.id % 2 ? 1 : -1; c.anchor.set(x + Math.cos(yaw) * r * s, 0, z - Math.sin(yaw) * r * s); c.orbit = r; c.depth = y; c.leapT = 60; };
   const be = (c: Creature) => { g.possess(c); g.settle(); g.hud.clearToast(); g.snapCam(); };
   const jump = (w: WorldId, f: FormId) => g.jump(w, f), up = (c: Creature, h: number) => { c.pos.y = R.groundAt(c.pos.x, c.pos.z) + h; };
+
+  const land = (w: EraWorldId, f: EraForm) => { g.arrive(w, f, true); g.hud.clearToast(); return g.eras.world(w); }, kinds = (e: EraWorld, s: Species) => e.beasts.filter((k) => k.species === s && !k.player);
+  const at = (e: EraWorld, s: Species, x: number, z: number, yaw: number, y = 0) => { const k = kinds(e, s)[0]; if (!k) return; k.home.set(x, 0, z); k.place(x, k.m.gait === 'air' ? e.land(x, z) + y : y, z, yaw, e); k.depth = k.pos.y; };
+  const herd = (e: EraWorld, s: Species, x: number, z: number, r: number, y = 0) => kinds(e, s).forEach((k, i) => { const a = i * 2.39996, q = r * Math.sqrt((i + 0.5) / 8); k.home.set(x, 0, z); k.orbit = r; k.depth = y; k.place(x + Math.cos(a) * q, y - (i % 3), z + Math.sin(a) * q, a, e); });
+  const pack = (e: EraWorld, b: Beast, s: Species) => { for (const k of kinds(e, s)) { const sn = Math.sin(b.yaw), cs = Math.cos(b.yaw); k.place(b.pos.x + cs * k.slot.x + sn * k.slot.z, 0, b.pos.z - sn * k.slot.x + cs * k.slot.z, b.yaw, e); } };
 
   switch (name) {
     case 'dolphin-flip': case 'breach': {
@@ -57,6 +64,24 @@ export function seek(g: Game, name: string) {
     }
     case 'giant-squid': {
       const [k] = all('giant-squid'), [w] = all('whale'); be(k); k.place(66, -34, -8, 0.25); g.snapCam(); g.chase.cine = 0.95; to(w, k.pos.x - 6, -25, k.pos.z - 36, 1.2, 24); sim(1.1, { x: 0, y: 0, boost: false, lift: 0.12 }); g.chase.cine = 0.95; sim(0.35); break;
+    }
+    case 'savanna-lion': {
+      const e = land('savanna', 'lion'), b = e.body; b.place(9, 0, 25, 0.24, e); pack(e, b, 'lioness'); herd(e, 'gazelle', 0, -9, 7); herd(e, 'hyena', 34, -26, 6); e.snap(); e.chase.cine = 0.5; sim(1.0, { x: 0, y: 0.75, boost: false }); g.useAbility(); e.chase.cine = 0.5; sim(0.5); break;
+    }
+    case 'savanna-bat': {
+      const e = land('savanna', 'bat'), b = e.body; b.place(5.4, e.land(5.4, -118) + 3.4, -118, -0.02, e); e.snap(); sim(0.5); e.sonar(); sim(0.62); break;
+    }
+    case 'cretaceous-trex': {
+      const e = land('cretaceous', 'trex'), b = e.body; b.place(-8, 0, 26, 0.2, e); herd(e, 'hadrosaur', -24, -26, 12); at(e, 'triceratops', 14, -22, 1.4); at(e, 'pteranodon', -22, -14, 1.1, 21); e.snap(); e.chase.cine = 0.6; sim(1.4, { x: 0, y: 1, boost: false }); g.useAbility(); e.chase.cine = 0.6; sim(0.55); break;
+    }
+    case 'cretaceous-raptor': {
+      const e = land('cretaceous', 'velociraptor'), b = e.body; b.place(-4, 0, 14, 0.3, e); pack(e, b, 'velociraptor'); herd(e, 'hadrosaur', -17, -22, 9); e.snap(); sim(1.1, { x: 0, y: 1, boost: true }); e.chase.cine = 0.55; sim(0.1, { x: 0, y: 1, boost: true }); break;
+    }
+    case 'cretaceous-pteranodon': {
+      const e = land('cretaceous', 'pteranodon'), b = e.body; b.place(20, 34, -48, 1.12, e); e.snap(); at(e, 'pteranodon', 2, -52, 1.2, 30); sim(1.2, { x: 0.1, y: 0, boost: false }); e.chase.cine = 0.4; sim(0.1); break;
+    }
+    case 'cretaceous-mosasaurus': {
+      const e = land('cretaceous', 'mosasaurus'), b = e.body; b.place(96, -6.5, 8, 0.3, e); e.snap(); herd(e, 'xiphactinus', 89, -12, 4, -6); e.chase.cine = 0.6; sim(1.2, { x: 0, y: 0.6, boost: false }); e.chase.cine = 0.6; sim(0.2); break;
     }
     case 'micro': jump('micro', 'micro'); sim(1.4, { x: 0.12, y: 0, boost: false }); g.micro.ability(); sim(0.85); break;
     case 'atom': jump('atom', 'atom'); g.atom.state = 1; sim(2.2); g.atom.ability(); sim(0.95); break;

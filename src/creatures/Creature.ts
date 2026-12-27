@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { Ctl } from '../core/Input';
 import type { Rig } from '../core/ChaseCamera';
 import { Spring } from '../core/ChaseCamera';
-import { isCephalopod, isFlyer, type OceanForm } from '../core/forms';
+import { isCephalopod, isFlyer, isInsect, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
 import { REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
@@ -30,6 +30,8 @@ export const MOTION: Record<OceanForm, Motion> = {
   octopus:   { size: 1.2,  cruise: 2.3, boost: 6.2,  accel: 3.4, turn: 1.9,  pitch: 1.6,  bank: 0.5,  beat: 1.3,  amp: 0,     radius: 0.2,  leap: 0,   flip: 1,    clear: 0.2, mass: 0 },
   squid:     { size: 1.6,  cruise: 4.4, boost: 11.5, accel: 3.2, turn: 2.0,  pitch: 1.7,  bank: 0.75, beat: 1.25, amp: 0,     radius: 0.22, leap: 0,   flip: 1,    clear: 0.6, mass: 0 },
   'giant-squid': { size: 12, cruise: 4.8, boost: 13.5, accel: 1.8, turn: 1.0, pitch: 0.95, bank: 0.6, beat: 0.72, amp: 0,     radius: 1.1,  leap: 0,   flip: 1,    clear: 2.4, mass: 0.35 },
+  /* rewritten by the Creature Lab: see custom.ts */
+  custom:    { size: 2.5,  cruise: 4,   boost: 11,   accel: 2.8, turn: 1.7,  pitch: 1.4,  bank: 0.9,  beat: 1,    amp: 0.1,   radius: 0.4,  leap: 0,   flip: 0.8,  clear: 0.75, mass: 0 },
 };
 export const RIGS: Record<OceanForm, Rig> = {
   whale:     { back: 21, up: 4.6, tilt: -0.10, fov: 60, follow: 1.7, near: 0.4, cine: 0.78 },
@@ -46,6 +48,7 @@ export const RIGS: Record<OceanForm, Rig> = {
   octopus:   { back: 2.5, up: 0.62, tilt: -0.10, fov: 62, follow: 3.4, near: 0.05, cine: 0.6 },
   squid:     { back: 2.7, up: 0.7, tilt: -0.10, fov: 62, follow: 3.4, near: 0.06, cine: 0.7 },
   'giant-squid': { back: 13.5, up: 3.3, tilt: -0.12, fov: 62, follow: 2.3, near: 0.25, cine: 0.75 },
+  custom:    { back: 4.6, up: 1.25, tilt: -0.10, fov: 62, follow: 3, near: 0.06, cine: 0.62 },
 };
 /** The camera distance follows the body: a calf is filmed closer than its mother. */
 export const rigOf = (c: Creature): Rig => { const r = RIGS[c.form], k = c.scale; return k === 1 ? r : { ...r, back: r.back * k, up: r.up * k }; };
@@ -95,7 +98,7 @@ export class Creature {
     this.act = damp(this.act, 0, 2.2, dt); this.snapK = damp(this.snapK, 0, 9, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.bite = damp(this.bite, 0, 5, dt); this.glow = Math.max(0, this.glow - dt / 28);
     if (this.burst.step(dt, !this.air)) { if (this.form === 'crab') this.hop(0.5); if (this.flyer) this.dash = Math.max(this.dash, 1); e.dashed(this); }
     if (this.flyer && this.burst.active) this.speed = damp(this.speed, this.burst.def.burst, 9, dt);
-    if (this.form === 'crab') { if (ctl) this.scurry(dt, c, e); else this.crawl(dt, c, e); } else if (this.form === 'bird') flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else this.swim(dt, c, e, !!ctl);
+    if (this.form === 'crab') { if (ctl) this.scurry(dt, c, e); else this.crawl(dt, c, e); } else if (this.flyer && !isInsect(this.form)) flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else this.swim(dt, c, e, !!ctl);
     this.home(dt); if (this.jolt.lengthSq() > 1e-3) { this.pos.addScaledVector(this.jolt, dt); this.jolt.multiplyScalar(Math.exp(-3.6 * dt)); }
     this.pose(dt);
   }
@@ -284,8 +287,14 @@ export class Creature {
       o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll); if (this.stance > 0.001) { QU.setFromUnitVectors(UP, this.normal).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(XX, Math.PI / 2)); o.quaternion.slerp(QU, smooth(0, 1, this.stance)); }
       s.swim.set(this.phase, this.pulse, damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.3, 1.3), 4, dt), this.roll); s.act.set(this.act, this.stance, this.glow, damp(s.act.w, clamp(this.speed * 1.4, 0, 1), 8, dt)); s.dir.x = damp(s.dir.x, clamp(this.speed / this.m.cruise, 0, 1.6), 4, dt); return;
     }
+    if (this.form === 'custom') { this.poseCustom(dt); return; }
     o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const wild = this.player ? this.bite : Math.max(this.bite, this.mind.roused * 0.45), flex = damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.6, 1.6) + Math.sin(this.phase * 2.3) * this.bite * 0.7, 4 + 14 * this.bite, dt);
     if (this.flyer) { s.swim.set(this.phase, this.beat, flex, this.roll); s.act.set(this.act, this.tuck, this.glow, 0); return; }
     const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); const creeping = this.mind.state === 'stalking' && !this.player ? 0.55 : 1; s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k) * creeping * (1 + 0.4 * wild), flex, this.roll); s.act.set(this.act, this.bite, this.glow, this.wet); s.dir.z = this.isCalf ? 1 : 0;
+  }
+  /** Lab creatures share the land animals' skeleton: a spine wave for swimmers, a paddling gait for legs, a stroke for wings. */
+  private poseCustom(dt: number) {
+    const o = this.skin.mesh, s = this.skin, k = clamp((this.speed - this.m.cruise) / Math.max(0.1, this.m.boost - this.m.cruise), 0, 1.3), swims = this.m.leap > 0; o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll); o.quaternion.multiply(this.tricks.q);
+    s.swim.set(this.phase, this.flyer ? 0 : swims ? 0.05 + 0.045 * k : 0.012, damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.3, 1.3), 5, dt), this.flyer ? this.beat : 0.16); s.act.set(this.act, clamp(Math.max(this.act * 1.1, this.bite) + 0.06, 0, 1.2), this.glow, 0); s.dir.set(damp(s.dir.x, this.flyer ? 0 : swims ? 0.35 : 0.8, 6, dt), 0, this.flyer || swims ? 0 : 0.5 * k, this.flyer ? this.tuck : 0.3);
   }
 }

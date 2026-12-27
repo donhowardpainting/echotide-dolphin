@@ -14,6 +14,8 @@ export class ScaleDirector {
     const a = WORLDS.indexOf(this.world), b = WORLDS.indexOf(to), n = Math.abs(b - a), d = Math.sign(b - a); if (!n || this.busy) return false;
     for (let i = 0; i < n; i++) { const f = WORLDS[a + d * i], t = WORLDS[a + d * (i + 1)]; this.queue.push({ from: f, to: t, form: i === n - 1 ? form : t === 'ocean' ? host : (t as FormId), dur: (n === 1 ? 1.9 : 1.05) * pace, t: 0, inward: d > 0, swapped: false }); } return true;
   }
+  /** Step sideways to another time: a single lens hop between any two worlds, on the ladder or off it. */
+  leap(to: WorldId, form: FormId, dur = 2, inward = true) { if (this.busy || to === this.world) return false; this.queue.push({ from: this.world, to, form, dur, t: 0, inward, swapped: false }); return true; }
   step(dt: number, form: FormId) {
     if (!this.hop && this.queue.length) { this.hop = this.queue.shift()!; this.onStart(this.hop); }
     const h = this.hop; if (!h) { this.log = damp(this.log, Math.log10(FORMS[form].metres), 3.2, dt); return; }

@@ -1,8 +1,12 @@
 export type RungId = 'star' | 'planet' | 'whale' | 'dolphin' | 'crab' | 'micro' | 'atom';
-export type WorldId = 'star' | 'planet' | 'ocean' | 'micro' | 'atom';
-/** Every body that shares the living world of sea, sky and shore. */
-export type OceanForm = 'whale' | 'dolphin' | 'crab' | 'manta' | 'turtle' | 'fish' | 'orca' | 'shark' | 'bird' | 'butterfly' | 'dragonfly' | 'octopus' | 'squid' | 'giant-squid';
-export type FormId = 'star' | 'planet' | 'micro' | 'atom' | OceanForm;
+/** Other times and places. They sit beside the scale ladder rather than on it. */
+export type EraWorldId = 'savanna' | 'cretaceous';
+export type WorldId = 'star' | 'planet' | 'ocean' | 'micro' | 'atom' | EraWorldId;
+/** Every body that shares the living world of sea, sky and shore. `custom` is whatever was last built in the Creature Lab. */
+export type OceanForm = 'whale' | 'dolphin' | 'crab' | 'manta' | 'turtle' | 'fish' | 'orca' | 'shark' | 'bird' | 'butterfly' | 'dragonfly' | 'octopus' | 'squid' | 'giant-squid' | 'custom';
+/** Bodies that live in the other eras. */
+export type EraForm = 'lion' | 'bat' | 'trex' | 'velociraptor' | 'pteranodon' | 'mosasaurus';
+export type FormId = 'star' | 'planet' | 'micro' | 'atom' | OceanForm | EraForm;
 
 export interface FormDef { name: string; metres: number; scale: string; world: WorldId; rung: RungId; ability: string; move: string; in: RungId | null; out: RungId | null }
 
@@ -26,12 +30,23 @@ export const FORMS: Record<FormId, FormDef> = {
   octopus:   { name: 'Octopus',     metres: 1,      scale: '1 m',            world: 'ocean',  rung: 'dolphin', ability: 'Ink cloud',   move: 'crawl',   in: 'crab',    out: 'dolphin' },
   squid:     { name: 'Squid',       metres: 1.5,    scale: '1.5 m',          world: 'ocean',  rung: 'dolphin', ability: 'Colour flash', move: 'jet',    in: 'crab',    out: 'dolphin' },
   'giant-squid': { name: 'Giant Squid', metres: 12, scale: '12 m',           world: 'ocean',  rung: 'whale',   ability: 'Jet burst',   move: 'jet',     in: 'dolphin', out: 'whale' },
+  lion:         { name: 'Lion',          metres: 2.5,  scale: '2.5 m',          world: 'savanna',    rung: 'dolphin', ability: 'Roar',         move: 'prowl', in: 'micro', out: 'planet' },
+  bat:          { name: 'Bat',           metres: 0.35, scale: '35 cm wingspan', world: 'savanna',    rung: 'crab',    ability: 'Echolocation', move: 'fly',   in: 'micro', out: 'planet' },
+  trex:         { name: 'T-Rex',         metres: 12,   scale: '12 m',           world: 'cretaceous', rung: 'whale',   ability: 'Ground roar',  move: 'stride', in: 'micro', out: 'planet' },
+  velociraptor: { name: 'Velociraptor',  metres: 2,    scale: '2 m',            world: 'cretaceous', rung: 'dolphin', ability: 'Pack call',    move: 'run',   in: 'micro', out: 'planet' },
+  pteranodon:   { name: 'Pteranodon',    metres: 6,    scale: '6 m wingspan',   world: 'cretaceous', rung: 'dolphin', ability: 'Dive-swoop',   move: 'soar',  in: 'micro', out: 'planet' },
+  mosasaurus:   { name: 'Mosasaurus',    metres: 12.5, scale: '12.5 m',         world: 'cretaceous', rung: 'whale',   ability: 'Ambush surge', move: 'swim',  in: 'micro', out: 'planet' },
+  /* rewritten by the Creature Lab each time something is dropped into the wild */
+  custom:       { name: 'Lab Creature',  metres: 2.4,  scale: '2.4 m',          world: 'ocean',      rung: 'dolphin', ability: 'Hyper-dash',   move: 'move',  in: 'crab',  out: 'whale' },
 };
 export const RUNGS: RungId[] = ['star', 'planet', 'whale', 'dolphin', 'crab', 'micro', 'atom'];
 export const WORLDS: WorldId[] = ['star', 'planet', 'ocean', 'micro', 'atom'];
 export const ALL_FORMS = Object.keys(FORMS) as FormId[];
 export const isInsect = (f: FormId) => f === 'butterfly' || f === 'dragonfly';
 /** Bodies that live in air and never need the sea. */
-export const isFlyer = (f: FormId) => f === 'bird' || isInsect(f);
+export const isFlyer = (f: FormId) => f === 'bird' || isInsect(f) || (f === 'custom' && CUSTOM.flies);
+export const isEraWorld = (w: WorldId): w is EraWorldId => w === 'savanna' || w === 'cretaceous';
+/** What the rest of the game needs to know about the creature the player engineered. Written by the Lab when it is dropped. */
+export const CUSTOM = { flies: false, predator: false, /** 0..100: how dangerous it looks to everything else. */ threat: 0 };
 /** Jet-propelled bodies with arms: they swim mantle first and trail everything else. */
 export const isCephalopod = (f: FormId) => f === 'octopus' || f === 'squid' || f === 'giant-squid';

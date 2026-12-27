@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { isInsect } from '../core/forms';
 import type { Ctl } from '../core/Input';
 import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
 import { REEF_C } from '../worlds/Terrain';
@@ -44,7 +45,7 @@ export function flyInsect(c: Creature, dt: number, ctl: Ctl, e: Env) {
 /** What a winged thing does when nobody is being it. */
 export function flyerInstinct(c: Creature, dt: number, e: Env, a: Ctl): Ctl {
   const p = c.pos; a.boost = false;
-  if (c.form !== 'bird') {
+  if (isInsect(c.form)) {
     c.perchT -= dt; if (c.sit > 0) { a.x = a.y = 0; return a; }
     if (c.perchT < 0 && !c.perch) { let best = 1e9; for (let i = 0; i < 6 && e.perches().length; i++) { const q = e.perches()[Math.floor(e.rnd() * e.perches().length)], d = q.distanceTo(p); if (d < best) { best = d; c.perch = q; } } }
     if (c.perch && c.perchT < 0) { const d = c.perch.distanceTo(p); if (d < 0.16) { c.sit = 2.2 + e.rnd() * 4; c.perchT = c.sit + 4 + e.rnd() * 9; return a; } aim(c, a, c.perch, d < 0.6 ? 4 : 2); if (c.perchT < -14) { c.perch = null; c.perchT = 3; } return a; }

@@ -1,48 +1,67 @@
 import { isCountry, type CountryId } from '../core/countries';
-import { ALL_FORMS, FORMS, type FormId, type OceanForm } from '../core/forms';
+import { ALL_FORMS, FORMS, isEraWorld, type FormId, type OceanForm } from '../core/forms';
 import { G } from '../core/globals';
 import type { Ctl } from '../core/Input';
+import { eraOfWorld, ERAS, isEra } from '../core/eras';
+import type { GenomeInput } from '../core/genome';
+import type { Species } from '../eras/Beast';
 import type { TrickId } from '../creatures/Tricks';
 import { INK } from '../worlds/Effects';
 import { seek } from './checkpoints';
 import { EXPOSURE, type Game } from './Game';
 
 /** Friendly aliases so a reviewer can ask for what they see. */
-const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', giantSquid: 'giant-squid', giantsquid: 'giant-squid', kraken: 'giant-squid', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro' };
+const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', giantSquid: 'giant-squid', giantsquid: 'giant-squid', kraken: 'giant-squid', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro', tyrannosaurus: 'trex', 't-rex': 'trex', tRex: 'trex', raptor: 'velociraptor', pterodactyl: 'pteranodon', mosasaur: 'mosasaurus', lab: 'custom' };
 
 /** Live state as getters, plus helpers that put the game somewhere exactly. */
 export function expose(g: Game) {
-  const sea = () => g.dir.world === 'ocean';
+  const sea = () => g.dir.world === 'ocean', land = () => g.eras.here, eco = () => land()?.eco ?? g.reef.eco, eye = () => land()?.chase ?? g.chase;
   const census = () => { const o: Record<string, { count: number; nearest: number }> = {}; for (const c of g.reef.creatures) { const e = (o[c.form] ??= { count: 0, nearest: 1e9 }); e.count++; if (c !== g.body) e.nearest = Math.min(e.nearest, +c.pos.distanceTo(g.body.pos).toFixed(2)); } return o; };
   const d = {
-    get form() { return g.form; }, get formName() { return g.nameOf(g.form, FORMS[g.form].world === 'ocean' ? g.body : null); }, get scaleId() { return FORMS[g.form].rung; }, get scaleMeters() { return FORMS[g.form].metres; }, get logMeters() { return g.dir.log; }, get world() { return g.dir.world; },
+    get form() { return g.form; }, get formName() { return g.nameOf(g.form, FORMS[g.form].world === 'ocean' ? g.me : null); }, get scaleId() { return FORMS[g.form].rung; }, get scaleMeters() { return FORMS[g.form].metres; }, get logMeters() { return g.dir.log; }, get world() { return g.dir.world; },
     get country() { return g.country.id; }, get countryName() { return g.country.name; }, get landmark() { return g.country.landmark; },
-    get depth() { return sea() ? -g.body.pos.y : 0; }, get position() { return g.body.pos.toArray(); }, get speed() { return g.body.speed; }, get heading() { return g.body.yaw; }, /** Direction of travel, and of the camera; both use heading's convention (0 faces -z, left is positive). */ get course() { return g.body.course; }, get cameraYaw() { return g.chase.yaw.x + g.chase.cine; }, get cameraPitch() { return g.chase.aim; }, get velocity() { return g.body.vel.toArray(); }, get pitch() { return g.body.pitch; },
-    get dashing() { return sea() && g.body.burst.active; }, get dashReady() { return g.body.burst.ready; }, /** Seconds until the next dash. */ get dashCooldown() { return g.body.burst.wait; }, get dashes() { return g.body.burst.count; }, get ability() { return FORMS[g.form].ability; }, /** Octopus: arms on the ground. */ get crawling() { return sea() && g.body.gripping; }, /** Ink puffs still hanging in the water. */ get ink() { return g.reef.fx.count(INK); }, get hinting() { return g.hintT > 0; }, get groundHeight() { return sea() ? g.reef.groundAt(g.body.pos.x, g.body.pos.z) : 0; },
-    /** Off the water: mid-breach, or flying. */ get airborne() { return sea() && (g.body.air || g.body.flyer); }, get breaching() { return sea() && g.body.air; }, get isAboveWater() { return sea() && g.body.pos.y > 0; }, get cameraAboveWater() { return sea() && !!g.reef.above; },
+    get depth() { return sea() || land() ? -g.me.pos.y : 0; }, get position() { return g.me.pos.toArray(); }, get speed() { return g.me.speed; }, get heading() { return g.me.yaw; }, /** Direction of travel, and of the camera; both use heading's convention (0 faces -z, left is positive). */ get course() { return g.me.course; }, get cameraYaw() { return eye().yaw.x + eye().cine; }, get cameraPitch() { return eye().aim; }, get velocity() { return g.me.vel.toArray(); }, get pitch() { return g.me.pitch; },
+    get dashing() { return (sea() || !!land()) && g.me.burst.active; }, get dashReady() { return g.me.burst.ready; }, /** Seconds until the next dash. */ get dashCooldown() { return g.me.burst.wait; }, get dashes() { return g.me.burst.count; }, get ability() { return FORMS[g.form].ability; }, /** Octopus: arms on the ground. */ get crawling() { return sea() && g.body.gripping; }, /** Ink puffs still hanging in the water. */ get ink() { return g.reef.fx.count(INK); }, get hinting() { return g.hintT > 0; }, get groundHeight() { const e = land(); if (e) return e.ground(e.body.pos.x, e.body.pos.z); return sea() ? g.reef.groundAt(g.body.pos.x, g.body.pos.z) : 0; },
+    /** Off the water: mid-breach, or flying. */ get airborne() { const e = land(); return e ? e.body.flyer || !e.body.grounded : sea() && (g.body.air || g.body.flyer); }, get breaching() { return sea() && g.body.air; }, get isAboveWater() { const e = land(); return e ? e.body.pos.y > e.surf(e.body.pos.x, e.body.pos.z) : sea() && g.body.pos.y > 0; }, get cameraAboveWater() { const e = land(); return e ? !!e.above : sea() && !!g.reef.above; },
     /** The trick under way, if any, then everything done this leap. */ get trick() { return g.body.tricks.cur; }, get trickProgress() { return g.body.tricks.cur ? g.body.tricks.t : 0; }, get tricks() { return [...g.body.tricks.log]; }, get tricksLanded() { return g.journal.tricks; },
     get score() { return g.journal.score; }, get best() { return g.journal.best; }, get breaches() { return g.journal.breaches; }, get arches() { return g.journal.arches; }, get formsInhabited() { return [...g.journal.forms]; }, /** Discovery order; the same list the panel on the right shows. */ get creatureHistory() { return g.journal.history; }, get historyCount() { return g.journal.forms.size; }, get countriesVisited() { return [...g.journal.countries]; },
-    get previousBodyForm() { return g.prevForm; }, get previousBodyPosition() { return g.prev ? g.prev.pos.toArray() : null; }, get nearbyTarget() { return g.target?.form ?? null; }, get nearbyDistance() { return g.target ? g.target.pos.distanceTo(g.body.pos) : null; },
+    get previousBodyForm() { return g.prevForm; }, get previousBodyPosition() { const p = land() ? land()!.prev : g.prev; return p ? p.pos.toArray() : null; }, get nearbyTarget() { return g.target?.form ?? null; }, get nearbyDistance() { return g.target ? g.target.pos.distanceTo(g.me.pos) : null; },
     get creatures() { return census(); }, get creatureCounts() { const o: Record<string, number> = { school: g.reef.school.n, jellyfish: g.reef.jellies.n }; for (const [k, v] of Object.entries(census())) o[k] = v.count; return o; },
     get pod() { return g.reef.creatures.filter((c) => c.form === 'orca').map((c) => ({ calf: c.isCalf, podId: c.podId, state: c.mind.state, scale: c.scale, position: c.pos.toArray() })); },
     /** Every wild animal and what it is doing. */
     get wildlife() { return g.reef.creatures.map((c) => ({ id: c.id, form: c.form, state: c.mind.state, player: c.player, isCalf: c.isCalf, podId: c.podId, prey: c.mind.ball ? 'school' : c.mind.prey?.form ?? null, foe: c.mind.foe?.form ?? null, eaten: c.away > 0, position: c.pos.toArray() })); },
-    get wildlifeStates() { const o: Record<string, number> = {}; for (const c of g.reef.creatures) o[c.mind.state] = (o[c.mind.state] ?? 0) + 1; return o; }, get wildlifeSeen() { return [...g.reef.eco.seen]; }, get schoolState() { return g.reef.school.scattering ? 'scattering' : 'schooling'; },
-    get wildlifeEvent() { return g.reef.eco.event?.text ?? null; }, get wildlifeLog() { return [...g.reef.eco.log]; }, get hunts() { return { ...g.reef.eco.hunts }; },
+    get wildlifeStates() { const o: Record<string, number> = {}; for (const c of g.reef.creatures) o[c.mind.state] = (o[c.mind.state] ?? 0) + 1; return o; }, get wildlifeSeen() { return [...eco().seen]; }, get schoolState() { return g.reef.school.scattering ? 'scattering' : 'schooling'; },
+    get wildlifeEvent() { return eco().event?.text ?? null; }, get wildlifeLog() { return [...eco().log]; }, get hunts() { return { ...eco().hunts }; },
     get podDefense() { const p = g.reef.eco.pod; return { active: p.active, attacker: p.foe?.form ?? null, attackerIsPlayer: !!p.foe?.player, seconds: p.t, adults: p.adults.map((c) => c.mind.state), calf: p.calf?.mind.state ?? null }; },
-    /** Stamina, 0..1, and the blows landed and taken. */ get vigor() { return g.body.vigor; }, get strikes() { return g.reef.eco.strikes; }, get hitsTaken() { return g.reef.eco.hits; }, get staggered() { return g.body.stun > 0; }, get knockback() { return g.body.jolt.length(); }, get biting() { return g.body.biting > 0; }, get predator() { return g.hunting; },
-    get resonance() { return [...g.journal.chain]; }, get reefEnergy() { return G.uEnergy.value; }, get aurora() { return G.uAurora.value; }, get glow() { return g.body.glow; }, get audio() { return g.audio.ctx?.state ?? 'locked'; }, get muted() { return g.audio.muted; },
+    /** Stamina, 0..1, and the blows landed and taken. */ get vigor() { return g.me.vigor; }, get strikes() { return eco().strikes; }, get hitsTaken() { return eco().hits; }, get staggered() { return g.me.stun > 0; }, get knockback() { return g.me.jolt.length(); }, get biting() { return g.me.biting > 0; }, get predator() { return g.hunting; },
+    get resonance() { return [...g.journal.chain]; }, get reefEnergy() { return G.uEnergy.value; }, get aurora() { return G.uAurora.value; }, get glow() { return g.me.glow; }, get audio() { return g.audio.ctx?.state ?? 'locked'; }, get muted() { return g.audio.muted; },
     get checkpoint() { return g.checkpoint || null; }, get transitioning() { return g.busy; }, get held() { return g.hold || g.frozen; }, get quality() { return g.tier; }, get fps() { return Math.round(g.fps); }, get frame() { return g.frames; }, get seed() { return g.seed; }, get draws() { return g.r.info.render.calls; },
+
+    /** Which time and place this is: modern-ocean, savanna or cretaceous. */ get era() { return eraOfWorld(g.dir.world); }, get eraName() { return ERAS[eraOfWorld(g.dir.world)].name; },
+    /** Everyone alive in the era you are in, and what they are doing; null in the modern ocean. */
+    get eraWildlife() { return land()?.beasts.map((b) => ({ id: b.id, species: b.species, state: b.wits.state, player: b.player, prey: b.wits.prey?.species ?? null, foe: b.wits.foe?.species ?? null, away: b.away > 0, glow: b.glow, distance: +b.pos.distanceTo(g.me.pos).toFixed(2), position: b.pos.toArray() })) ?? null; }, get eraCounts() { return land()?.census() ?? null; },
+    /** Echolocation: pings sent, radius of the travelling front, how much it has lit, and moths glowing and caught. */
+    get echo() { const e = land(); return { pings: e?.pings ?? 0, active: e?.echo.active ?? false, radius: e?.echo.radius ?? 0, returns: e?.echoes ?? 0, mothsLit: e?.moths?.glowing ?? 0, mothsCaught: e?.moths?.caught ?? 0, nearestMoth: e?.moths?.nearest(e.body.pos).toArray() ?? null }; },
+    get stalking() { return !!land()?.stealthy; }, get footfalls() { return land()?.steps ?? 0; }, get dusk() { return land()?.dusk ?? 0; }, get cameraShake() { return eye().shake; },
+    /** What has been learned by doing: unlocked species:deed keys, how many, and how many there are. */ get fieldNotes() { return g.notes.summary; }, get fieldGuide() { return g.guide.open ? g.guide.species : null; }, get labOpen() { return g.lab.open; }, get labConfig() { return { ...g.lab.genome }; },
+    /** The engineered animal now alive, with its numbers. */ get customCreature() { return g.released ? { ...g.released.genome, name: FORMS.custom.name, era: eraOfWorld(FORMS.custom.world), ...g.released.profile, active: g.form === 'custom' } : null; },
 
     seekCheckpoint(n: string) { seek(g, n); g.hold = g.review; g.target = g.findTarget(); }, freeze() { g.frozen = true; }, resume() { g.frozen = g.hold = false; g.clock.reset(); },
     step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
     /** Bite, as F or the Bite button would. */ strike() { return g.strike(); },
-    /** Make the nearest idle hunter of a kind hungry now. */ startHunt(id: string) { return g.reef.eco.provoke((ALIAS[id] ?? id) as OceanForm); },
+    /** Make the nearest idle hunter of a kind hungry now. */ startHunt(id: string) { const e = land(); if (e) return e.eco.provoke((ALIAS[id] ?? id) as Species); return g.reef.eco.provoke((ALIAS[id] ?? id) as OceanForm); },
     /** Swap country at once, keeping the current scale and body. */
     setCountry(id: CountryId) { if (!isCountry(id)) return false; g.settle(); g.enter(id); g.planet.faceHome(); g.snapCam(); g.target = g.findTarget(); g.dirty = 3; return true; },
+    /** Be in another era at once, as its lead animal or whoever you last were there. */
+    setEra(id: string) { if (!isEra(id)) return false; g.settle(); const w = ERAS[id].world; if (!isEraWorld(w)) { if (land()) d.becomeForm(g.body.form); return true; } if (g.dir.world !== w) g.arrive(w, g.eras.visited.has(w) ? g.eras.world(w).body.form ?? ERAS[id].lead : ERAS[id].lead); return true; },
+    /** Send an echolocation pulse from the current body. */ triggerSonar() { const e = land(); g.settle(); if (e) { const n = e.sonar(); g.deed('ability', g.form); g.dirty = 3; return n; } if (!sea()) return 0; const n = g.reef.ability(g.body); g.deed('ability', g.form); g.dirty = 3; return n; },
+    /** The current body's own ability, as Space. */ useAbility() { g.useAbility(); g.dirty = 3; }, /** Lie low, as Q. */ stalk(on = true) { return land()?.crouch(on) ?? false; }, /** Hyenas try the pride. */ startChallenge() { return land()?.eco.challenge() ?? false; },
+    /** Put the current era body somewhere exact. */ placeAt(x: number, y: number, z: number, yaw = 0) { const e = land(); if (!e) return false; e.body.place(x, y, z, yaw, e); e.snap(); g.target = g.findTarget(); g.dirty = 3; return true; },
+    openFieldGuide(id?: string) { const f = id ? ALIAS[id] ?? (id as FormId) : g.form; if (!ALL_FORMS.includes(f)) return false; g.guide.show(f); return true; }, closeFieldGuide() { g.guide.hide(); },
+    openLab() { g.lab.toggle(true); }, closeLab() { g.lab.toggle(false); }, /** Change any part of the design; unknown values are ignored. */ setLabConfig(c: GenomeInput) { return g.lab.set(c); }, dropLabCreature(era?: string) { return g.lab.drop(isEra(era) ? era : undefined); },
     /** Become the nearest creature of a form (or a cosmic / microscopic form) at once. */
     becomeForm(id: string) {
-      const f = ALIAS[id] ?? (id as FormId); if (!ALL_FORMS.includes(f)) return false; g.settle(); const w = FORMS[f].world; if (w !== 'ocean') { g.jump(w, f); g.dirty = 3; return true; }
+      const f = ALIAS[id] ?? (id as FormId); if (!ALL_FORMS.includes(f)) return false; g.settle(); if (f === 'custom') g.revive(); const w = FORMS[f].world; if (isEraWorld(w)) { g.arrive(w, f); return true; } if (w !== 'ocean') { g.jump(w, f); g.dirty = 3; return true; }
       if (g.dir.world !== 'ocean') g.jump('ocean', g.body.form); if (g.body.form !== f) g.possess(g.reef.find(f as OceanForm, g.body.pos, g.body)); g.settle(); g.exposure = EXPOSURE.ocean; g.snapCam(); g.target = g.findTarget(); g.dirty = 3; return true;
     },
     /** Throw the body into the air if it is not there already, and start a trick. Non-leapers become a dolphin first. */

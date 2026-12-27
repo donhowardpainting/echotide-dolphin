@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { isInsect, type OceanForm } from '../core/forms';
+import { CUSTOM, isInsect, type OceanForm } from '../core/forms';
 import { clamp, rng, type Rng } from '../core/math';
 import type { Terrain } from '../worlds/Terrain';
 import type { Creature, Env } from './Creature';
@@ -9,9 +9,9 @@ import type { School } from './School';
 
 /** Bodies with a bite of their own: F, the Bite button, and every dash. */
 const HUNTERS: readonly OceanForm[] = ['shark', 'orca', 'giant-squid'];
-export const isHunter = (f: string) => (HUNTERS as readonly string[]).includes(f);
+export const isHunter = (f: string) => (f === 'custom' ? CUSTOM.predator : (HUNTERS as readonly string[]).includes(f));
 /** What F is called for each hunter. */
-export const STRIKE_NAME: Partial<Record<string, string>> = { shark: 'Bite', orca: 'Bite', 'giant-squid': 'Lash' };
+export const STRIKE_NAME: Partial<Record<string, string>> = { shark: 'Bite', orca: 'Bite', 'giant-squid': 'Lash', custom: 'Strike' };
 /** Smaller predators only strike by dashing, and only at what they would really take on. */
 const RAMS: Partial<Record<OceanForm, readonly OceanForm[]>> = { dolphin: ['fish', 'shark', 'squid'], squid: ['fish'], octopus: ['crab', 'fish'] };
 
@@ -26,10 +26,12 @@ const SENSE: Partial<Record<OceanForm, number>> = { shark: 32, orca: 42, 'giant-
 const CATCH: Partial<Record<Quarry, number>> = { ball: 0.7, fish: 0.65, crab: 0.3 };
 /** How close a hunter may come before a shy animal bolts, even if it is not being chased. */
 const SHY: Partial<Record<OceanForm, number>> = { octopus: 5.5, crab: 3.6 };
-const LABEL: Record<Quarry, string> = { whale: 'humpback', dolphin: 'dolphin', crab: 'crab', manta: 'manta', turtle: 'sea turtle', fish: 'reef fish', orca: 'orca', shark: 'shark', bird: 'seabird', butterfly: 'butterfly', dragonfly: 'dragonfly', octopus: 'octopus', squid: 'squid', 'giant-squid': 'giant squid', ball: 'reef fish' };
+const LABEL: Record<Quarry, string> = { whale: 'humpback', dolphin: 'dolphin', crab: 'crab', manta: 'manta', turtle: 'sea turtle', fish: 'reef fish', orca: 'orca', shark: 'shark', bird: 'seabird', butterfly: 'butterfly', dragonfly: 'dragonfly', octopus: 'octopus', squid: 'squid', 'giant-squid': 'giant squid', custom: 'newcomer', ball: 'reef fish' };
 const Label = (q: Quarry) => LABEL[q][0].toUpperCase() + LABEL[q].slice(1);
 /** What a hit costs the player, as a share of stamina. */
 const HURT: Partial<Record<OceanForm, number>> = { orca: 0.2, shark: 0.15, 'giant-squid': 0.24, whale: 0.3, dolphin: 0.1 };
+/** How dangerous an engineered newcomer must look before each animal keeps its distance. */
+const NERVE: Partial<Record<OceanForm, number>> = { fish: 20, crab: 26, octopus: 32, squid: 34, turtle: 38, manta: 50, dolphin: 62, shark: 70 };
 const EARSHOT = 60, MOST_HUNTS = 2;
 
 /** The parts of the reef the wildlife lives in and leaves marks on. */
@@ -144,11 +146,20 @@ export class Ecosystem {
   // ------------------------------------------------------------ being hunted
   /** A glance round for anything dangerous. */
   private look(c: Creature, player: Creature | null) {
+    if (player?.form === 'custom' && this.size(c, player)) return;
     const shy = SHY[c.form] ?? 0; for (const p of this.home.creatures) {
       const mine = p === player, st = p.mind.state, after = st === 'hunting' || st === 'stalking'; if (p === c || (!mine && !after) || !this.fears(c, p)) continue;
       const lunging = mine ? p.burst.active || p.biting > 0 : st === 'hunting', r = lunging ? 6 + p.size * 0.7 : shy ? shy + p.size * 0.2 : 0; if (r && p.pos.distanceTo(c.pos) < r) { this.bolt(c, p, 3 + this.rnd() * 2); return; }
     }
   }
+  /** Everyone judges a creature they have never seen by its bulk, armour and teeth: give way, ignore it, or see it off. */
+  private size(c: Creature, p: Creature) {
+    const nerve = NERVE[c.form], m = c.mind, d = p.pos.distanceTo(c.pos); if (nerve === undefined || c.yours || c.podId || c.flyer || m.foe || d > 5 + CUSTOM.threat * 0.1 + c.size) return false;
+    if (CUSTOM.threat > nerve) { this.bolt(c, p, 2.5 + this.rnd() * 2); this.say(c.form === 'shark' ? 'Shark giving way to the newcomer' : `${Label(c.form)} fleeing the newcomer`, 'escape', c.pos); return true; }
+    if (c.form === 'shark' && CUSTOM.predator && !CUSTOM.flies && m.ink <= 0) { m.rest(); m.ink = 26; this.be(c, 'defending'); m.foe = p; m.left = 8; m.wound = 1.4; this.say('Shark challenging the newcomer', 'defense', c.pos); return true; } return false;
+  }
+  /** A roar or alarm from the player: whatever is not brave leaves. @returns how many. */
+  startle(by: Creature, reach: number) { let n = 0; for (const c of this.home.creatures) { const nerve = NERVE[c.form]; if (nerve === undefined || c === by || c.yours || c.away > 0 || CUSTOM.threat < nerve - 18 || c.pos.distanceTo(by.pos) > reach) continue; this.bolt(c, by, 4 + this.rnd() * 2); n++; } if (n) this.say('The reef empties at your roar', 'escape', null); return n; }
   private fears(c: Creature, p: Creature) { if (c.flyer || c.yours || c.podId || isHunter(c.form) || c.form === 'whale') return false; return DIET[p.form]?.[c.form] !== undefined || isHunter(p.form); }
   /** Run for it, each in its own way. */
   bolt(c: Creature, foe: Creature, sec: number) {

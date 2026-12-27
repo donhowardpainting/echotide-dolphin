@@ -1,14 +1,16 @@
 import './hud.css';
 import { ALL_FORMS, FORMS, isFlyer, RUNGS, type FormId, type RungId } from '../core/forms';
+import { ERAS, type EraId } from '../core/eras';
 import type { Journal } from '../game/Journal';
 import { Beacons, type BeaconPoint } from './Beacons';
 import { CountryPicker } from './CountryPicker';
 import { ABILITY_GLYPH as AB, svg } from './glyphs';
-import { HistoryPanel } from './HistoryPanel';
+import { HistoryPanel, INFO } from './HistoryPanel';
 import { WildFeed } from './WildFeed';
 import type { WildEvent } from '../creatures/Ecosystem';
 
 const I = {
+  flask: svg('<path d="M9.500 3v6L4.500 18a2 2 0 0 0 1.800 3h11.400a2 2 0 0 0 1.800-3l-5-9V3M8 3h8M7 15h10"/><path d="M10.500 18h.010M13.500 17.500h.010"/>'),
   sound: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), mute: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="m16 9.500 5 5M21 9.500l-5 5"/>'),
   globe: svg('<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c-5.500 5-5.500 12 0 17M12 3.500c5.500 5 5.500 12 0 17"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), minus: svg('<path d="M5 12h14"/>'), flip: svg('<path d="M4 14a8 8 0 1 1 3 5.500"/><path d="M3 10l1 4.500L8.500 13M12 9.500v5M9.500 12h5"/>'),
   dash: svg('<path d="m11 5 7 7-7 7"/><path d="M3 8h6M2 12h9M3 16h6"/>'),
@@ -22,11 +24,11 @@ export interface HudFrame { form: FormId; log: number; ret: Reticle | null; jour
 
 export class HUD {
   readonly root = document.getElementById('hud')!; private $: Record<string, HTMLElement> = {}; private last: Record<string, string> = {}; private rows: HTMLElement[] = []; private ys: number[] = []; private H = 0; private tT = 0; private timer = 0;
-  onMute = () => {}; onAbility = () => {}; onBecome = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {}; onBoost = (_: boolean) => {}; onDash = () => {}; onStrike = () => {}; onGesture = () => {}; readonly world: CountryPicker; readonly beacons: Beacons; readonly history: HistoryPanel; readonly wild: WildFeed; private trickT = 0; private tagKey = ''; private tagHalf = 60;
+  onMute = () => {}; onAbility = () => {}; onBecome = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {}; onBoost = (_: boolean) => {}; onDash = () => {}; onStrike = () => {}; onGesture = () => {}; onLab = () => {}; onInfo = () => {}; readonly world: CountryPicker; readonly beacons: Beacons; readonly history: HistoryPanel; readonly wild: WildFeed; private trickT = 0; private tagKey = ''; private tagHalf = 60;
   constructor() {
     this.root.innerHTML = `
       <header class="id"><h1 data-k="name"></h1><p><b data-k="size"></b><span data-k="depth"></span></p><p class="meter" data-k="meter"><span>Dash</span><i><u></u></i></p></header>
-      <div class="tr"><button class="globe" data-k="globe" aria-label="Travel to another country" aria-expanded="false">${I.globe}<span data-k="country"></span><kbd>C</kbd></button><button class="score" data-k="score" aria-expanded="false" aria-label="Discovery journal"><span data-k="pts">0</span>${I.book}</button><button class="ic" data-k="mute" aria-label="Mute sound" aria-pressed="false">${I.sound}</button></div>
+      <div class="tr"><button class="globe" data-k="globe" aria-label="Travel to another country or era" aria-expanded="false">${I.globe}<span data-k="country"></span><kbd>C</kbd></button><button class="lab-btn" id="lab-btn" data-k="lab" aria-label="Open the Creature Lab">${I.flask}<span>Lab</span><kbd>L</kbd></button><button class="info-btn" id="info-btn" data-k="info" aria-label="Field guide">${INFO}</button><button class="score" data-k="score" aria-expanded="false" aria-label="Discovery journal"><span data-k="pts">0</span>${I.book}</button><button class="ic" data-k="mute" aria-label="Mute sound" aria-pressed="false">${I.sound}</button></div>
       <nav class="lad" aria-label="Scale ladder"><button class="step" data-k="rise" aria-label="Rise to a larger scale">${I.plus}<kbd>X</kbd></button><div class="track" data-k="track"><svg data-k="ticks"></svg><i class="needle" data-k="needle"></i>${RUNGS.map((r, i) => `<button class="rung" data-r="${i}" aria-label="${FORMS[r].name}, ${FORMS[r].scale}"><em>${i + 1}</em><span>${SHORT[r]}</span></button>`).join('')}</div><button class="step" data-k="dive" aria-label="Dive to a smaller scale">${I.minus}<kbd>Z</kbd></button></nav>
       <button class="ret" data-k="ret"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M2 24V2h22M76 2h22v22M98 76v22H76M24 98H2V76" vector-effect="non-scaling-stroke"/></svg><span class="tag"><kbd data-k="rk"></kbd><span data-k="rl"></span><i data-k="rd"></i></span></button>
       <p class="trick" data-k="trick" role="status"></p><p class="toast" data-k="toast" role="status"></p>
@@ -37,7 +39,7 @@ export class HUD {
     this.beacons = new Beacons(this.root); this.world = new CountryPicker(this.root); this.wild = new WildFeed(this.root); this.history = new HistoryPanel(this.root); this.world.onGesture = this.beacons.onGesture = this.history.onGesture = () => this.onGesture(); this.history.onOpen = () => this.toggleBook(false); this.world.onToggle = (on) => { this.$.globe.setAttribute('aria-expanded', String(on)); this.root.classList.toggle('picking', on); if (on) { this.toggleBook(false); this.history.shut(); } };
     this.root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.$[e.dataset.k!] = e)); this.rows = [...this.root.querySelectorAll<HTMLElement>('.rung')];
     const tap = (k: string, f: () => void) => { const e = this.$[k]; e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.onGesture(); f(); }); e.addEventListener('click', (ev) => { if (ev.detail === 0) { this.onGesture(); f(); } }); };
-    tap('globe', () => this.world.toggle()); tap('mute', () => this.onMute()); tap('act', () => this.onAbility()); tap('dsh', () => this.onDash()); tap('stk', () => this.onStrike()); tap('bec', () => this.onBecome()); tap('ret', () => this.onBecome()); tap('rise', () => this.onRise()); tap('dive', () => this.onDive()); tap('score', () => this.toggleBook());
+    tap('globe', () => this.world.toggle()); tap('info', () => this.onInfo()); this.$.lab.addEventListener('click', () => { this.onGesture(); this.$.lab.blur(); this.onLab(); }); tap('mute', () => this.onMute()); tap('act', () => this.onAbility()); tap('dsh', () => this.onDash()); tap('stk', () => this.onStrike()); tap('bec', () => this.onBecome()); tap('ret', () => this.onBecome()); tap('rise', () => this.onRise()); tap('dive', () => this.onDive()); tap('score', () => this.toggleBook());
     this.rows.forEach((e, i) => { e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); this.onGesture(); this.onRung(i); }); e.addEventListener('click', (ev) => { if (ev.detail === 0) this.onRung(i); }); });
     const b = this.$.bst; b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.onGesture(); this.onBoost(true); b.classList.add('down'); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic */ } }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(k, () => { this.onBoost(false); b.classList.remove('down'); });
     new ResizeObserver(() => this.layout()).observe(this.$.track);
@@ -61,6 +63,10 @@ export class HUD {
     const half = this.tagHalf, nudge = Math.max(12 + half - r.x, Math.min(0, (r.edge ?? innerWidth - 112) - half - r.x)); if (this.last.nudge !== (this.last.nudge = `${nudge.toFixed(0)}px`)) this.$.ret.style.setProperty('--nudge', this.last.nudge);
     /* and up into the frame when the animal fills the view, clear of the row of keys */ const lift = Math.min(0, innerHeight - (this.root.classList.contains('touch') ? 0 : 112) - (r.y + r.r + 46)); if (this.last.lift !== (this.last.lift = `${lift.toFixed(0)}px`)) this.$.ret.style.setProperty('--lift', this.last.lift);
   }
+  /** The travel button names where, or when, you are. */
+  place(era: EraId, coast: string) { this.set('country', era === 'modern-ocean' ? coast : ERAS[era].short); if (this.last.era !== era) { this.last.era = era; this.world.era(era); } }
+  /** Progress in the field guide for the current species. */
+  guide(n: { done: number; of: number }, fresh: boolean) { this.history.guide(n.done, n.of, fresh); this.$.info.classList.toggle('fresh', fresh); }
   country(id: Parameters<CountryPicker['current']>[0], name: string) { this.set('country', name); this.world.current(id); }
   /** What the controls do for this body. Desktop reads along the bottom; touch gets two short labels beside the thumbs. */
   hint(form: FormId, touch: boolean, on: boolean, sea: boolean, strike: string | null) {
@@ -68,6 +74,12 @@ export class HUD {
     const row = !sea ? k('WASD', f.move) + k('Shift', 'faster') + k('Space', ab)
       : k('WASD', f.move) + (fly ? '' : k('Drag', walks ? 'look around' : 'look and aim') + (walks ? '' : k(strike ? 'Q T' : 'Q F', 'dive, rise'))) + (strike ? k('F', `${strike.toLowerCase()}, or dash into prey`) : '') + k('Shift', walks ? 'dash, hold to run' : 'dash, hold for speed') + k('Space', `dash + ${ab}${leaps ? ', flip in air' : ''}`) + (leaps ? k('Shift ×2', 'breach') : '') + k('E', 'become');
     this.set('hint', row + (f.in ? k('Z', 'smaller') : '') + (f.out ? k('X', 'larger') : ''), true); this.set('thL', `Thumb here to ${f.move}`); this.set('thR', strike ? 'Drag to look' : fly ? 'Drag here to turn' : walks ? 'Drag here to look' : 'Drag here to look, dive, rise');
+  }
+  /** The same line for a body in another era. */
+  land(form: FormId, touch: boolean, on: boolean, strike: string | null, foot: boolean, fly: boolean) {
+    this.$.hint.classList.toggle('on', on && !touch); this.$.thint.classList.toggle('on', on && touch); if (!on) return; const f = FORMS[form], k = (a: string, b: string) => `<span><kbd>${a}</kbd>${b}</span>`, bat = form === 'bat';
+    this.set('hint', k('WASD', f.move) + (fly ? '' : k('Drag', 'look')) + (strike ? k('F', strike.toLowerCase()) : '') + (foot ? k('Q', 'stalk low') : bat ? '' : k('Q T', 'dive, rise')) + k('Shift', foot ? 'dash, hold to run' : 'dash, hold for speed') + k(bat ? 'Space F Q' : 'Space', f.ability.toLowerCase()) + k('E', 'become') + k('I', 'field guide'), true);
+    this.set('thL', form === 'lion' ? 'Gentle thumb stalks' : `Thumb here to ${f.move}`); this.set('thR', fly ? 'Drag here to turn' : 'Drag to look');
   }
   /** Recharge, drawn as a ring on the button and a bar under the name. */
   private dash(d: HudFrame['dash']) {

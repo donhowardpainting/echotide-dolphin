@@ -1,5 +1,5 @@
 import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector3, Vector4, WebGL3DRenderTarget, WebGLRenderTarget, type ShaderMaterialParameters, type Texture, type WebGLRenderer } from 'three';
-import type { Country } from './countries';
+import type { Climate } from './countries';
 import { noise2 } from './math';
 import causticSrc from '../shaders/caustic.glsl?raw';
 import noise3Src from '../shaders/noise3.glsl?raw';
@@ -29,12 +29,16 @@ export const G = {
   /** Light under this country's water: strength of the sunbeams, of the caustics, how thick the drift of plankton is, and how far down daylight carries. */
   /** Metres kept clear round the lens: weed parts and coral dissolves inside it. Follows the size of the body being played. */ uLens: { value: 2 },
   uMood: { value: new Vector4(1, 1, 1, 1) }, /** Colour of a sunbeam. */ uBeam: { value: new Vector3(0.62, 0.95, 0.92) },
+  /** Haze of the land eras: colour, then density per metre. */ uAir: { value: new Vector4(1, 0.8, 0.5, 0.004) },
+  /** Echolocation front (origin, radius), and how bright what it has touched still is. */ uEcho: { value: new Vector4(0, 0, 0, -1) }, uEchoK: { value: 0 },
+  /** Feet pressing grass aside: xyz, radius. */ uTread: { value: new Vector4(0, -999, 0, 1) }, /** 0 golden hour .. 1 dusk. */ uDusk: { value: 0 },
   /** Seabed and island height in metres; lets the water know where the shore is. */
   uHeight: { value: null as Texture | null },
+  /** Whichever living world last wrote its light, ground and shadows here. */ host: null as object | null,
 };
 
 /** Point every shared uniform at a country's light, water and land. */
-export function setClimate(c: Country) {
+export function setClimate(c: Climate) {
   const hex = (v: Vector3, h: string) => { const k = new Color(h); v.set(k.r, k.g, k.b); }, W = G.uWater.value, S = G.uSky.value, L = G.uLand.value;
   hex(W[0], c.water.surf); hex(W[1], c.water.pelagic); hex(W[2], c.water.abyss); G.uAbsorb.value.set(...c.water.absorb);
   S[0].set(...c.sky.zenith); S[1].set(...c.sky.horizon); S[2].set(...c.sky.haze); S[3].set(...c.sky.light); G.uCloud.value = c.sky.cloud;

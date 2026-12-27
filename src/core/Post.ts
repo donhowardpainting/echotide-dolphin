@@ -8,7 +8,7 @@ import type { WorldId } from './forms';
 
 export interface Lens { on: boolean; cx: number; cy: number; p: number; inner: WorldId }
 export interface Grade { exposure: number; bloom: number; wet: number; rush: number }
-const RIM: Record<WorldId, Color> = { star: new Color(PAL.SOLAR), planet: new Color(PAL.SOLAR).multiplyScalar(1.3), ocean: new Color(PAL.FOAM), micro: new Color(PAL.BIO), atom: new Color(PAL.SOLAR) };
+const RIM: Record<WorldId, Color> = { star: new Color(PAL.SOLAR), planet: new Color(PAL.SOLAR).multiplyScalar(1.3), ocean: new Color(PAL.FOAM), micro: new Color(PAL.BIO), atom: new Color(PAL.SOLAR), savanna: new Color(PAL.SOLAR).multiplyScalar(1.4), cretaceous: new Color(PAL.EMBER).multiplyScalar(1.5) };
 
 /** Joins adjacent scales through a lens, adds water light shafts, blooms and grades. */
 export class Post {

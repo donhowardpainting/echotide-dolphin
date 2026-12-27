@@ -18,6 +18,7 @@ export const DASHES: Record<OceanForm, DashDef> = {
   bird:      { burst: 27,  time: 0.4,  cool: 1.5, tint: '#F7FBF9' },
   butterfly: { burst: 4,   time: 0.22, cool: 0.9, tint: '#9FE0FF' },
   dragonfly: { burst: 8,   time: 0.2,  cool: 0.8, tint: '#FFD79A' },
+  custom:    { burst: 16,  time: 0.4,  cool: 1.5, tint: '#FFE2B0' },
 };
 
 /** One committed burst of speed, then a recharge. A press that comes slightly early is remembered. */
