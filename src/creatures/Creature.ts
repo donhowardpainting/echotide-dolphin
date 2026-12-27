@@ -2,110 +2,189 @@ import { Quaternion, Vector3 } from 'three';
 import type { Ctl } from '../core/Input';
 import type { Rig } from '../core/ChaseCamera';
 import { Spring } from '../core/ChaseCamera';
-import type { OceanForm } from '../core/forms';
+import { isFlyer, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
 import { REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
-import { waveHeight } from '../worlds/Waves';
+import { flyBird, flyerInstinct, flyInsect } from './Flight';
 import { makeSkin, type Skin } from './models';
+import { Tricks, type TrickId } from './Tricks';
 
-interface Motion { cruise: number; boost: number; accel: number; turn: number; pitch: number; bank: number; beat: number; amp: number; radius: number; leap: boolean; clear: number }
+/** `leap` is the launch speed of a full breach (0 = never leaves the water); `flip` is seconds per trick. */
+interface Motion { size: number; cruise: number; boost: number; accel: number; turn: number; pitch: number; bank: number; beat: number; amp: number; radius: number; leap: number; flip: number; clear: number; /** Heavier bodies answer later. */ mass: number }
 export const MOTION: Record<OceanForm, Motion> = {
-  whale:   { cruise: 3.6, boost: 9.5, accel: 0.7, turn: 0.42, pitch: 0.42, bank: 0.42, beat: 0.62, amp: 0.085, radius: 2.0, leap: true,  clear: 3.6 },
-  dolphin: { cruise: 5.4, boost: 14.5, accel: 2.6, turn: 1.75, pitch: 1.65, bank: 0.95, beat: 1.05, amp: 0.105, radius: 0.42, leap: true, clear: 0.75 },
-  manta:   { cruise: 3.4, boost: 8.5, accel: 1.4, turn: 1.0, pitch: 0.95, bank: 0.85, beat: 0.75, amp: 0.13, radius: 0.8, leap: true,    clear: 1.1 },
-  turtle:  { cruise: 1.5, boost: 4.2, accel: 1.8, turn: 1.25, pitch: 1.05, bank: 0.6, beat: 1.4, amp: 0.13, radius: 0.42, leap: false,   clear: 0.55 },
-  fish:    { cruise: 1.7, boost: 5.6, accel: 6, turn: 3.0, pitch: 2.2, bank: 0.35, beat: 7, amp: 0.10, radius: 0.1, leap: false,          clear: 0.22 },
-  crab:    { cruise: 0.62, boost: 1.35, accel: 11, turn: 1.0, pitch: 0, bank: 0, beat: 26, amp: 0, radius: 0.05, leap: false,              clear: 0 },
+  whale:     { size: 15,   cruise: 3.6, boost: 9.5,  accel: 0.8, turn: 0.46, pitch: 0.5,  bank: 0.45, beat: 0.62, amp: 0.085, radius: 2.0,  leap: 9.2, flip: 1.55, clear: 3.6, mass: 1 },
+  orca:      { size: 6.5,  cruise: 4.6, boost: 13,   accel: 1.7, turn: 1.05, pitch: 1.1,  bank: 0.8,  beat: 0.78, amp: 0.092, radius: 0.95, leap: 10.6, flip: 0.98, clear: 1.5, mass: 0.35 },
+  dolphin:   { size: 2.5,  cruise: 5.4, boost: 14.5, accel: 2.8, turn: 1.85, pitch: 1.75, bank: 1.0,  beat: 1.05, amp: 0.105, radius: 0.42, leap: 11.4, flip: 0.66, clear: 0.75, mass: 0 },
+  shark:     { size: 3,    cruise: 3.5, boost: 12.5, accel: 2.4, turn: 1.45, pitch: 1.15, bank: 0.6,  beat: 0.72, amp: 0.10,  radius: 0.45, leap: 0,   flip: 0.8,  clear: 0.8, mass: 0.1 },
+  manta:     { size: 5,    cruise: 3.4, boost: 8.5,  accel: 1.5, turn: 1.1,  pitch: 1.0,  bank: 0.85, beat: 0.75, amp: 0.13,  radius: 0.8,  leap: 8.4, flip: 0.86, clear: 1.1, mass: 0.2 },
+  turtle:    { size: 1.3,  cruise: 1.5, boost: 4.2,  accel: 1.8, turn: 1.3,  pitch: 1.1,  bank: 0.6,  beat: 1.4,  amp: 0.13,  radius: 0.42, leap: 0,   flip: 1,    clear: 0.55, mass: 0 },
+  fish:      { size: 0.31, cruise: 1.7, boost: 5.6,  accel: 6,   turn: 3.0,  pitch: 2.2,  bank: 0.35, beat: 7,    amp: 0.10,  radius: 0.1,  leap: 0,   flip: 1,    clear: 0.22, mass: 0 },
+  crab:      { size: 0.22, cruise: 0.62, boost: 1.35, accel: 11, turn: 1.1,  pitch: 0,    bank: 0,    beat: 26,   amp: 0,     radius: 0.05, leap: 0,   flip: 1,    clear: 0, mass: 0 },
+  bird:      { size: 1.6,  cruise: 10.5, boost: 19,  accel: 1.7, turn: 1.45, pitch: 1.35, bank: 1.05, beat: 5.2,  amp: 0,     radius: 0.3,  leap: 0,   flip: 1,    clear: 0.5, mass: 0 },
+  butterfly: { size: 0.15, cruise: 0.62, boost: 2.1, accel: 5,   turn: 2.4,  pitch: 1.9,  bank: 0.55, beat: 27,   amp: 0,     radius: 0.05, leap: 0,   flip: 1,    clear: 0.07, mass: 0 },
+  dragonfly: { size: 0.12, cruise: 1.0, boost: 4.4,  accel: 7,   turn: 2.8,  pitch: 2.1,  bank: 0.7,  beat: 120,  amp: 0,     radius: 0.05, leap: 0,   flip: 1,    clear: 0.07, mass: 0 },
 };
 export const RIGS: Record<OceanForm, Rig> = {
-  whale:   { back: 21, up: 4.6, tilt: -0.10, fov: 60, follow: 1.7, near: 0.4, cine: 0.78 },
-  dolphin: { back: 4.1, up: 1.15, tilt: -0.08, fov: 62, follow: 3.6, near: 0.08, cine: 0.62 },
-  manta:   { back: 7.4, up: 2.1, tilt: -0.14, fov: 62, follow: 2.5, near: 0.12, cine: 0.7 },
-  turtle:  { back: 2.7, up: 0.72, tilt: -0.10, fov: 60, follow: 2.8, near: 0.05, cine: 0.7 },
-  fish:    { back: 0.98, up: 0.20, tilt: -0.05, fov: 64, follow: 4.6, near: 0.03, cine: 0.7 },
-  crab:    { back: 0.70, up: 0.150, tilt: 0.12, fov: 66, follow: 5, near: 0.02, cine: 0 },
+  whale:     { back: 21, up: 4.6, tilt: -0.10, fov: 60, follow: 1.7, near: 0.4, cine: 0.78 },
+  orca:      { back: 10.2, up: 2.7, tilt: -0.12, fov: 60, follow: 2.8, near: 0.15, cine: 0.7 },
+  dolphin:   { back: 4.1, up: 1.15, tilt: -0.08, fov: 62, follow: 3.6, near: 0.08, cine: 0.62 },
+  shark:     { back: 5.0, up: 1.35, tilt: -0.10, fov: 62, follow: 3.2, near: 0.08, cine: 0.7 },
+  manta:     { back: 7.4, up: 2.1, tilt: -0.14, fov: 62, follow: 2.5, near: 0.12, cine: 0.7 },
+  turtle:    { back: 2.7, up: 0.72, tilt: -0.10, fov: 60, follow: 2.8, near: 0.05, cine: 0.7 },
+  fish:      { back: 0.98, up: 0.20, tilt: -0.05, fov: 64, follow: 4.6, near: 0.03, cine: 0.7 },
+  crab:      { back: 0.70, up: 0.150, tilt: 0.12, fov: 66, follow: 5, near: 0.02, cine: 0 },
+  bird:      { back: 2.5, up: 0.78, tilt: -0.15, fov: 66, follow: 3.4, near: 0.06, cine: 0.55 },
+  butterfly: { back: 0.35, up: 0.085, tilt: -0.05, fov: 60, follow: 4.2, near: 0.012, cine: 0.6 },
+  dragonfly: { back: 0.31, up: 0.072, tilt: -0.05, fov: 62, follow: 4.6, near: 0.012, cine: 0.6 },
 };
-/** What a body needs to know about the sea around it. */
-export interface Env { t: number; ter: Terrain; flora: Flora; rnd: Rng; splash(c: Creature, speed: number, out: boolean): void; landed(c: Creature, spins: number, height: number): void; thread(c: Creature, a: Arch): void }
+/** The camera distance follows the body: a calf is filmed closer than its mother. */
+export const rigOf = (c: Creature): Rig => { const r = RIGS[c.form], k = c.scale; return k === 1 ? r : { ...r, back: r.back * k, up: r.up * k }; };
+
+/** What a body needs to know about the world around it. */
+export interface Env {
+  t: number; ter: Terrain; flora: Flora; rnd: Rng; surf(x: number, z: number): number; ground(x: number, z: number): number; perches(): readonly Vector3[];
+  splash(c: Creature, speed: number, out: boolean): void; trick(c: Creature, id: TrickId): void; landed(c: Creature, tricks: readonly TrickId[], height: number): void; thread(c: Creature, a: Arch): void;
+}
 
 const F = new Vector3(), D = new Vector3(), G1 = new Vector3(), G2 = new Vector3(), QU = new Quaternion(), UP = new Vector3(0, 1, 0), QY = new Quaternion();
+const LEAPERS: readonly OceanForm[] = ['dolphin', 'orca'];
 
 /** A living body. Whoever holds it, the player or its own instincts, drives it through the same controls. */
 export class Creature {
-  pos = new Vector3(); vel = new Vector3(); yaw = 0; pitch = 0; roll = 0; speed = 0; air = false; airT = 0; peak = 0; spin = 0; spinV = 0; barrel = 0; dash = 0; phase: number; turnV = 0; glow = 0; act = 0; snapK = 0; player = false; yours = false; boostK = 0;
-  anchor = new Vector3(); orbit = 6; depth = -5; follow: Creature | null = null; leapT = 6; private whim = 0; private wx = 0; private wy = 0; private vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
-  readonly skin: Skin; readonly m: Motion;
-  constructor(readonly form: OceanForm, readonly id: number, rnd: Rng) { this.skin = makeSkin(form); this.m = MOTION[form]; this.phase = rnd() * TAU; this.whim = rnd() * 3; }
-  get size() { return this.form === 'whale' ? 15 : this.form === 'manta' ? 5 : this.form === 'dolphin' ? 2.5 : this.form === 'turtle' ? 1.3 : this.form === 'fish' ? 0.31 : 0.22; }
+  pos = new Vector3(); vel = new Vector3(); yaw = 0; pitch = 0; roll = 0; speed = 0; turnV = 0; pitV = 0; boostK = 0; dash = 0; phase: number;
+  air = false; airT = 0; peak = 0; barrel = 0; /** Seconds left of autopilot into a breach. */ breachT = 0; wet = 0; readonly tricks: Tricks; private flair = false; private told = 0;
+  /** Wing state for flyers: stroke amplitude, dive tuck, and where an insect is resting. */ beat = 0.4; tuck = 0; sit = 0; perch: Vector3 | null = null; perchT = 3;
+  glow = 0; act = 0; snapK = 0; player = false; yours = false; active = true; scale = 1;
+  anchor = new Vector3(); orbit = 6; depth = -5; follow: Creature | null = null; /** Formation: swim at `slot` (right, up, behind) of `pod`. */ pod: Creature | null = null; readonly slot = new Vector3(); private pace = 1; leapT = 6;
+  private whim = 0; private wx = 0; private wy = 0; private vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
+  readonly skin: Skin; readonly m: Motion; readonly flyer: boolean;
+
+  constructor(readonly form: OceanForm, readonly id: number, rnd: Rng) {
+    this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3;
+  }
+  get size() { return this.m.size * this.scale; }
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
-  place(x: number, y: number, z: number, yaw: number) { this.pos.set(x, y, z); this.yaw = yaw; this.pitch = 0; this.roll = 0; this.air = false; this.spin = this.spinV = this.barrel = this.dash = 0; this.speed = this.form === 'crab' ? 0 : this.m.cruise; this.forward(this.vel).multiplyScalar(this.speed); this.gy.set(y); this.vy = 0; return this; }
+  place(x: number, y: number, z: number, yaw: number) {
+    this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear();
+    this.speed = this.form === 'crab' ? 0 : this.m.cruise; this.forward(this.vel).multiplyScalar(this.speed); this.gy.set(y); this.vy = 0; this.grounded = true; return this;
+  }
 
   step(dt: number, ctl: Ctl | null, e: Env) {
-    const c = ctl ?? this.instinct(dt, e); this.act = damp(this.act, 0, 2.2, dt); this.snapK = damp(this.snapK, 0, 9, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.glow = Math.max(0, this.glow - dt / 28);
-    if (this.form === 'crab') this.crawl(dt, c, e); else this.swim(dt, c, e); this.pose(dt);
+    const c = ctl ?? this.instinct(dt, e); if (ctl) { this.pace = 1; this.sit = 0; this.perch = null; }
+    this.act = damp(this.act, 0, 2.2, dt); this.snapK = damp(this.snapK, 0, 9, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.glow = Math.max(0, this.glow - dt / 28);
+    if (this.form === 'crab') this.crawl(dt, c, e); else if (this.form === 'bird') flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else this.swim(dt, c, e, !!ctl);
+    this.pose(dt);
   }
 
-  private swim(dt: number, c: Ctl, e: Env) {
-    const m = this.m, p = this.pos, surf = waveHeight(p.x, p.z, e.t), boost = c.boost ? 1 : 0; this.boostK = damp(this.boostK, boost, 4, dt);
-    if (this.air) {
-      this.airT += dt; this.vel.y -= 9.8 * dt; this.spinV = damp(this.spinV, c.x * 8.5, 5, dt); this.spin += this.spinV * dt; this.peak = Math.max(this.peak, p.y - surf); this.speed = this.vel.length();
-      const want = Math.atan2(this.vel.y, Math.hypot(this.vel.x, this.vel.z)); this.pitch = damp(this.pitch, want + c.y * 0.25, 5, dt); p.addScaledVector(this.vel, dt); this.phase += dt * 5;
-      if (p.y < surf - m.radius * 0.3 && this.vel.y < 0) { this.air = false; e.splash(this, this.vel.length(), false); if (this.airT > 0.35) e.landed(this, Math.round(Math.abs(this.spin) / TAU + 0.12), this.peak); this.speed = Math.min(this.speed, m.boost * 1.05); }
-      return;
-    }
-    if (this.spin) { const n = Math.round(this.spin / TAU) * TAU; this.spin = damp(this.spin, n, 6, dt); if (Math.abs(this.spin - n) < 0.01) this.spin = 0; }
-    let x = c.x, y = c.y; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
-    if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw), k = smooth(REEF_R, REEF_R + 22, far); x = lerp(x, clamp(-home * 1.4, -1, 1), k); } // the current leans you home
-    this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15), this.form === 'whale' ? 1.5 : 5.5, dt); this.yaw += this.turnV * dt;
-    const maxP = this.form === 'whale' ? 0.95 : 1.32; this.pitch = clamp(this.pitch + y * m.pitch * dt, -maxP, maxP); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0, this.form === 'whale' ? 0.35 : 0.9, dt);
-    const top = lerp(m.cruise, m.boost, boost) + this.dash * m.boost * 1.1; this.speed = damp(this.speed, top, this.speed > top ? 0.8 : m.accel, dt);
-    const under = surf - m.radius * 0.8 - p.y, leap = m.leap && this.speed > m.cruise * 1.35; if (!leap && under < 0.9) { this.pitch = Math.min(this.pitch, lerp(-0.04, 0.6, clamp(under / 0.9, 0, 1))); if (under < 0) p.y += under * Math.min(1, dt * 5); }
-    this.forward(D).multiplyScalar(this.speed); const g = 1 - Math.exp(-(this.form === 'whale' ? 1.6 : 6.5) * dt); this.vel.lerp(D, g); p.addScaledVector(this.vel, dt);
-    this.roll = damp(this.roll, clamp(this.turnV / m.turn, -1, 1) * m.bank, 3.6, dt); if (this.barrel) { const s = Math.sign(this.barrel) * Math.min(Math.abs(this.barrel), dt * 5.4); this.barrel -= s; }
-    this.phase += dt * m.beat * (2.2 + this.speed * (this.form === 'fish' ? 0.9 : this.form === 'whale' ? 0.42 : 0.95));
-    this.collide(dt, e, surf);
-    if (m.leap && p.y > surf + m.radius * 0.15) { this.air = true; this.airT = 0; this.peak = 0; this.spin = 0; this.spinV = 0; e.splash(this, this.speed, true); }
+  // ------------------------------------------------------------ swimming
+  private swim(dt: number, c: Ctl, e: Env, mine: boolean) {
+    const m = this.m, p = this.pos, surf = e.surf(p.x, p.z), k = this.scale; let y = c.y, boost = c.boost ? 1 : 0;
+    if (this.breachT > 0) { this.breachT -= dt; if (!this.air) { boost = 1; y = this.pitch < 0.98 ? 1 : 0; } }
+    this.boostK = damp(this.boostK, boost, 4, dt); this.tricks.step(dt, this.air, mine ? c : null);
+    if (this.air) { this.fly(dt, c, e, surf); return; }
+    this.wet = damp(this.wet, 0, 6, dt); let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
+    if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
+    this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15), lerp(6, 1.6, m.mass), dt); this.yaw += this.turnV * dt;
+    this.pitV = damp(this.pitV, y * m.pitch, lerp(9, 2.4, m.mass), dt); const maxP = lerp(1.32, 0.98, m.mass); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0, lerp(0.95, 0.4, m.mass), dt);
+    const top = lerp(m.cruise, m.boost, boost) * this.pace + this.dash * m.boost * 1.1; this.speed = damp(this.speed, top, this.speed > top ? 0.8 : m.accel, dt);
+    const under = surf - m.radius * k * 0.8 - p.y, leap = m.leap > 0 && this.speed > m.cruise * 1.35;
+    if (!leap && under < 0.9) { this.pitch = Math.min(this.pitch, lerp(-0.04, 0.6, clamp(under / 0.9, 0, 1))); if (under < 0) p.y += under * Math.min(1, dt * 5); }
+    this.forward(D).multiplyScalar(this.speed); this.vel.lerp(D, 1 - Math.exp(-lerp(6.5, 1.6, m.mass) * dt)); p.addScaledVector(this.vel, dt);
+    this.roll = damp(this.roll, clamp(this.turnV / m.turn, -1, 1) * m.bank, 3.8, dt); if (this.barrel) this.barrel -= Math.sign(this.barrel) * Math.min(Math.abs(this.barrel), dt * 5.4);
+    this.phase += dt * m.beat * (2.2 + this.speed * (this.form === 'fish' ? 0.9 : this.form === 'whale' ? 0.42 : this.form === 'orca' ? 0.62 : 0.95)) / Math.sqrt(k);
+    this.shore(dt, e); this.collide(dt, e);
+    if (m.leap && p.y > surf + m.radius * k * 0.15) this.takeOff(e, c);
     for (const a of e.flora.arches) if (e.t - a.done > 6 && G1.copy(p).sub(a.mid).lengthSq() < 7 && Math.abs(G1.dot(a.dir)) < 0.7) { a.done = e.t; e.thread(this, a); }
   }
-  private collide(dt: number, e: Env, _s: number) {
-    const p = this.pos, m = this.m, nose = this.forward(G2).multiplyScalar(this.size * 0.34), fl = e.ter.height(p.x + nose.x, p.z + nose.z) + m.clear, f2 = e.ter.height(p.x, p.z) + m.clear, need = Math.max(fl, f2) - p.y;
+  /** Leaving the water always feels like a leap: a committed climb is topped up to a full-height launch. */
+  private takeOff(e: Env, c: Ctl) {
+    const full = this.breachT > 0, v = this.m.leap * (full ? 1 : 0.86); this.air = true; this.airT = this.peak = 0; this.breachT = 0; this.wet = 1; this.pitV = 0; this.flair = e.rnd() < 0.6; this.tricks.takeOff(c); this.told = 0;
+    if (full || this.pitch > 0.42) this.vel.y = Math.max(this.vel.y, v); e.splash(this, this.speed, true);
+  }
+  /** Start a leap from wherever the body is; used by the review and debug tools. */
+  launch(e: Env) { const p = this.pos; p.y = e.surf(p.x, p.z) + this.m.radius * 0.3; this.pitch = 0.95; this.speed = this.m.boost * 0.85; this.breachT = 1; this.forward(this.vel).multiplyScalar(this.speed); this.takeOff(e, { x: 0, y: 0, boost: false }); this.pose(0.016); }
+  /** @returns true if a new trick began. */
+  flip(x: number, y: number, e: Env) { if (!this.air) return false; const ok = this.tricks.trigger(x, y); if (ok) { if (this.vel.y < 2.5 && this.tricks.log.length < 3) this.vel.y += 1.3; this.announce(e); } return ok; }
+  private announce(e: Env) { while (this.told < this.tricks.log.length) e.trick(this, this.tricks.log[this.told++]); }
+
+  private fly(dt: number, c: Ctl, e: Env, surf: number) {
+    const p = this.pos, v = this.vel, m = this.m, before = this.tricks.log.length; this.airT += dt; v.y -= 9.8 * dt; this.announce(e);
+    if (!this.player && this.flair && this.airT > 0.22 && !before) this.flip(0, e.rnd() < 0.5 ? 1 : 0, e);
+    const turn = -c.x * 0.7 * dt, s = Math.sin(turn), k = Math.cos(turn), vx = v.x * k + v.z * s; v.z = v.z * k - v.x * s; v.x = vx; this.yaw += turn; // a little drift, so you can aim the landing
+    this.peak = Math.max(this.peak, p.y - surf); this.speed = v.length(); this.pitch = damp(this.pitch, Math.atan2(v.y, Math.hypot(v.x, v.z)), 4.5, dt); this.roll = damp(this.roll, 0, 2, dt); p.addScaledVector(v, dt); this.phase += dt * 5; this.wet = damp(this.wet, 0.75, 0.3, dt);
+    const g = e.ter.height(p.x, p.z); if (g > -m.clear - 0.8) { // over the beach: the leap bends back out to sea
+      const up = e.ter.slope(p.x, p.z, G1, 3), l = Math.max(0.01, up.length()); v.addScaledVector(up, (-34 * dt) / l); if (p.y < g + m.radius) { p.y = g + m.radius; v.set((-up.x / l) * 7, 3.4, (-up.z / l) * 7); this.yaw = Math.atan2(-v.x, -v.z); }
+    }
+    if (p.y < surf - m.radius * this.scale * 0.3 && v.y < 0) { this.air = false; e.splash(this, v.length(), false); if (this.airT > 0.35) e.landed(this, this.tricks.log, this.peak); this.speed = Math.min(this.speed, m.boost * 1.05); }
+  }
+  /** Swimmers slide along the shallows instead of beaching. */
+  private shore(dt: number, e: Env) {
+    const p = this.pos, lim = -(this.m.clear + this.m.radius * 0.9) * this.scale, over = e.ter.height(p.x, p.z) - lim; if (over <= 0) return;
+    const up = e.ter.slope(p.x, p.z, G1, 3), l = up.length(); if (l < 0.02) return; up.multiplyScalar(1 / l); p.addScaledVector(up, -Math.min(over / l, 7 * dt + over * dt * 6)); const vn = this.vel.dot(up); if (vn > 0) this.vel.addScaledVector(up, -vn);
+    this.yaw += clamp(wrapPi(Math.atan2(up.x, up.z) - this.yaw), -1, 1) * Math.min(1, over) * 1.5 * dt;
+  }
+  private collide(dt: number, e: Env) {
+    const p = this.pos, m = this.m, k = this.scale, clear = m.clear * k, nose = this.forward(G2).multiplyScalar(this.size * 0.34), need = Math.max(e.ter.height(p.x + nose.x, p.z + nose.z), e.ter.height(p.x, p.z)) + clear - p.y;
     if (need > 0) { p.y += need * Math.min(1, dt * 7); if (this.pitch < 0.35) this.pitch = damp(this.pitch, 0.4, 3.5, dt); if (this.vel.y < 0) this.vel.y *= Math.exp(-8 * dt); }
-    const push = (x: number, y: number, z: number, r: number) => { G1.set(p.x - x, p.y - y, p.z - z); const R = r + m.radius, l = G1.length(); if (l < R && l > 1e-3) { G1.multiplyScalar(1 / l); p.addScaledVector(G1, (R - l) * Math.min(1, dt * 14)); const vn = this.vel.dot(G1); if (vn < 0) this.vel.addScaledVector(G1, -vn); } };
+    const push = (x: number, y: number, z: number, r: number) => { G1.set(p.x - x, p.y - y, p.z - z); const R = r + m.radius * k, l = G1.length(); if (l < R && l > 1e-3) { G1.multiplyScalar(1 / l); p.addScaledVector(G1, (R - l) * Math.min(1, dt * 14)); const vn = this.vel.dot(G1); if (vn < 0) this.vel.addScaledVector(G1, -vn); } };
     const n = e.flora.near(p.x, p.z); if (n) for (const d of n) push(d.x, d.y, d.z, d.r);
     for (const a of e.flora.arches) if (G1.copy(p).sub(a.mid).lengthSq() < 140) for (let i = 0; i < a.pts.length - 1; i++) { const A = a.pts[i], B = a.pts[i + 1]; G2.copy(B).sub(A); const t = clamp(G1.copy(p).sub(A).dot(G2) / G2.lengthSq(), 0, 1); push(A.x + G2.x * t, A.y + G2.y * t, A.z + G2.z * t, a.r); }
   }
 
-  /** Highest walkable surface: sand, boulders and coral heads. */
-  static ground(x: number, z: number, e: Env) { let y = e.ter.height(x, z); const n = e.flora.near(x, z); if (n) for (const d of n) { const q = d.r * d.r - (x - d.x) ** 2 - (z - d.z) ** 2; if (q > 0) y = Math.max(y, d.y + Math.sqrt(q) * 0.86); } return y; }
+  // ------------------------------------------------------------ walking
   private crawl(dt: number, c: Ctl, e: Env) {
     const m = this.m, p = this.pos, run = c.boost ? m.boost : m.cruise; this.boostK = damp(this.boostK, c.boost ? 1 : 0, 6, dt); this.yaw += -c.x * m.turn * dt * (this.player ? 1 : 0.9); this.turnV = -c.x;
     const s = Math.sin(this.yaw), k = Math.cos(this.yaw), fx = -s * c.y + k * c.x, fz = -k * c.y - s * c.x, l = Math.max(1, Math.hypot(fx, fz)), gr = 1 - Math.exp(-(this.grounded ? m.accel : 1.5) * dt);
-    this.vel.x += ((fx / l) * run - this.vel.x) * gr; this.vel.z += ((fz / l) * run - this.vel.z) * gr; const nx = p.x + this.vel.x * dt, nz = p.z + this.vel.z * dt, g0 = Creature.ground(p.x, p.z, e), g1 = Creature.ground(nx, nz, e), far = Math.hypot(nx - REEF_C.x, nz - REEF_C.z);
+    this.vel.x += ((fx / l) * run - this.vel.x) * gr; this.vel.z += ((fz / l) * run - this.vel.z) * gr; const nx = p.x + this.vel.x * dt, nz = p.z + this.vel.z * dt, g0 = e.ground(p.x, p.z), g1 = e.ground(nx, nz), far = Math.hypot(nx - REEF_C.x, nz - REEF_C.z);
     const wall = g1 - Math.max(g0, p.y) > 0.10 + Math.hypot(this.vel.x, this.vel.z) * dt * 3.5; if (!wall && far < REEF_R && e.ter.height(nx, nz) > -24) { p.x = nx; p.z = nz; } else { this.vel.x *= 0.5; this.vel.z *= 0.5; }
-    this.speed = Math.hypot(this.vel.x, this.vel.z); const h = 0.034, gy = Creature.ground(p.x, p.z, e) + h;
-    if (this.grounded) { p.y = gy > p.y ? damp(p.y, gy, 22, dt) : p.y - gy > 0.12 ? p.y : damp(p.y, gy, 22, dt); if (p.y - gy > 0.12) { this.grounded = false; this.vy = 0; } } else { this.vy -= 2.6 * dt; p.y += this.vy * dt; if (p.y <= gy) { p.y = gy; this.grounded = true; e.splash(this, 0.5, false); } }
-    const q = 0.05; G1.set(Creature.ground(p.x - q, p.z, e) - Creature.ground(p.x + q, p.z, e), q * 2, Creature.ground(p.x, p.z - q, e) - Creature.ground(p.x, p.z + q, e)).normalize(); this.normal.lerp(this.grounded ? G1 : UP, 1 - Math.exp(-9 * dt)).normalize();
+    this.speed = Math.hypot(this.vel.x, this.vel.z); const h = 0.034, gy = e.ground(p.x, p.z) + h;
+    if (this.grounded) { p.y = gy > p.y ? damp(p.y, gy, 22, dt) : p.y - gy > 0.12 ? p.y : damp(p.y, gy, 22, dt); if (p.y - gy > 0.12) { this.grounded = false; this.vy = 0; } } else { this.vy -= (p.y > 0 ? 6 : 2.6) * dt; p.y += this.vy * dt; if (p.y <= gy) { p.y = gy; this.grounded = true; e.splash(this, 0.5, false); } }
+    const q = 0.05; G1.set(e.ground(p.x - q, p.z) - e.ground(p.x + q, p.z), q * 2, e.ground(p.x, p.z - q) - e.ground(p.x, p.z + q)).normalize(); this.normal.lerp(this.grounded ? G1 : UP, 1 - Math.exp(-9 * dt)).normalize();
     this.phase += dt * m.beat * Math.min(1.4, this.speed * 1.35); const inv = 1 / Math.max(this.speed, 0.05), lx = (this.vel.x * k - this.vel.z * s) * inv, lz = (-this.vel.x * s - this.vel.z * k) * inv; this.skin.dir.x = damp(this.skin.dir.x, lx, 10, dt); this.skin.dir.y = damp(this.skin.dir.y, lz, 10, dt);
   }
   hop() { if (this.grounded) { this.grounded = false; this.vy = 0.95; return true; } return false; }
 
-  /** Autonomy: circle an anchor, explore, breathe, and now and then leap for no reason at all. */
+  // ------------------------------------------------------------ autonomy
   private ai: Ctl = { x: 0, y: 0, boost: false };
+  /** Circle an anchor, explore, keep formation, and now and then leap for no reason at all. */
   private instinct(dt: number, e: Env): Ctl {
-    const a = this.ai, p = this.pos; this.whim -= dt; if (this.whim < 0) { this.whim = 1.5 + e.rnd() * 3.5; this.wx = (e.rnd() - 0.5) * 0.5; this.wy = (e.rnd() - 0.5) * 0.24; }
-    if (this.follow) { const f = this.follow.pos, k = 1 - Math.exp(-0.9 * dt); this.anchor.x += (f.x - this.anchor.x) * k; this.anchor.z += (f.z - this.anchor.z) * k; const low = this.follow.form === 'crab'; this.depth = clamp(f.y + (low ? 3.0 : this.form === 'whale' ? 1 : 1.4), -40, -2.0); if (this.form === 'crab') this.follow = null; }
-    if (this.form === 'crab') { const d = Math.hypot(this.anchor.x - p.x, this.anchor.z - p.z), stop = Math.sin(e.t * 0.5 + this.id * 2.1) > 0.25; if (stop) { a.x = a.y = 0; return a; } a.x = this.wx > 0 ? 0.8 : -0.8; a.y = this.wy * 3; if (d > this.orbit) { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), vx = (this.anchor.x - p.x) / d, vz = (this.anchor.z - p.z) / d; a.x = vx * k - vz * s; a.y = -vx * s - vz * k; } a.boost = false; return a; }
-    const dir = this.id % 2 ? 1 : -1, an = Math.atan2(p.z - this.anchor.z, p.x - this.anchor.x) + dir * 0.75, tx = this.anchor.x + Math.cos(an) * this.orbit, tz = this.anchor.z + Math.sin(an) * this.orbit; let ty = this.depth + Math.sin(e.t * 0.23 + this.id) * this.orbit * 0.12;
-    if (this.m.leap && this.form === 'dolphin') { this.leapT -= dt; if (this.leapT < 0) ty = 3; if (this.leapT < -2.6 || this.air) this.leapT = 13 + e.rnd() * 16; a.boost = this.leapT < 0; } 
-    const want = Math.atan2(-(tx - p.x), -(tz - p.z)), dy = wrapPi(want - this.yaw), wp = clamp((ty - p.y) / (this.orbit * 0.7 + 1), -0.8, 0.85); a.x = clamp(-dy * 1.5, -1, 1) + this.wx * 0.3; a.y = this.leapT < 0 && this.form === 'dolphin' ? 1 : clamp((wp - this.pitch) * 2.2 + this.wy, -1, 1); if (this.leapT < 0 && this.pitch > 0.95) a.y = 0; return a;
+    const a = this.ai, p = this.pos; if (this.flyer) return flyerInstinct(this, dt, e, a);
+    this.whim -= dt; if (this.whim < 0) { this.whim = 1.5 + e.rnd() * 3.5; this.wx = (e.rnd() - 0.5) * 0.5; this.wy = (e.rnd() - 0.5) * 0.24; }
+    if (this.form === 'crab') { this.follow = null; return this.scuttle(a, e.t); }
+    if (this.pod && this.pod.active && this.pod !== this && !this.air && this.leapT > 0) return this.formation(dt, a, e);
+    this.pace = 1;
+    if (this.follow) { // an old body keeps you company, as far as the water allows
+      const f = this.follow.pos, k = 1 - Math.exp(-0.9 * dt), nx = this.anchor.x + (f.x - this.anchor.x) * k, nz = this.anchor.z + (f.z - this.anchor.z) * k; if (e.ter.height(nx, nz) < -5.5) { this.anchor.x = nx; this.anchor.z = nz; }
+      this.depth = clamp(f.y + (this.follow.form === 'crab' ? 3.0 : this.form === 'whale' ? 1 : 1.4), -40, -2.0);
+    }
+    const dir = this.id % 2 ? 1 : -1, an = Math.atan2(p.z - this.anchor.z, p.x - this.anchor.x) + dir * 0.75, tx = this.anchor.x + Math.cos(an) * this.orbit, tz = this.anchor.z + Math.sin(an) * this.orbit; let ty = this.depth + Math.sin(e.t * 0.23 + this.id) * this.orbit * 0.12; const jumper = LEAPERS.includes(this.form);
+    a.boost = false; if (jumper) { this.leapT -= dt; if (this.leapT < 0) ty = 3; if (this.leapT < -3 || this.air) this.leapT = (this.form === 'orca' ? 22 : 13) + e.rnd() * 18; a.boost = this.leapT < 0; }
+    const wp = clamp((ty - p.y) / (this.orbit * 0.7 + 1), -0.8, 0.85), leaping = this.leapT < 0 && jumper; a.x = clamp(wrapPi(Math.atan2(p.x - tx, p.z - tz) - this.yaw) * -1.5, -1, 1) + this.wx * 0.3; a.y = leaping ? 1 : clamp((wp - this.pitch) * 2.2 + this.wy, -1, 1); if (leaping && this.pitch > 0.95) a.y = 0; return this.avoidShore(a, e);
+  }
+  private scuttle(a: Ctl, t: number) {
+    const p = this.pos, d = Math.hypot(this.anchor.x - p.x, this.anchor.z - p.z); a.boost = false; if (Math.sin(t * 0.5 + this.id * 2.1) > 0.25) { a.x = a.y = 0; return a; } a.x = this.wx > 0 ? 0.8 : -0.8; a.y = this.wy * 3;
+    if (d > this.orbit) { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), vx = (this.anchor.x - p.x) / d, vz = (this.anchor.z - p.z) / d; a.x = vx * k - vz * s; a.y = -vx * s - vz * k; } return a;
+  }
+  /** Hold a place beside the leader, throttling rather than darting. */
+  private formation(dt: number, a: Ctl, e: Env) {
+    const L = this.pod!, p = this.pos, s = Math.sin(L.yaw), k = Math.cos(L.yaw), S = this.slot, gx = L.pos.x + k * S.x + s * S.z, gz = L.pos.z - s * S.x + k * S.z, gy = Math.min(-1.2, L.pos.y + S.y); this.leapT -= dt;
+    const along = -(gx - p.x) * s - (gz - p.z) * k, lead = 5 + this.size; const tx = gx - s * lead, tz = gz - k * lead; this.pace = damp(this.pace, clamp((L.speed / this.m.cruise) * (1 + along * 0.13), 0.4, 2.7), 3, dt);
+    a.boost = false; a.x = clamp(wrapPi(Math.atan2(p.x - tx, p.z - tz) - this.yaw) * -1.9, -1, 1); a.y = clamp((clamp((gy + Math.sin(e.t * 0.5 + this.id * 1.7) * 0.25 - p.y) / 6, -0.6, 0.6) - this.pitch) * 2.4, -1, 1); return this.avoidShore(a, e);
+  }
+  private avoidShore(a: Ctl, e: Env) {
+    const p = this.pos, look = this.size * 1.5 + this.speed * 1.8, x = p.x - Math.sin(this.yaw) * look, z = p.z - Math.cos(this.yaw) * look; if (e.ter.height(x, z) < -(this.m.clear + this.m.radius) * this.scale - 1.6) return a;
+    const up = e.ter.slope(x, z, G1, 5); if (up.lengthSq() > 1e-4) a.x = clamp(wrapPi(Math.atan2(up.x, up.z) - this.yaw) * -2, -1, 1); a.boost = false; return a;
   }
   /** One breath of trailing bubbles when due. */
   exhale(dt: number, rate: number) { this.breath += dt * rate; if (this.breath < 1) return false; this.breath -= 1; return true; }
 
+  // ------------------------------------------------------------ pose
   pose(dt: number) {
-    const m = this.skin.mesh, s = this.skin; m.position.copy(this.pos); const still = this.form === 'crab';
-    if (still) { QU.setFromUnitVectors(UP, this.normal); m.quaternion.copy(QU).multiply(QY.setFromAxisAngle(UP, this.yaw + this.act * 0)); s.swim.set(this.phase, 0, 0, 0); s.act.set(this.act, this.snapK, this.glow, damp(s.act.w, this.grounded ? Math.min(1, this.speed * 2.6) : 0.5, 12, dt)); }
-    else { m.rotation.set(this.pitch, this.yaw, this.roll + this.barrel - this.spin); const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k), damp(s.swim.z, this.turnV / this.m.turn, 4, dt), this.roll); s.act.set(this.act, 0, this.glow, 0); }
+    const o = this.skin.mesh, s = this.skin; o.position.copy(this.pos);
+    if (this.form === 'crab') { QU.setFromUnitVectors(UP, this.normal); o.quaternion.copy(QU).multiply(QY.setFromAxisAngle(UP, this.yaw)); s.swim.set(this.phase, 0, 0, 0); s.act.set(this.act, this.snapK, this.glow, damp(s.act.w, this.grounded ? Math.min(1, this.speed * 2.6) : 0.5, 12, dt)); return; }
+    o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const flex = damp(s.swim.z, this.turnV / this.m.turn, 4, dt);
+    if (this.flyer) { s.swim.set(this.phase, this.beat, flex, this.roll); s.act.set(this.act, this.tuck, this.glow, 0); return; }
+    const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k), flex, this.roll); s.act.set(this.act, 0, this.glow, this.wet);
   }
 }

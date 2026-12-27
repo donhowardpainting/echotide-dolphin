@@ -3,9 +3,8 @@ import { noise3 } from '../core/math';
 import { seaMaterial, usePart } from '../core/materials';
 import type { OceanForm } from '../core/forms';
 import { Geo, mirror, type Section, type Station, type V3 } from './Geo';
-
-/** Part ids shared by geometry and shaders. */
-const BODY = 0, PEC = 1, DORSAL = 2, FLUKE = 3, EYE = 4, LEG = 5, CLAW = 6, DACTYL = 7, STALK = 8;
+import { AURA, BODY, CLAW, DACTYL, DORSAL, EYE, EYES, flap, FLUKE, HEAD, LEG, PEC, spine, STALK, WET, type SkinDef } from './skinkit';
+import { PLUMAGE, WILD_GEO, WILD_SKIN } from './wild';
 
 // ------------------------------------------------------------------ dolphin
 function dolphinGeo() {
@@ -111,15 +110,7 @@ function crabGeo() {
 }
 
 // ------------------------------------------------------------------ skins
-/** Spine wave: amplitude grows tailward, normals follow the slope. AX = axis of the beat. */
-const spine = (z0: number, L: number, ax: 'x' | 'y', k: string, amp: string) => `
-  { float s = clamp((p.z - ${z0.toFixed(3)}) / ${L.toFixed(3)}, 0., 1.15), A = uSwim.y * ${amp} * ${L.toFixed(3)}, ph = uSwim.x - s * ${k}; float g = .05 + .95 * pow(s, 2.1); float o = A * g * sin(ph) , sl = A * (2. * pow(s, 1.1) * sin(ph) - g * ${k} * cos(ph)) / ${L.toFixed(3)};
-    p.${ax} += o; n.z -= sl * n.${ax}; float tb = uSwim.z * s * s * ${(L * 0.16).toFixed(3)}; p.x += tb; n.z -= uSwim.z * s * .32 * n.x; }`;
-const HEAD = `uniform vec4 uSwim; uniform vec4 uAct;`; // x phase, y amplitude, z turn flex, w bank ; uAct: x ability 0..1, y extra, z energised, w stride
-const flap = (up: string) => `if (aPart.x > .5 && aPart.x < 1.5) { float s = aPart.y; ${up} }`;
-const AURA = `emis += mix(BIO, SOLAR, .5 + .5 * sin(vW.y * 9. + uTime * 3.)) * uAct.z * (.10 + 1.1 * pow(1. - max(dot(N, V), 0.), 2.6));`;
-const EYES = `if (vPart.x > 3.5 && vPart.x < 4.5) { alb = vec3(.012, .010, .012); gloss = 2.2; sss = 0.; }`;
-const SKIN: Record<OceanForm, { local: string; frag: string; shadow: number }> = {
+const SKIN: Record<OceanForm, SkinDef> = { ...WILD_SKIN,
   dolphin: { shadow: 0.55,
     local: `${flap('p.y -= s * s * .10 * sin(uSwim.x + 1.2) * uSwim.y * 4. + s * .05 * uSwim.w * aPart.w; p.z += s * .03 * uSwim.w * aPart.w;')} if (aPart.x > 2.5 && aPart.x < 3.5) { float a = -.62 * uSwim.y * 6. * cos(uSwim.x - 5.1) ; a = clamp(a, -.6, .6); float dz = p.z - 1.05; p.y += -dz * sin(a) * .9; p.y -= abs(p.x) * abs(p.x) * .5 * sin(uSwim.x - 6.) * uSwim.y * 4.; n.z += sin(a) * n.y; } ${spine(-1.27, 2.4, 'y', '3.4', '.62')}`,
     frag: `float z = vO.z, y = vO.y, nz = texture(uNoise, vO.zy * .7).r - .5; float cape = smoothstep(-.02, .07, y - (.085 + .05 * sin(z * 3.2 + .6) - .05 * smoothstep(.0, .9, z)) + nz * .03); float belly = smoothstep(.015, -.06, y + .085 + .045 * sin(z * 2.6 + .4) + .055 * smoothstep(.15, .9, z) + nz * .02);
@@ -166,12 +157,12 @@ const SKIN: Record<OceanForm, { local: string; frag: string; shadow: number }> =
 };
 
 const cache = new Map<OceanForm, BufferGeometry>();
-const BUILD: Record<OceanForm, () => BufferGeometry> = { dolphin: dolphinGeo, whale: whaleGeo, manta: mantaGeo, turtle: turtleGeo, fish: () => fishGeo(true), crab: crabGeo };
+const BUILD: Record<OceanForm, () => BufferGeometry> = { ...WILD_GEO, dolphin: dolphinGeo, whale: whaleGeo, manta: mantaGeo, turtle: turtleGeo, fish: () => fishGeo(true), crab: crabGeo };
 export interface Skin { mesh: Mesh<BufferGeometry, ShaderMaterial>; swim: Vector4; act: Vector4; dir: Vector4; shadow: number }
 
 export function makeSkin(form: OceanForm): Skin {
   let g = cache.get(form); if (!g) cache.set(form, (g = BUILD[form]()));
   const swim = new Vector4(0, 0.1, 0, 0), act = new Vector4(), dir = new Vector4(1, 0, 0, 0), s = SKIN[form];
-  const m = usePart(seaMaterial({ uniforms: { uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir } }, vhead: `${HEAD} uniform vec4 uDir; ${form === 'crab' ? 'attribute vec3 aPivA, aPivB;' : ''}`, fhead: 'uniform vec4 uAct;', local: s.local, frag: `${s.frag} ${AURA}`, noShadow: false }));
+  const m = usePart(seaMaterial({ uniforms: { uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uPal: PLUMAGE.uPal, uTail: PLUMAGE.uTail }, vhead: `${HEAD} uniform vec4 uDir; uniform float uTail; varying float vTop; ${form === 'crab' ? 'attribute vec3 aPivA, aPivB;' : ''}`, fhead: 'uniform vec4 uAct; uniform vec3 uPal[7]; uniform float uTail; varying float vTop;', local: `vTop = normal.y; ${s.local}`, frag: `${s.frag} ${form === 'crab' ? '' : WET} ${AURA}`, transparent: s.clear })); if (s.clear) m.depthWrite = true;
   const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; return { mesh, swim, act, dir, shadow: s.shadow };
 }

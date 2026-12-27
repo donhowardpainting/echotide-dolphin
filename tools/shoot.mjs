@@ -1,6 +1,6 @@
 // node tools/shoot.mjs [checkpoints] [d,m] : captures review checkpoints from a running preview server.
 import { chromium } from '@playwright/test';
-const names = (process.argv[2] || 'dolphin,breach,crab,whale,micro,atom,planet,star').split(','), vps = (process.argv[3] || 'd').split(',');
+const names = (process.argv[2] || 'dolphin,dolphin-flip,breach,orca,bird,insect,crab,whale,micro,atom,planet,star').split(','), vps = (process.argv[3] || 'd').split(',');
 const VP = { d: { width: 1440, height: 900 }, s: { width: 720, height: 450 }, m: { width: 390, height: 844 }, l: { width: 844, height: 390 } }, base = process.env.BASE || 'http://localhost:4173', out = process.env.OUT || 'shots';
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 for (const v of vps) {

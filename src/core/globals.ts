@@ -1,4 +1,5 @@
-import { DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector3, Vector4, WebGL3DRenderTarget, WebGLRenderTarget, type ShaderMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, UnsignedByteType, Vector3, Vector4, WebGL3DRenderTarget, WebGLRenderTarget, type ShaderMaterialParameters, type Texture, type WebGLRenderer } from 'three';
+import type { Country } from './countries';
 import { noise2 } from './math';
 import causticSrc from '../shaders/caustic.glsl?raw';
 import noise3Src from '../shaders/noise3.glsl?raw';
@@ -6,7 +7,9 @@ import noise3Src from '../shaders/noise3.glsl?raw';
 const v4s = (n: number) => Array.from({ length: n }, () => new Vector4(0, 0, 0, -1));
 const sun = new Vector3(-0.34, 0.8, -0.62).normalize();
 /** Sun direction after refraction at a flat surface: steeper, and what everything underwater is lit by. */
-const sunW = new Vector3(sun.x / 1.33, 0, sun.z / 1.33); sunW.y = Math.sqrt(1 - sunW.x ** 2 - sunW.z ** 2);
+const sunW = new Vector3();
+const refractSun = () => { sunW.set(sun.x / 1.33, 0, sun.z / 1.33); sunW.y = Math.sqrt(1 - sunW.x ** 2 - sunW.z ** 2); };
+refractSun();
 
 /** Uniform objects shared by reference across every material. */
 export const G = {
@@ -20,7 +23,21 @@ export const G = {
   /** Splash foam: x, z, age, strength. */
   uSplash: { value: v4s(6) },
   uEnergy: { value: 0 }, uAurora: { value: 0 }, uPx: { value: 900 },
+  /** Climate of the current country. Water: surface, open sea, abyss. Sky: zenith, horizon, haze, sunlight. Land: sand, rock, leaf. */
+  uWater: { value: [new Vector3(), new Vector3(), new Vector3()] }, uAbsorb: { value: new Vector3() }, uSky: { value: [new Vector3(), new Vector3(), new Vector3(), new Vector3()] }, uCloud: { value: 0 },
+  uLand: { value: [new Vector3(), new Vector3(), new Vector3()] }, /** snowline, horizon stack width, stack height, unused */ uLandK: { value: new Vector4(999, 1, 1, 0) },
+  /** Seabed and island height in metres; lets the water know where the shore is. */
+  uHeight: { value: null as Texture | null },
 };
+
+/** Point every shared uniform at a country's light, water and land. */
+export function setClimate(c: Country) {
+  const hex = (v: Vector3, h: string) => { const k = new Color(h); v.set(k.r, k.g, k.b); }, W = G.uWater.value, S = G.uSky.value, L = G.uLand.value;
+  hex(W[0], c.water.surf); hex(W[1], c.water.pelagic); hex(W[2], c.water.abyss); G.uAbsorb.value.set(...c.water.absorb);
+  S[0].set(...c.sky.zenith); S[1].set(...c.sky.horizon); S[2].set(...c.sky.haze); S[3].set(...c.sky.light); G.uCloud.value = c.sky.cloud;
+  L[0].set(...c.land.sand); L[1].set(...c.land.rock); L[2].set(...c.land.veg); G.uLandK.value.set(c.land.snowline, c.land.stackWide, c.land.stackTall, 0);
+  sun.set(...c.sky.sun).normalize(); refractSun();
+}
 
 export const FS_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 1., 1.); }`;
 const plane = new PlaneGeometry(2, 2);

@@ -1,10 +1,11 @@
 import { AdditiveBlending, DoubleSide, FrontSide, NormalBlending, ShaderMaterial, type IUniform, type Side } from 'three';
 import { G } from './globals';
-import { GLSL_PALETTE } from './palette';
+import { GLSL_SEA_PALETTE } from './palette';
+import { GROUND_GLSL } from '../worlds/grid';
 import sea from '../shaders/sea.glsl?raw';
 
-export const SEA = GLSL_PALETTE + sea;
-export const seaUniforms = (extra: Record<string, IUniform> = {}) => ({ uTime: G.uTime, uEnergy: G.uEnergy, uSun: G.uSun, uSunW: G.uSunW, uNoise: G.uNoise, uCaustic: G.uCaustic, uShadow: G.uShadow, uShadowM: G.uShadowM, uPulse: G.uPulse, uPulseC: G.uPulseC, uBlob: G.uBlob, ...extra });
+export const SEA = GLSL_SEA_PALETTE + GROUND_GLSL + sea;
+export const seaUniforms = (extra: Record<string, IUniform> = {}) => ({ uTime: G.uTime, uEnergy: G.uEnergy, uSun: G.uSun, uSunW: G.uSunW, uNoise: G.uNoise, uCaustic: G.uCaustic, uShadow: G.uShadow, uShadowM: G.uShadowM, uPulse: G.uPulse, uPulseC: G.uPulseC, uBlob: G.uBlob, uWater: G.uWater, uAbsorb: G.uAbsorb, uSky: G.uSky, uCloud: G.uCloud, uLand: G.uLand, uLandK: G.uLandK, uHeight: G.uHeight, ...extra });
 
 export interface SeaMat {
   /** GLSL before main() in each stage. */ vhead?: string; fhead?: string;

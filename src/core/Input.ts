@@ -1,13 +1,21 @@
 import { clamp } from './math';
 
+/** One stick, whatever it came from. x right, y up (climb). */
 export interface Ctl { x: number; y: number; boost: boolean }
 
-/** Keyboard, mouse-drag, wheel and multi-touch merged into one stick plus discrete actions. */
+const DEAD = 0.1, RADIUS = 52;
+/** Round dead zone, then a soft curve: fine aim near the centre, full authority at the rim. */
+function shape(dx: number, dy: number): [number, number] { const l = Math.hypot(dx, dy); if (l < DEAD) return [0, 0]; const k = Math.pow(Math.min(1, (l - DEAD) / (1 - DEAD) * 1.06), 1.35) / l; return [dx * k, -dy * k]; }
+
+/**
+ * Keyboard, mouse and multi-touch merged into one stick plus discrete actions.
+ * Mouse: drag anywhere is a stick. Touch: the left half is a floating thumbstick, the right half drags the view.
+ */
 export class Input {
-  ctl: Ctl = { x: 0, y: 0, boost: false }; touchMode = matchMedia('(pointer: coarse)').matches; touched = false; boostHeld = false;
-  stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 };
-  onGesture = () => {}; onAbility = () => {}; onBecome = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onTap = (_x: number, _y: number) => {};
-  private keys = new Set<string>(); private id = -1; private moved = 0; private wheel = 0; private wheelAt = 0;
+  ctl: Ctl = { x: 0, y: 0, boost: false }; touchMode = matchMedia('(pointer: coarse)').matches; touched = false;
+  stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 }; /** Unspent view drag, in half-screens. */ look = { on: false, x: 0, y: 0 };
+  onGesture = () => {}; onAbility = () => {}; onBecome = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onWorld = () => {}; onEscape = () => {}; onBreach = () => {}; onTap = (_x: number, _y: number) => {};
+  private keys = new Set<string>(); private stickId = -1; private lookId = -1; private lastX = 0; private lastY = 0; private moved = new Map<number, number>(); private wheel = 0; private wheelAt = 0; private held = false; private boostAt = 0;
 
   constructor(el: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -15,39 +23,45 @@ export class Input {
       this.onGesture();
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) return;
-      this.touched = true; this.keys.add(e.code);
-      if (e.code === 'Space') this.onAbility();
-      else if (e.code === 'KeyE') this.onBecome(); else if (e.code === 'KeyZ') this.onDive(); else if (e.code === 'KeyX') this.onRise();
-      else if (e.code === 'KeyR') this.onReset(); else if (e.code === 'KeyM') this.onMute(); else if (e.code === 'KeyJ') this.onJournal();
-      else { const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (m) this.onRung(+m[1] - 1); }
+      this.touched = true; this.keys.add(e.code); if (e.code.startsWith('Shift')) this.tapBoost();
+      const act: Record<string, (() => void) | undefined> = { Space: this.onAbility, KeyE: this.onBecome, KeyZ: this.onDive, KeyX: this.onRise, KeyR: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, KeyC: this.onWorld, KeyG: this.onWorld, Escape: this.onEscape };
+      if (act[e.code]) act[e.code]!(); else { const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (m) this.onRung(+m[1] - 1); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.release(); this.boostHeld = false; });
+    addEventListener('blur', () => { this.keys.clear(); this.dropStick(); this.dropLook(); this.held = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
-      this.onGesture(); this.touched = true; if (e.pointerType !== 'mouse') this.touchMode = true;
-      if (this.id >= 0) return;
-      this.id = e.pointerId; this.moved = 0; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
-      this.stick = { on: true, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+      const touch = e.pointerType !== 'mouse'; this.onGesture(); this.touched = true; if (touch) this.touchMode = true; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+      if (touch && e.clientX > innerWidth / 2) { if (this.lookId >= 0) return; this.lookId = e.pointerId; this.look.on = true; this.lastX = e.clientX; this.lastY = e.clientY; this.moved.set(e.pointerId, 0); return; }
+      if (this.stickId >= 0) return; this.stickId = e.pointerId; this.moved.set(e.pointerId, 0); this.stick = { on: true, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
     });
     el.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== this.id) return;
-      let dx = (e.clientX - this.stick.x) / 52, dy = (e.clientY - this.stick.y) / 52; const l = Math.hypot(dx, dy);
-      this.moved = Math.max(this.moved, l); if (l > 1) { dx /= l; dy /= l; } this.stick.dx = dx; this.stick.dy = dy;
+      if (e.pointerId === this.stickId) {
+        const s = this.stick; let dx = (e.clientX - s.x) / RADIUS, dy = (e.clientY - s.y) / RADIUS; const l = Math.hypot(dx, dy); this.moved.set(e.pointerId, Math.max(this.moved.get(e.pointerId) ?? 0, l));
+        if (l > 1) { dx /= l; dy /= l; if (l > 1.35 && this.touchMode) { s.x += dx * (l - 1.35) * RADIUS; s.y += dy * (l - 1.35) * RADIUS; } } s.dx = dx; s.dy = dy; // the ring follows a thumb that wanders off it
+      } else if (e.pointerId === this.lookId) {
+        const dx = e.clientX - this.lastX, dy = e.clientY - this.lastY, k = 1 / Math.min(innerWidth, 520); this.lastX = e.clientX; this.lastY = e.clientY; this.moved.set(e.pointerId, (this.moved.get(e.pointerId) ?? 0) + Math.hypot(dx, dy) / RADIUS); this.look.x = clamp(this.look.x + dx * k, -0.8, 0.8); this.look.y = clamp(this.look.y - dy * k, -0.8, 0.8);
+      }
     });
-    const up = (e: PointerEvent) => { if (e.pointerId !== this.id) return; if (this.moved < 0.14 && e.type === 'pointerup') this.onTap(e.clientX, e.clientY); this.release(); };
+    const up = (e: PointerEvent) => { const m = this.moved.get(e.pointerId); if (m === undefined) return; this.moved.delete(e.pointerId); if (m < 0.14 && e.type === 'pointerup') this.onTap(e.clientX, e.clientY); if (e.pointerId === this.stickId) this.dropStick(); if (e.pointerId === this.lookId) this.dropLook(); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => {
-      e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
+    addEventListener('wheel', (e) => { // anywhere, including over the reticle; only the sheets keep their own scrolling
+      if ((e.target as Element | null)?.closest?.('.world, .book')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
       if (this.wheel < -90) { this.wheel = -1e9; this.onDive(); } else if (this.wheel > 90) { this.wheel = 1e9; this.onRise(); } // one shift per flick
     }, { passive: false });
   }
-  private release() { this.id = -1; this.stick.on = false; this.stick.dx = this.stick.dy = 0; }
-  poll() {
-    const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0), c = this.ctl;
+  private dropStick() { this.stickId = -1; this.stick.on = false; this.stick.dx = this.stick.dy = 0; }
+  private dropLook() { this.lookId = -1; this.look.on = false; }
+  /** Two quick presses of boost ask for a breach. */
+  private tapBoost() { const now = performance.now(); if (now - this.boostAt < 330) { this.boostAt = 0; this.onBreach(); } else this.boostAt = now; }
+  setBoost(on: boolean) { if (on && !this.held) this.tapBoost(); this.held = on; }
+
+  /** Read the stick once per step. View drag is spent as steering, so a swipe turns you and then lets go. */
+  poll(dt = 1 / 60) {
+    const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0), c = this.ctl, L = this.look;
     c.x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); c.y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
-    if (this.stick.on && Math.hypot(this.stick.dx, this.stick.dy) > 0.12) { c.x = clamp(this.stick.dx * 1.1, -1, 1); c.y = clamp(-this.stick.dy * 1.1, -1, 1); }
-    c.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.boostHeld;
-    return c;
+    if (this.stick.on) { const [x, y] = shape(this.stick.dx, this.stick.dy); if (x || y) { c.x = x; c.y = y; } }
+    if (Math.abs(L.x) + Math.abs(L.y) > 0.004) { c.x = clamp(c.x + L.x * 5, -1, 1); c.y = clamp(c.y + L.y * 5, -1, 1); const f = Math.exp(-4.2 * dt); L.x *= f; L.y *= f; } else L.x = L.y = 0;
+    c.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.held; return c;
   }
 }

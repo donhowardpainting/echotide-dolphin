@@ -1,6 +1,11 @@
-import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, RedFormat, Vector3 } from 'three';
+import type { Country } from '../core/countries';
+import { G } from '../core/globals';
 import { clamp, fbm2, lerp, noise2, smooth } from '../core/math';
 import { seaMaterial } from '../core/materials';
+import { GRID } from './grid';
+import { FOOTPRINT, islandHeight } from './islandShape';
+import { shoal, waveHeight } from './Waves';
 
 export const REEF_R = 118; export const REEF_C = { x: 14, z: -22 };
 /** Where the sunlit plateau breaks into the canyon. */
@@ -18,16 +23,17 @@ function shape(x: number, z: number): { y: number; rock: number } {
   const isl = islet(x, z); y += isl; rock = Math.max(rock * (1 - smooth(2, 9, isl)), smooth(0.2, 0.6, noise2(x * 0.09, z * 0.09)) * smooth(9, 13, isl)); return { y, rock };
 }
 
-const N = 384, SIZE = 480, CELL = SIZE / (N - 1), OX = -240 + 10, OZ = -240 - 40;
+const { N, CELL, X: OX, Z: OZ } = GRID;
 /** Height field sampled exactly as it is drawn, so a 12 cm crab's feet touch the triangles. */
 export class Terrain {
-  readonly mesh: Mesh; private h = new Float32Array(N * N); private rk = new Float32Array(N * N);
+  readonly mesh: Mesh; private h = new Float32Array(N * N); private rk = new Float32Array(N * N); private h0: Float32Array; private rk0: Float32Array; private g = new BufferGeometry(); private tex: DataTexture;
   constructor() {
-    const pos = new Float32Array(N * N * 3), rock = new Float32Array(N * N), nor = new Float32Array(N * N * 3), idx = new Uint32Array((N - 1) * (N - 1) * 6);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = OX + i * CELL, z = OZ + j * CELL, s = shape(x, z); this.h[k] = s.y; this.rk[k] = s.rock; pos[k * 3] = x; pos[k * 3 + 1] = s.y; pos[k * 3 + 2] = z; rock[k] = s.rock; }
+    const pos = new Float32Array(N * N * 3), idx = new Uint32Array((N - 1) * (N - 1) * 6);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = OX + i * CELL, z = OZ + j * CELL, s = shape(x, z); this.h[k] = s.y; this.rk[k] = s.rock; pos[k * 3] = x; pos[k * 3 + 1] = s.y; pos[k * 3 + 2] = z; }
+    this.h0 = this.h.slice(); this.rk0 = this.rk.slice();
     let q = 0; for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i, b = a + 1, c = a + N, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
-    const v = new Vector3(); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, at = (a: number, b: number) => this.h[clamp(b, 0, N - 1) * N + clamp(a, 0, N - 1)]; v.set(at(i - 1, j) - at(i + 1, j), CELL * 2, at(i, j - 1) - at(i, j + 1)).normalize(); v.toArray(nor, k * 3); }
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('aRock', new BufferAttribute(rock, 1)); g.setAttribute('uv', new BufferAttribute(new Float32Array(N * N * 2), 2)); g.setIndex(new BufferAttribute(idx, 1));
+    const g = this.g; g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N * N * 3), 3)); g.setAttribute('aRock', new BufferAttribute(this.rk, 1)); g.setAttribute('uv', new BufferAttribute(new Float32Array(N * N * 2), 2)); g.setIndex(new BufferAttribute(idx, 1)); this.normals(0, 0, N - 1, N - 1);
+    this.tex = new DataTexture(new Uint16Array(N * N), N, N, RedFormat, HalfFloatType); this.tex.minFilter = this.tex.magFilter = LinearFilter; G.uHeight.value = this.tex; this.upload();
     this.mesh = new Mesh(g, seaMaterial({
       vhead: 'attribute float aRock; varying float vRock;', local: 'vRock = aRock;', fhead: `varying float vRock; vec4 tri(vec3 w, float k, float o){ return texture(uNoise, vW.xz * k + o) * w.y + texture(uNoise, vW.zy * k + o) * w.x + texture(uNoise, vW.xy * k + o) * w.z; }`,
       frag: `vec2 q = vW.xz; float dist = distance(vW, cameraPosition); vec4 n1 = texture(uNoise, q * .043), n2 = texture(uNoise, q * .21), n3 = texture(uNoise, q * 1.3), n4 = texture(uNoise, q * 5.7);
@@ -41,10 +47,32 @@ export class Terrain {
         vec3 tw = pow(abs(N), vec3(4.)); tw /= tw.x + tw.y + tw.z; vec4 r0 = tri(tw, .17, .4), r1 = tri(tw, .43, 0.), r2 = tri(tw, 1.1, .2), r3 = tri(tw, 3.1, .6); float e = (r3.r - .5) * .55 + (r2.r - .5) * .35; vec3 rk = mix(vec3(.135, .105, .082), vec3(.40, .33, .25), r2.g * .6 + r3.g * .4); rk = mix(rk, vec3(.56, .235, .20), smoothstep(.50, .58, r1.r + e) * .72); rk = mix(rk, vec3(.105, .150, .060), smoothstep(.54, .62, r0.r + e * .9) * .75); rk = mix(rk, vec3(.62, .41, .12), smoothstep(.60, .67, (1. - r0.g * .72) + e * .8) * .75); rk = mix(rk, vec3(.70, .50, .46), smoothstep(.62, .68, r1.g * .72 + e * .7) * .6); rk *= .38 + .62 * r3.g + .42 * r2.g;
         vec3 Nr = normalize(N + vec3(r2.b - .5, 0., r2.a - .5) * 2.4 + vec3(r3.b - .5, 0., r3.a - .5) * 1.9 * near + vec3(n4.b - .5, 0., n4.a - .5) * tiny);
         alb = mix(sand, rk, rock); N = normalize(mix(Ns, Nr, rock)); ao = mix(1., .62 + .5 * n3.g, rock * near); gloss = .03;
-        if (vW.y > -.4) { float veg = smoothstep(2.6, 4.2, vW.y + (n2.r - .5) * 3.); vec3 gn = mix(vec3(.055, .13, .030), vec3(.17, .27, .06), n3.r); alb = mix(mix(SAND * .92, SAND * vec3(.55, .5, .42), smoothstep(.55, .1, vW.y)), gn * (.5 + n3.g), veg); alb = mix(alb, vec3(.34, .31, .27) * (.6 + .6 * n3.g), smoothstep(.45, .65, slope)); N = normalize(N + vec3(n3.b - .5, 0., n3.a - .5) * 3. * veg); }
+        vec3 beach = uLand[0]; sand *= mix(vec3(1.), beach / SAND * 1.12, smoothstep(-9., -1., vW.y));
+        if (vW.y > -1.2) { /* dry land: wet strand, dune, turf, bare rock and snow */
+          float wetl = smoothstep(.75, .1, vW.y + (n2.r - .5) * .5), up = vW.y + (n2.r - .5) * 1.5 + (n1.r - .5) * 1.6; vec3 dry = beach * (.86 + .10 * rp * near + .30 * (n4.g - .55) * exp(-dist * .2) + .22 * (n1.r - .5)); dry *= 1. + (gr - .55) * .9 * tiny; dry = mix(dry, beach * vec3(.50, .47, .45), wetl);
+          float veg = smoothstep(1.05, 1.85, up) * smoothstep(.62, .40, slope); vec3 gn = mix(uLand[2] * .40, uLand[2] * .92, n3.r) * (.5 + .85 * n3.g); gn = mix(gn, beach * .55, smoothstep(.62, .80, n2.g) * .55);
+          vec4 k0 = tri(tw, .023, .1), k1 = tri(tw, .087, .5), k2 = tri(tw, .53, .3); float fissure = texture(uNoise, vec2(dot(vW.xz, vec2(.041, .053)) + k0.g * .05, vW.y * .0065)).r; float strata = texture(uNoise, vec2(dot(vW.xz, vec2(.012, .009)), vW.y * .085 + k0.r * .12)).g; vec3 crag = uLand[1] * (.50 + .75 * k1.g + .45 * k2.g) * mix(.72, 1.18, strata) * mix(.50, 1.22, smoothstep(.34, .60, fissure)); crag = mix(crag, uLand[2] * .7, smoothstep(.55, .72, k0.r + N.y * .30) * .6);
+          float bare = smoothstep(.20, .36, slope + (n2.r - .5) * .16) * smoothstep(.6, 1.8, vW.y), snow = smoothstep(uLandK.x - 3., uLandK.x + 4., vW.y + (n1.r - .5) * 14.) * smoothstep(.50, .28, slope);
+          float k = smoothstep(-1.2, -.3, vW.y); alb = mix(alb, mix(mix(mix(dry, gn, veg), crag, bare), vec3(.88, .91, .95), snow), k); vec3 Nb = normalize(N + vec3(k2.b - .5, k1.a - .5, k2.a - .5) * 1.7 + vec3(k1.b - .5, 0., k1.a - .5) * 1.6), Nv = normalize(mix(Ns, vec3(0., 1., 0.), .0) + vec3(n3.b - .5, 0., n3.a - .5) * 2.4 * veg); N = normalize(mix(N, mix(Nv, Nb, bare), k)); gloss = mix(gloss, .55, wetl * k * (1. - bare)); ao = mix(ao, .72 + .4 * k1.g, bare * k);
+        }
         float bs = blobShadow(vW); alb *= mix(.55, 1., bs); ao *= bs;`,
     })); this.mesh.frustumCulled = false;
   }
+  private normals(i0: number, j0: number, i1: number, j1: number) {
+    const v = new Vector3(), n = this.g.attributes.normal, at = (a: number, b: number) => this.h[clamp(b, 0, N - 1) * N + clamp(a, 0, N - 1)];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { v.set(at(i - 1, j) - at(i + 1, j), CELL * 2, at(i, j - 1) - at(i, j + 1)).normalize(); n.setXYZ(j * N + i, v.x, v.y, v.z); }
+    n.needsUpdate = true;
+  }
+  private upload() { const d = this.tex.image.data as unknown as Uint16Array; for (let k = 0; k < N * N; k++) d[k] = DataUtils.toHalfFloat(this.h[k]); this.tex.needsUpdate = true; }
+  /** Raise this country's coast out of the cached seabed. Only the island's footprint is touched. */
+  sculpt(c: Country) {
+    const p = this.g.attributes.position, r = this.g.attributes.aRock, col = (v: number, o: number) => Math.round((v - o) / CELL), i0 = col(FOOTPRINT.x0, OX), i1 = col(FOOTPRINT.x1, OX), j0 = col(FOOTPRINT.z0, OZ), j1 = col(FOOTPRINT.z1, OZ);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, s = islandHeight(c, OX + i * CELL, OZ + j * CELL, this.h0[k]); this.h[k] = s ? s.y : this.h0[k]; this.rk[k] = s ? this.rk0[k] * smooth(-3, -7, s.y) : this.rk0[k]; p.setY(k, this.h[k]); }
+    p.needsUpdate = r.needsUpdate = true; this.normals(i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.upload();
+  }
+  /** Water surface over this ground, with waves shoaling toward the beach. */
+  surf(x: number, z: number, t: number) { return waveHeight(x, z, t) * shoal(-this.height(x, z)); }
+  slope(x: number, z: number, o: Vector3, e = CELL) { return o.set(this.height(x + e, z) - this.height(x - e, z), 0, this.height(x, z + e) - this.height(x, z - e)).multiplyScalar(0.5 / e); }
   private cell(x: number, z: number) { const u = clamp((x - OX) / CELL, 0, N - 1.001), v = clamp((z - OZ) / CELL, 0, N - 1.001), i = Math.floor(u), j = Math.floor(v); return { k: j * N + i, fx: u - i, fz: v - j }; }
   height(x: number, z: number) { const { k, fx, fz } = this.cell(x, z), h = this.h, a = h[k], b = h[k + 1], c = h[k + N], d = h[k + N + 1]; return fx + fz < 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz); }
   rock(x: number, z: number) { const { k, fx, fz } = this.cell(x, z), r = this.rk; return lerp(lerp(r[k], r[k + 1], fx), lerp(r[k + N], r[k + N + 1], fx), fz); }

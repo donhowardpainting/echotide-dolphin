@@ -61,6 +61,11 @@ export class Geo {
       for (let j = 0; j < seg; j++) { const t = (j / seg) * Math.PI * 2, c = Math.cos(t) * r[3], s = Math.sin(t) * r[3]; this.v(r[0] + A.x * c + B.x * s, r[1] + A.y * c + B.y * s, r[2] + A.z * c + B.z * s, j / seg, v0 + (v1 - v0) * u, [part[0], u, part[2], part[3]]); } }
     this.skin(base, N, seg); const e = pts[pts.length - 1], c = this.v(e[0] + T.x * rad[rad.length - 1] * 0.6, e[1] + T.y * rad[rad.length - 1] * 0.6, e[2] + T.z * rad[rad.length - 1] * 0.6, 0, v1, [part[0], 1, part[2], part[3]]); this.cap(c, base + (N - 1) * seg, seg, true); return this.fix(i0);
   }
+  /** Flat-shaded box, optionally turned about y then rolled about z. */
+  box(c: V3, r: V3, part: number[], yaw = 0, roll = 0) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll), put = (x: number, y: number, z: number, u: number, v: number) => { const X = x * cr - y * sr, Y = x * sr + y * cr; return this.v(c[0] + X * cy + z * sy, c[1] + Y, c[2] - X * sy + z * cy, u, v, part); };
+    for (let a = 0; a < 3; a++) for (const s of [-1, 1]) { const p = (u: number, v: number) => { const q: V3 = [0, 0, 0]; q[a] = s * r[a]; q[(a + 1) % 3] = u * s * r[(a + 1) % 3]; q[(a + 2) % 3] = v * r[(a + 2) % 3]; return put(q[0], q[1], q[2], u * 0.5 + 0.5, v * 0.5 + 0.5); }; const i = p(-1, -1), j = p(1, -1), k = p(1, 1), l = p(-1, 1); this.idx.push(i, j, k, i, k, l); } return this;
+  }
   build(pivots = false) {
     const g = new BufferGeometry(), f = (a: number[], n: number) => new BufferAttribute(new Float32Array(a), n); g.setAttribute('position', f(this.pos, 3)); g.setAttribute('uv', f(this.uv, 2)); g.setAttribute('aPart', f(this.part, 4)); if (pivots) { g.setAttribute('aPivA', f(this.pivA, 3)); g.setAttribute('aPivB', f(this.pivB, 3)); }
     g.setIndex(this.idx); g.computeVertexNormals(); return g;

@@ -1,11 +1,12 @@
-export type FormId = 'star' | 'planet' | 'whale' | 'dolphin' | 'crab' | 'micro' | 'atom' | 'manta' | 'turtle' | 'fish';
 export type RungId = 'star' | 'planet' | 'whale' | 'dolphin' | 'crab' | 'micro' | 'atom';
 export type WorldId = 'star' | 'planet' | 'ocean' | 'micro' | 'atom';
-export type OceanForm = 'whale' | 'dolphin' | 'crab' | 'manta' | 'turtle' | 'fish';
+/** Every body that shares the living world of sea, sky and shore. */
+export type OceanForm = 'whale' | 'dolphin' | 'crab' | 'manta' | 'turtle' | 'fish' | 'orca' | 'shark' | 'bird' | 'butterfly' | 'dragonfly';
+export type FormId = 'star' | 'planet' | 'micro' | 'atom' | OceanForm;
 
 export interface FormDef { name: string; metres: number; scale: string; world: WorldId; rung: RungId; ability: string; move: string; in: RungId | null; out: RungId | null }
 
-/** `in`/`out` are where Z and X lead. Side forms (manta, turtle, fish) join the ladder at their nearest rung. */
+/** `in`/`out` are where Z and X lead. Side forms join the ladder at their nearest rung. */
 export const FORMS: Record<FormId, FormDef> = {
   star:    { name: 'Star',          metres: 1.4e9,  scale: '1.4 million km', world: 'star',   rung: 'star',    ability: 'Solar flare', move: 'orbit',   in: 'planet',  out: null },
   planet:  { name: 'Ocean Planet',  metres: 1.27e7, scale: '12,700 km',      world: 'planet', rung: 'planet',  ability: 'Tidal pulse', move: 'spin',    in: 'whale',   out: 'star' },
@@ -17,7 +18,15 @@ export const FORMS: Record<FormId, FormDef> = {
   manta:   { name: 'Manta Ray',     metres: 5,      scale: '5 m',            world: 'ocean',  rung: 'dolphin', ability: 'Barrel sweep', move: 'glide',  in: 'dolphin', out: 'whale' },
   turtle:  { name: 'Sea Turtle',    metres: 1.1,    scale: '1.1 m',          world: 'ocean',  rung: 'dolphin', ability: 'Shell dash',  move: 'paddle',  in: 'crab',    out: 'dolphin' },
   fish:    { name: 'Reef Fish',     metres: 0.3,    scale: '30 cm',          world: 'ocean',  rung: 'crab',    ability: 'School burst', move: 'dart',   in: 'crab',    out: 'dolphin' },
+  orca:    { name: 'Killer Whale',  metres: 6.5,    scale: '6.5 m',          world: 'ocean',  rung: 'dolphin', ability: 'Pod call',    move: 'swim',    in: 'dolphin', out: 'whale' },
+  shark:   { name: 'Shark',         metres: 3,      scale: '3 m',            world: 'ocean',  rung: 'dolphin', ability: 'Hunt burst',  move: 'swim',    in: 'crab',    out: 'whale' },
+  bird:    { name: 'Seabird',       metres: 1.6,    scale: '1.6 m wingspan', world: 'ocean',  rung: 'dolphin', ability: 'Wing boost',  move: 'fly',     in: 'crab',    out: 'whale' },
+  butterfly: { name: 'Butterfly',   metres: 0.15,   scale: '15 cm wingspan', world: 'ocean',  rung: 'crab',    ability: 'Shimmer',     move: 'flutter', in: 'micro',   out: 'dolphin' },
+  dragonfly: { name: 'Dragonfly',   metres: 0.11,   scale: '11 cm',          world: 'ocean',  rung: 'crab',    ability: 'Dart',        move: 'fly',     in: 'micro',   out: 'dolphin' },
 };
 export const RUNGS: RungId[] = ['star', 'planet', 'whale', 'dolphin', 'crab', 'micro', 'atom'];
 export const WORLDS: WorldId[] = ['star', 'planet', 'ocean', 'micro', 'atom'];
 export const ALL_FORMS = Object.keys(FORMS) as FormId[];
+export const isInsect = (f: FormId) => f === 'butterfly' || f === 'dragonfly';
+/** Bodies that live in air and never need the sea. */
+export const isFlyer = (f: FormId) => f === 'bird' || isInsect(f);

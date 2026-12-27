@@ -3,17 +3,17 @@ import { G } from '../core/globals';
 import { SEA, seaUniforms } from '../core/materials';
 import { waveHeight } from './Waves';
 
-const N = 2600; export const BUBBLE = 0, SPRAY = 1, SAND = 2, SPARK = 3, MIST = 4;
+const N = 3800; export const BUBBLE = 0, SPRAY = 1, SAND = 2, SPARK = 3, MIST = 4;
 /** One ring-buffered pool for bubbles, spray, sand plumes and sparks, in metres so it works for crab and whale alike. */
 export class Particles {
   readonly points: Points; private p = new Float32Array(N * 3); private d = new Float32Array(N * 4); private v = new Float32Array(N * 3); private life = new Float32Array(N); private max = new Float32Array(N); private i = 0; private g = new BufferGeometry();
   constructor(scene: Scene) {
     this.g.setAttribute('position', new BufferAttribute(this.p, 3)); this.g.setAttribute('aD', new BufferAttribute(this.d, 4));
     this.points = new Points(this.g, new ShaderMaterial({ uniforms: seaUniforms({ uPx: G.uPx }), transparent: true, depthWrite: false, blending: NormalBlending,
-      vertexShader: `attribute vec4 aD; uniform float uPx; varying vec4 vD; varying vec3 vW; void main(){ vD = aD; vW = position; vec4 v = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v; gl_PointSize = aD.z <= 0. ? 0. : clamp(aD.x * uPx / max(-v.z, .02), 1.2, 260.); if (aD.z <= 0.) gl_Position = vec4(9., 9., 9., 1.); }`,
+      vertexShader: `attribute vec4 aD; uniform float uPx; varying vec4 vD; varying vec3 vW; void main(){ vD = aD; vW = position; vec4 v = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v; gl_PointSize = aD.z <= 0. ? 0. : clamp(aD.x * uPx / max(-v.z, .02), 1.2, aD.y > .5 && aD.y < 1.5 ? uPx * .013 : 260.); if (aD.z <= 0.) gl_Position = vec4(9., 9., 9., 1.); }`,
       fragmentShader: `#define NO_SHADOW\n${SEA} varying vec4 vD; varying vec3 vW; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard; vec3 c; float a; float k = vD.y;
         if (k < .5) { float rim = smoothstep(.55, .92, r) * smoothstep(1., .94, r); float hl = smoothstep(.34, .06, length(q - vec2(-.34, -.42))) + .5 * smoothstep(.22, .04, length(q - vec2(.30, .46))); c = mix(SURF * 1.1, FOAM * 1.25, rim * .8 + hl); a = clamp(rim * .75 + hl * .95 + .10, 0., 1.) * min(1., vD.z * 4.); }
-        else if (k < 1.5) { c = vec3(.90, .97, .98) * (1. - .22 * q.y); a = smoothstep(1., .25, r) * .80 * smoothstep(.09, .02, vD.x * .4) * min(1., vD.z * 2.5); }
+        else if (k < 1.5) { /* drops: a bright lens with a dark waist, and now and then the whole sun in one */ vec3 L = vec3(q.x, -q.y, sqrt(max(0., 1. - r * r))); float hl = smoothstep(.40, .05, length(q - vec2(-.30, -.36))), tw = pow(.5 + .5 * sin(uTime * (11. + 9. * vD.w) + vD.w * 97.), 10.) * step(.45, fract(vD.w * 7.3)); vec3 s = sky(normalize(vec3(L.x, L.y * .8 + .25, L.z))); c = mix(s * .9 + .12, vec3(1., 1.02, 1.03), .62 + .25 * L.y) + vec3(1., .95, .84) * (hl * 1.6 + tw * 9. * smoothstep(.8, .0, r)); a = smoothstep(1., .62, r) * mix(.80, .98, hl) * smoothstep(.12, .03, vD.x * .4) * min(1., vD.z * 2.5); }
         else if (k < 2.5) { float n = texture(uNoise, q * .16 + vD.w).r; c = SAND * (.95 + .4 * (n - .5)); a = smoothstep(1., .1, r + (n - .5) * 1.1) * .34 * vD.z; }
         else if (k > 3.5) { float n = texture(uNoise, q * .22 + vD.w).g; c = vec3(.94, .98, .99); a = smoothstep(1., 0., r) * smoothstep(.25, .8, n + .3 * (1. - r)) * .30 * vD.z; } else { c = mix(BIO, SOLAR, vD.w) * 2.4; a = pow(1. - r, 2.2) * min(1., vD.z * 2.); }
         gl_FragColor = vec4(k > 2.5 && k < 3.5 ? c : submerge(c, vW), a); }` })); this.points.frustumCulled = false; this.points.renderOrder = 20; scene.add(this.points);

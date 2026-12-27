@@ -1,4 +1,4 @@
-varying vec3 vW; varying vec2 vQ; varying float vFade; uniform vec4 uSplash[6];
+varying vec3 vW; varying vec2 vQ; varying float vFade, vDeep; uniform vec4 uSplash[6];
 void main(){
   vec3 N; float crest; gerstner(vQ, uTime, vFade, N, crest); vec3 V = normalize(cameraPosition - vW); float dist = distance(cameraPosition, vW);
   vec2 q = vQ; float k = exp(-dist * .012);
@@ -6,8 +6,10 @@ void main(){
   vec2 dn = a * .34 + b * .26 * k + c0 * .30; 
   float foam = smoothstep(.42, .98, crest + (texture(uNoise, q * .06).r - .5) * .9) * .55, ring = 0.;
   for (int i = 0; i < 6; i++) { vec4 s = uSplash[i]; if (s.z < 0. || s.w <= 0.) continue; vec2 e = vW.xz - s.xy; float r = length(e), R = (1.1 + 3.6 * sqrt(s.z)) * s.w, w = .28 + s.z * .4; float g = exp(-pow((r - R) / w, 2.)); float life = exp(-s.z * .75); ring += (g * 1.3 + smoothstep(R, R * .3, r) * .75) * life; dn += normalize(e + 1e-4) * sin((r - R) * 5.) * exp(-abs(r - R) * .8) * life * .45; }
+  /* Surf: the wash runs up and back, leaving lace; the swell breaks just outside it. */
+  float shore = 0.; if (vDeep < 4.) { float dep = vW.y - groundAt(vW.xz), wn = texture(uNoise, q * .11).r - .5, sw = uTime * .75 + wn * 5.; shore = smoothstep(.34 + .16 * sin(sw), .02, dep) * 1.1; shore = max(shore, .80 * exp(-pow((dep - .62 - .34 * sin(sw - 1.1)) * 6.5, 2.))); shore = max(shore, .55 * exp(-pow((dep - 1.45 - .4 * sin(uTime * .5 + wn * 7.)) * 3.2, 2.)) * smoothstep(.45, .62, texture(uNoise, q * .05 + uTime * .006).r)); }
   N = normalize(N + vec3(dn.x, 0., dn.y));
-  float fn = texture(uNoise, q * .33 + a * .1).g * .6 + texture(uNoise, q * 1.3).g * .4; foam = clamp(foam * smoothstep(.52, .86, fn) + ring * smoothstep(.36, .72, fn), 0., 1.);
+  float fn = texture(uNoise, q * .33 + a * .1).g * .6 + texture(uNoise, q * 1.3).g * .4; foam = clamp(foam * smoothstep(.52, .86, fn) + ring * smoothstep(.36, .72, fn) + shore * smoothstep(.30, .62, fn + shore * .22), 0., 1.);
   vec3 col; float alpha = 1.;
   if (cameraPosition.y > vW.y || dot(V, vec3(0., 1., 0.)) > 0.) {
     if (dot(N, V) < .02) N = normalize(N + V * (.04 - dot(N, V)));
@@ -15,7 +17,7 @@ void main(){
     float th = pow(max(dot(-V, normalize(vec3(uSun.x, .12, uSun.z))), 0.), 3.);
     vec3 body = mix(PELAGIC * .85, SURF * .72, clamp(.38 + crest * .42 + (1. - k) * .0, 0., 1.)) + SURF * (max(crest, 0.) * .5 * th + .16 * th) + FOAM * .03;
     vec3 r = sky(R); float gl = pow(max(dot(R, uSun), 0.), 420.) * 9. + pow(max(dot(R, uSun), 0.), 60.) * .32;
-    alpha = clamp(mix(.50, 1., F) + smoothstep(12., 90., dist) * .5, 0., 1.);
+    alpha = clamp(mix(.50, 1., F) + smoothstep(12., 90., dist) * .5, 0., 1.); alpha *= mix(.30, 1., smoothstep(.0, 3.2, vDeep + .3 * smoothstep(20., 200., dist)));
     col = mix(body, r, F) + vec3(1., .88, .62) * gl; col = mix(col, vec3(.93, .98, .97) * 1.02, foam); alpha = max(alpha, foam);
     col = mix(col, sky(normalize(vec3(-V.x, .02, -V.z))) * .94, smoothstep(120., 1500., dist) * .82);
   } else {

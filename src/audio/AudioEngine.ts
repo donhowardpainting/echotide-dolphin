@@ -1,7 +1,7 @@
 import type { FormId, WorldId } from '../core/forms';
 import { FORMS } from '../core/forms';
 
-export interface AudioFrame { form: FormId; world: WorldId; above: boolean; speed: number; stride: number; depth: number; hidden: boolean }
+export interface AudioFrame { form: FormId; world: WorldId; above: boolean; speed: number; stride: number; depth: number; hidden: boolean; /** 0..1 nearness of breaking surf. */ shore: number; /** 0..1 how hard wings are working. */ wings: number; /** Mid-trick rotation speed. */ whirl: number }
 interface Bed { noise: [freq: number, q: number, gain: number]; drone: [f: number[], gain: number, cut: number, type: OscillatorType] }
 const BEDS: Record<WorldId, Bed> = {
   star:   { noise: [95, 0.6, 0.85],  drone: [[32.7, 49, 65.4, 98.6], 0.20, 210, 'sawtooth'] },
@@ -14,7 +14,7 @@ const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], hz = (b: number, s: numbe
 
 /** All sound is synthesised, and silent until the first gesture. The sea is one low-pass filter: leave the water and it opens. */
 export class AudioEngine {
-  ctx: AudioContext | null = null; muted = false; private master!: GainNode; private sea!: BiquadFilterNode; private dry!: GainNode; private verb!: ConvolverNode; private buf!: AudioBuffer; private nf!: BiquadFilterNode; private ng!: GainNode; private wind!: GainNode; private osc: OscillatorNode[] = []; private df!: BiquadFilterNode; private dg!: GainNode; private world: WorldId | '' = ''; private next = 0; private song = 3; private stride = 0; private above = false;
+  ctx: AudioContext | null = null; muted = false; private master!: GainNode; private sea!: BiquadFilterNode; private dry!: GainNode; private verb!: ConvolverNode; private buf!: AudioBuffer; private nf!: BiquadFilterNode; private ng!: GainNode; private wind!: GainNode; private osc: OscillatorNode[] = []; private df!: BiquadFilterNode; private dg!: GainNode; private world: WorldId | '' = ''; private next = 0; private song = 3; private stride = 0; private above = false; private gull = 2; private flutter = 0;
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
     try {
@@ -42,17 +42,28 @@ export class AudioEngine {
   private clicks(n: number, g: number) { for (let i = 0; i < n; i++) this.hiss(3600, 3200, 0.012, g, { at: i * i * 0.0016 + i * 0.017, q: 4, dry: true }); }
   private whistle(g: number) { const f = rand(1500, 2600); this.tone(f, f * rand(1.4, 2), 0.24, g, { wet: 0.7, dry: true, atk: 0.04 }); this.tone(f * 1.7, f * rand(0.8, 1.2), 0.3, g, { at: 0.22, wet: 0.7, dry: true, atk: 0.04 }); }
 
+  /** Pulsed calls that bend upward at the end: a pod talking. */
+  private orca(g: number, at = 0) { for (let k = 0; k < 2; k++) { const b = rand(480, 760), t = at + k * rand(0.5, 0.75); this.tone(b, b * 1.25, 0.34, g, { at: t, type: 'sawtooth', cut: 3400, atk: 0.03, vib: 0.05, wet: 1.1 }); this.tone(b * 1.25, b * 2.5, 0.22, g * 0.9, { at: t + 0.31, type: 'sawtooth', cut: 4600, atk: 0.02, wet: 1.2 }); this.tone(b * 5.1, b * 6.6, 0.42, g * 0.22, { at: t + 0.05, atk: 0.05, wet: 1, dry: true }); } }
+  private gulls(g: number) { const b = rand(900, 1250), n = 2 + ((Math.random() * 4) | 0); for (let i = 0; i < n; i++) this.tone(b * 1.5, b * 0.86, 0.24, g * (1 - i * 0.13), { at: i * 0.27, type: 'triangle', atk: 0.03, vib: 0.02, wet: 0.45, dry: true }); }
+
+  /** Air tearing past a spinning body, then a bright note that climbs with every trick in the leap. */
+  trick(n: number) { this.hiss(420, 2600, 0.26, 0.5, { atk: 0.10, q: 1.1, dry: true }); this.hiss(2600, 500, 0.34, 0.34, { at: 0.24, atk: 0.04, q: 1.1, dry: true }); const k = PENTA[Math.min(10, 2 + n * 2)]; [0, 4, 7].forEach((s, i) => this.bell(hz(523, k + s), 0.06, 0.05 + i * 0.055)); }
+  /** A clean landing after tricks. */
+  flourish(n: number) { for (let i = 0; i < 3 + Math.min(4, n); i++) this.bell(hz(392, PENTA[Math.min(10, i * 2)]), 0.07, 0.12 + i * 0.07); }
+
   frame(dt: number, f: AudioFrame) {
     const c = this.ctx; if (!c) return; if (f.hidden) { if (c.state === 'running') void c.suspend(); return; } if (c.state === 'suspended') void c.resume(); const t = c.currentTime;
     if (f.world !== this.world) { this.world = f.world; const b = BEDS[f.world]; this.nf.frequency.setTargetAtTime(b.noise[0], t, 0.4); this.nf.Q.setTargetAtTime(b.noise[1], t, 0.4); this.dg.gain.setTargetAtTime(b.drone[1], t, 0.7); this.df.frequency.setTargetAtTime(b.drone[2], t, 0.5); this.osc.forEach((o, i) => { o.type = b.drone[3]; o.frequency.setTargetAtTime(b.drone[0][i], t, 0.35); }); this.next = 1; }
     const sea = f.world === 'ocean', b = BEDS[f.world]; this.ng.gain.setTargetAtTime(b.noise[2] * (sea ? 0.6 + f.speed * 1.5 : 1), t, 0.15);
-    this.sea.frequency.setTargetAtTime(!sea || f.above ? 17000 : Math.max(420, 1150 - f.depth * 16), t, f.above && !this.above ? 0.012 : 0.05); this.wind.gain.setTargetAtTime(sea && f.above ? 0.34 : 0, t, f.above ? 0.03 : 0.12); this.above = f.above;
+    this.sea.frequency.setTargetAtTime(!sea || f.above ? 17000 : Math.max(420, 1150 - f.depth * 16), t, f.above && !this.above ? 0.012 : 0.05); this.wind.gain.setTargetAtTime(sea && f.above ? 0.16 + 0.22 * f.shore * (0.7 + 0.3 * Math.sin(t * 0.8)) + 0.24 * f.speed * (f.form === 'bird' ? 1 : 0.4) + 0.3 * f.whirl : 0, t, f.above ? 0.03 : 0.12); this.above = f.above;
     if (f.form === 'crab') { this.stride += f.stride * dt; if (this.stride > 1) { this.stride -= 1; this.hiss(rand(2200, 4200), 1600, 0.022, 0.32, { q: 3, dry: true }); } }
+    if (sea && f.above) { this.gull -= dt; if (this.gull < 0) { this.gull = rand(3.5, 9); this.gulls(f.form === 'bird' ? 0.05 : 0.022 + 0.02 * f.shore); } }
+    if (f.wings > 0.05) { this.flutter -= dt * (f.form === 'bird' ? 1.5 + f.wings * 2.4 : f.form === 'dragonfly' ? 26 : 9); if (this.flutter < 0) { this.flutter = 1; if (f.form === 'bird') this.hiss(300, 900, 0.22, 0.22 * f.wings, { atk: 0.07, q: 0.7, dry: true }); else this.hiss(rand(1500, 2300), 1100, 0.045, 0.07, { atk: 0.012, q: 1.5, dry: true }); } }
     this.next -= dt; if (sea) { this.song -= dt; if (this.song < 0) { this.song = rand(13, 24); this.whale(f.form === 'whale' ? 0.10 : 0.028); } }
     if (this.next > 0) return; this.next = 1;
     if (f.world === 'star') { this.next = rand(1.6, 4); this.hiss(160, 60, 1.8, 0.4, { type: 'lowpass', atk: 0.6 }); } else if (f.world === 'planet') { this.next = rand(2.5, 5); this.bell(hz(220, PENTA[(Math.random() * 7) | 0]), 0.035); }
     else if (f.world === 'micro') { this.next = rand(0.22, 0.8); this.bell(hz(587, PENTA[(Math.random() * 11) | 0]), rand(0.012, 0.045)); } else if (f.world === 'atom') { this.next = rand(0.5, 1.2); const k = PENTA[(Math.random() * 8) | 0]; [0, 7, 16].forEach((s, i) => this.tone(hz(440, k + s), hz(440, k + s) * 1.003, 2.4, 0.016, { at: i * 0.05, atk: 0.5, wet: 1, dry: true })); }
-    else if (f.form === 'dolphin') { this.next = rand(3, 8); if (Math.random() < 0.5) this.clicks(9, 0.07); else this.whistle(0.022); } else { this.next = rand(0.5, 2.4); const g = rand(320, 900); this.tone(g, g * 1.7, 0.07, 0.05); }
+    else if (f.form === 'orca') { this.next = rand(4, 9); if (Math.random() < 0.5) this.clicks(12, 0.09); else this.orca(0.03); } else if (f.form === 'dolphin') { this.next = rand(3, 8); if (Math.random() < 0.5) this.clicks(9, 0.07); else this.whistle(0.022); } else if (f.above) this.next = 1; else { this.next = rand(0.5, 2.4); const g = rand(320, 900); this.tone(g, g * 1.7, 0.07, 0.05); }
   }
 
   ability(form: FormId) {
@@ -65,6 +76,11 @@ export class AudioEngine {
       case 'manta': this.hiss(220, 1500, 1.2, 0.6, { atk: 0.4 }); this.tone(98, 196, 1.1, 0.22, { atk: 0.3, wet: 1 }); break;
       case 'turtle': this.hiss(900, 180, 0.9, 0.6); this.tone(130, 98, 0.6, 0.32, { type: 'triangle', wet: 0.6 }); break;
       case 'fish': for (let i = 0; i < 16; i++) this.hiss(rand(900, 3600), 600, 0.07, 0.3, { at: Math.random() * 0.4, q: 2, dry: true }); break;
+      case 'orca': this.clicks(26, 0.36); this.orca(0.16, 0.18); this.orca(0.06, 1.5); this.tone(120, 90, 0.9, 0.2, { wet: 0.8 }); break;
+      case 'shark': this.hiss(240, 1100, 0.32, 0.9, { atk: 0.05, q: 0.5 }); this.hiss(1100, 160, 1.1, 0.55, { at: 0.28, q: 0.5 }); this.tone(74, 38, 0.9, 0.75, { dry: true, atk: 0.02 }); break;
+      case 'bird': for (let i = 0; i < 3; i++) this.hiss(320, 1300, 0.20, 0.5, { at: i * 0.17, atk: 0.06, q: 0.6, dry: true }); this.gulls(0.07); break;
+      case 'butterfly': [0, 4, 7, 11, 14, 19].forEach((s, i) => this.bell(hz(784, s), 0.035, i * 0.05)); this.hiss(3000, 7000, 0.5, 0.06, { atk: 0.2, dry: true }); break;
+      case 'dragonfly': this.tone(170, 260, 0.35, 0.10, { type: 'sawtooth', cut: 1500, dry: true, atk: 0.03 }); [12, 16, 21].forEach((s, i) => this.bell(hz(659, s), 0.03, i * 0.04)); break;
       case 'micro': PENTA.slice(0, 7).forEach((s, i) => this.bell(hz(440, s), 0.075, i * 0.075)); break;
       case 'atom': [0, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(hz(220, s), hz(220, s) * 1.004, 3.4, 0.075, { at: i * 0.045, atk: 0.05, wet: 1.2, dry: true })); this.tone(55, 55, 2.4, 0.3, { atk: 0.02, dry: true }); break;
     }

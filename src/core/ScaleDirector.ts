@@ -10,9 +10,9 @@ export class ScaleDirector {
   get busy() { return !!this.hop || this.queue.length > 0; }
   set(world: WorldId, form: FormId) { this.world = world; this.hop = null; this.queue = []; this.log = Math.log10(FORMS[form].metres); }
   /** Travel through every world in between; nothing is skipped, long trips just run faster. */
-  plan(to: WorldId, form: FormId, host: FormId) {
+  plan(to: WorldId, form: FormId, host: FormId, pace = 1) {
     const a = WORLDS.indexOf(this.world), b = WORLDS.indexOf(to), n = Math.abs(b - a), d = Math.sign(b - a); if (!n || this.busy) return false;
-    for (let i = 0; i < n; i++) { const f = WORLDS[a + d * i], t = WORLDS[a + d * (i + 1)]; this.queue.push({ from: f, to: t, form: i === n - 1 ? form : t === 'ocean' ? host : (t as FormId), dur: n === 1 ? 1.9 : 1.05, t: 0, inward: d > 0, swapped: false }); } return true;
+    for (let i = 0; i < n; i++) { const f = WORLDS[a + d * i], t = WORLDS[a + d * (i + 1)]; this.queue.push({ from: f, to: t, form: i === n - 1 ? form : t === 'ocean' ? host : (t as FormId), dur: (n === 1 ? 1.9 : 1.05) * pace, t: 0, inward: d > 0, swapped: false }); } return true;
   }
   step(dt: number, form: FormId) {
     if (!this.hop && this.queue.length) { this.hop = this.queue.shift()!; this.onStart(this.hop); }

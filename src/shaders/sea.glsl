@@ -1,19 +1,19 @@
 /* Shared optics: one sky, one body of water, one light model. Needs palette constants. */
 uniform float uTime, uEnergy; uniform vec3 uSun, uSunW;
 uniform sampler2D uNoise, uCaustic, uShadow; uniform mat4 uShadowM;
-uniform vec4 uPulse[4], uPulseC[4], uBlob[10];
+uniform vec4 uPulse[4], uPulseC[4], uBlob[10], uLandK; uniform vec3 uSky[4], uAbsorb, uLand[3]; uniform float uCloud;
 
 vec3 sky(vec3 d){
   float h = max(d.y, 0.);
-  vec3 c = mix(vec3(.62, .84, .92), vec3(.105, .33, .62), pow(h, .5));
-  c = mix(c, vec3(.92, .88, .74), .42 * exp(-h * 9.));
+  vec3 c = mix(uSky[1], uSky[0], pow(h, .5));
+  c = mix(c, uSky[2], .42 * exp(-h * 9.));
   vec2 q = d.xz / (h + .16);
   float n = texture(uNoise, q * .055 + uTime * .0006).r * .62 + texture(uNoise, q * .17 - uTime * .0009).r * .38;
   float n2 = texture(uNoise, q * .055 + uSun.xz * .012 + uTime * .0006).r;
-  float cl = smoothstep(.485, .66, n + .05 * exp(-h * 5.)) * smoothstep(.01, .10, h);
-  c = mix(c, mix(vec3(.66, .76, .84), vec3(1.12, 1.08, 1.), clamp(.62 + (n - n2) * 4.5, 0., 1.)), cl * .92);
+  float cl = smoothstep(.485, .66, n + uCloud + .05 * exp(-h * 5.)) * smoothstep(.01, .10, h);
+  c = mix(c, mix(uSky[1] * vec3(.88, .85, .88) + vec3(.10, .05, .03), vec3(1.12, 1.08, 1.) * mix(vec3(1.), uSky[3] / 1.42, .55), clamp(.62 + (n - n2) * 4.5, 0., 1.)), cl * .92);
   float s = max(dot(d, uSun), 0.);
-  return c + vec3(1., .82, .52) * (.32 * pow(s, 9.) + .5 * pow(s, 80.)) + vec3(1., .94, .8) * 26. * smoothstep(.99935, .9997, s);
+  return c + vec3(1., .82, .52) * mix(vec3(1.), uSky[3] / 1.45, .6) * (.32 * pow(s, 9.) + .5 * pow(s, 80.)) + vec3(1., .94, .8) * 26. * smoothstep(.99935, .9997, s);
 }
 
 float waterLen(vec3 p, vec3 c){
@@ -34,7 +34,7 @@ vec3 submerge(vec3 col, vec3 wp){
     if (wp.y > -.5) col = mix(sky(normalize(vec3(d.x, .05, d.z))) * .92, col, exp(-distance(wp, cameraPosition) * .0016));
     return col;
   }
-  vec3 T = exp(-L * vec3(.038, .0225, .0200)); return col * T + waterCol(d, max(0., -cameraPosition.y)) * (1. - T);
+  vec3 T = exp(-L * uAbsorb); return col * T + waterCol(d, max(0., -cameraPosition.y)) * (1. - T);
 }
 float caustic(vec3 wp, float lod){
   vec2 q = wp.xz - uSunW.xz / uSunW.y * wp.y;
@@ -45,7 +45,7 @@ float shadowAt(vec3 wp, vec3 N){
   float s = 1.;
 #ifndef NO_SHADOW
   vec4 q = uShadowM * vec4(wp + N * .22, 1.); vec3 u = q.xyz * .5 + .5;
-  if (u.x > .004 && u.y > .004 && u.x < .996 && u.y < .996 && u.z < 1.) { float a = 0.; for (int i = 0; i < 6; i++) { float t = float(i) * 1.047 + .4; a += step(u.z - .0022, texture(uShadow, u.xy + vec2(cos(t), sin(t)) * (i % 2 == 0 ? .0011 : .0021)).r); } s = mix(.14, 1., a / 6.); }
+  if (u.x > .004 && u.y > .004 && u.x < .996 && u.y < .996 && u.z < 1.) { float a = 0.; for (int i = 0; i < 6; i++) { float t = float(i) * 1.047 + .4; a += step(u.z - .0017, texture(uShadow, u.xy + vec2(cos(t), sin(t)) * (i % 2 == 0 ? .0011 : .0021)).r); } s = mix(.14, 1., a / 6.); }
 #endif
   return s;
 }
@@ -59,11 +59,11 @@ vec3 light(vec3 alb, vec3 N, vec3 V, vec3 wp, float gloss, float sss, float sh, 
   float depth = max(-wp.y, 0.); vec3 c;
   if (wp.y > -.02) {
     vec3 L = uSun; float nl = max(dot(N, L), 0.); vec3 H = normalize(L + V); float F = pow(1. - max(dot(N, V), 0.), 5.);
-    c = alb * (vec3(1.55, 1.42, 1.2) * nl * mix(sh, 1., .3) + mix(vec3(.22, .30, .30), vec3(.40, .56, .72), N.y * .5 + .5) * ao + sss * vec3(.5, .42, .3) * max(dot(-V, L), 0.));
+    c = alb * (uSky[3] * nl * mix(sh, 1., .3) + mix(vec3(.22, .30, .30), uSky[0] * .45 + uSky[1] * .42 + vec3(.09, .06, .05), N.y * .5 + .5) * ao + sss * vec3(.5, .42, .3) * max(dot(-V, L), 0.));
     c += gloss * (sky(reflect(-V, N)) * (.05 + .75 * F) + vec3(1., .94, .82) * pow(max(dot(N, H), 0.), 180.) * 5.);
   } else {
     vec3 at = exp(-depth * vec3(.017, .011, .010)); vec3 L = uSunW; float nl = dot(N, L); float wrap = max((nl + sss * .5) / (1. + sss * .5), 0.);
-    float k = caustic(wp, 0.) ; vec3 sun = vec3(1.62, 1.36, 1.00) * at * sh;
+    float k = caustic(wp, 0.) ; vec3 sun = uSky[3] * vec3(1.045, .958, .833) * at * sh;
     vec3 amb = mix(mix(PELAGIC * 1.3, SAND * .34, exp(-depth * .05)), mix(SURF, FOAM, .52) * .80, N.y * .5 + .5) * at * (.72 + .28 * sh);
     c = alb * (sun * wrap * (.40 + k * 2.3 * (.4 + .6 * clamp(N.y + .3, 0., 1.))) + amb * ao);
     c += alb * SURF * sss * .6 * pow(max(dot(-V, L), 0.), 2.) * sh;
