@@ -14,13 +14,16 @@ function browser(): string | undefined {
   return [...found, '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
 }
 
+/** Another port, for when something else on this machine already has this one. */
+const PORT = process.env.PORT ?? '4173';
+
 export default defineConfig({
   testDir: 'tests',
   timeout: 240_000,
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${PORT}`,
     navigationTimeout: 120_000,
     launchOptions: {
       executablePath: browser(),
@@ -28,8 +31,8 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'npm run build && npx vite preview --port 4173 --strictPort',
-    url: 'http://localhost:4173',
+    command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 60_000,
   },

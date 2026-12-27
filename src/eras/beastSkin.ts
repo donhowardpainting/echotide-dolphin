@@ -33,7 +33,7 @@ const LOCAL = `vCol = aCol; float U = uFrame.x, sd = sign(aPart.w), crouch = uAc
     float t = clamp((p.z - uBones.z) / max(uBones.w - uBones.z, .001), 0., 1.), L = uBones.w - uBones.z; if (t > 0.) { p.x += t * t * L * (.16 * sin(uSwim.x * .5 - t * 1.8) * (.25 + uDir.x) + .07 * sin(uTime * 1.1 - t * 2.) + .30 * uSwim.z); p.y += t * t * L * (.05 * sin(uSwim.x - t * 2.) * uDir.x + .14 * crouch); }
     if (aCol.a > 3.5) { float h = aPart.y; p += U * .020 * h * h * vec3(sin(uTime * 2.6 + position.z * 9. / U), .5 * sin(uTime * 3.1 + position.x * 11. / U), cos(uTime * 2.1 + position.y * 7. / U)) * (1. + 2. * uDir.x); p.z += U * .05 * h * h * uDir.z; }
   }
-  if (uSwim.y > 0.) { float s = clamp(p.z / U + .5, 0., 1.2), g = .06 + .94 * pow(s, 1.8), ph = uSwim.x - s * 4.2; p.x += uSwim.y * U * g * sin(ph) + uSwim.z * s * s * U * .16; n.z -= uSwim.y * (1.8 * pow(s, .8) * sin(ph) - g * 4.2 * cos(ph)) * n.x; }
+  if (uSwim.y > 0.) { float s = clamp(p.z / U + .5, 0., 1.2), g = .06 + .94 * pow(max(s, 1e-5), 1.8), ph = uSwim.x - s * 4.2; p.x += uSwim.y * U * g * sin(ph) + uSwim.z * s * s * U * .16; n.z -= uSwim.y * (1.8 * pow(max(s, 1e-5), .8) * sin(ph) - g * 4.2 * cos(ph)) * n.x; }
   if (!leg) p.y += U * uDir.x * (.012 * sin(uSwim.x * 2.) + uDir.z * .035 * sin(uSwim.x + p.z / U * 2.));`;
 const FHEAD = `${ERA_HEAD} uniform vec4 uCoat, uCoat2, uAct; uniform vec3 uMark, uGlowC, uStudio; uniform vec2 uFrame; varying vec4 vCol;
 vec3 cells(vec2 q){ vec2 id = floor(q), f = fract(q), best = vec2(0.); float m = 9., m2 = 9.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 o = vec2(i, j), k = o + .5 + .38 * (fract(sin(vec2(dot(id + o, vec2(127.1, 311.7)), dot(id + o, vec2(269.5, 183.3)))) * 43758.5) - .5) * 2. - f; float d = dot(k, k); if (d < m) { m2 = m; m = d; best = k; } else m2 = min(m2, d); } return vec3(sqrt(m2) - sqrt(m), best); }`;
@@ -48,9 +48,9 @@ const FRAG = `vec3 o = vO / uFrame.x, base = vCol.rgb; float kind = vCol.a, fr =
   else if (kind < 2.5) { alb = base; gloss = 1.6; emis += base * uDusk * 1.2; }
   else if (kind < 3.5) { float vein = smoothstep(.60, .74, texture(uNoise, vec2(vUv.x * .33, vUv.y * .5)).g); alb = base * (.8 + .5 * n1.r) * (1. - .45 * vein); sss = 1.5; gloss = .16; N = normalize(N + vec3(n2.b - .5, 0., n2.a - .5) * .4); }
   else { float t = vPart.y; vec4 h = texture(uNoise, vec2(vUv.x * 3. + o.z * 5., t * .7)); alb = base * (.42 + .85 * t) * (.70 + .6 * h.g); sss = .9 * t; gloss = .07; ao = .45 + .55 * t; }
-  if (uCoat2.x > .01 && kind < 1.5) { float line = exp(-abs(o.y + .015 + .02 * sin(o.z * 9.)) * 95.), dotz = smoothstep(.84, .93, n2.g) * .9, seg = .5 + .5 * sin(uTime * 2.4 - o.z * 16.); emis += uGlowC * uCoat2.x * (line * (.5 + 1.6 * seg) + dotz * (.7 + .8 * sin(uTime * 1.7 + n1.r * 30.)) + .10 * pow(1. - max(dot(N, V), 0.), 2.)); }
-  float nv = max(dot(N, V), 0.); emis += (alb * 1.4 + .04) * uSky[2] * uCoat.x * .30 * pow(1. - nv, 3.) * (1. - uDusk * .7);
-  emis += uStudio * pow(1. - nv, 2.4) * (.35 + .65 * smoothstep(-.3, .6, N.y)) + uStudio.zyx * .55 * pow(1. - nv, 2.) * smoothstep(.0, .8, -N.x);
+  if (uCoat2.x > .01 && kind < 1.5) { float line = exp(-abs(o.y + .015 + .02 * sin(o.z * 9.)) * 95.), dotz = smoothstep(.84, .93, n2.g) * .9, seg = .5 + .5 * sin(uTime * 2.4 - o.z * 16.); emis += uGlowC * uCoat2.x * (line * (.5 + 1.6 * seg) + dotz * (.7 + .8 * sin(uTime * 1.7 + n1.r * 30.)) + .10 * pow(max(abs(1. - max(dot(N, V), 0.)), 1e-5), 2.)); }
+  float nv = max(dot(N, V), 0.); emis += (alb * 1.4 + .04) * uSky[2] * uCoat.x * .30 * pow(max(1. - nv, 1e-5), 3.) * (1. - uDusk * .7);
+  emis += uStudio * pow(max(1. - nv, 1e-5), 2.4) * (.35 + .65 * smoothstep(-.3, .6, N.y)) + uStudio.zyx * .55 * pow(max(abs(1. - nv), 1e-5), 2.) * smoothstep(.0, .8, -N.x);
   ${AURA} ${ERA_FRAG}`;
 
 export interface BeastSkin extends Skin { size: number }

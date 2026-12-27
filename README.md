@@ -17,9 +17,11 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | `Space` | Dash plus the ability of the current form. In the air: flip |
 | `E` / click the reticle | Become the highlighted creature |
 | `Z` / `X` / wheel | Dive to a smaller scale / rise to a larger one |
-| `1`-`7` / click the ladder | Star, planet, whale, dolphin, crab, plankton, atom |
+| `1`-`7` / click the rail | Star, planet, whale, dolphin, crab, plankton, atom |
 | `C` / Globe button | Travel to another era or country (`1`-`5` a country, `6` savanna, `7` Cretaceous) |
-| `I` / Field Guide tab | Read about the animal you are |
+| `H` / chevron | Widen the rail: full names, every size, a guide button each |
+| `V` / feed button | Wild feed: Whisper, Stream, Off |
+| `I` / book or `i` on the rail | Field guide for the animal you are |
 | `L` / Lab button | Creature Lab |
 | `J` `M` `R` | Journal, mute, reset |
 
@@ -38,9 +40,16 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 
 **Creature Lab**: pick a body plan, limbs, coat, an ability, a colour and a size. Speed, agility, armor, energy cost and the fit for each biome follow from the choices (`src/core/genome.ts`), so every gain costs something. *Drop into Wild* makes you that animal; small prey runs from a big predator, and rivals stand or back off by how dangerous it looks.
 
-**Creature history**: the panel on the right lists every form you have been, marks the one you are, and counts them. Click one to be it again. On a phone it is a pill under the score; tap to open.
+**The rail** (`src/ui/Rail.ts`): one column on the right for every scale and every body, largest at the top. It holds the seven rungs from star to atom, everyone who lives where you are, and everyone you have been. Click one to be it. On a phone it is the animal button at the top right, which opens a drawer.
 
-**Wildlife**: the reef has a food web (`src/creatures/Ecosystem.ts`). Now and then a shark stalks the reef fish, a gull dives, an octopus inks and flees; the rest of the time they cruise, feed and school. Animals you attack answer in their own way: sharks turn, giant squid lash, and an orca pod closes round its calf, calls the alarm, flanks and rams (`src/creatures/PodDefense.ts`). Hits cost stamina; run out and you are driven off. `?checkpoint=shark-pod` starts you behind the calf.
+**Wild feed** (`src/ui/Feed.ts`, `src/game/Chronicle.ts`, `src/game/Voices.ts`): what is happening around you and what the animals might make of it. *Whisper* shows the latest line or two and lets them fade, *Stream* is the whole log with All / Events / Voices and a count of hunts near you, prey you have eaten, forms and field notes, *Off* is one small button. A voice is always a real animal nearby: what it says depends on its AI state, and the distances, directions and names in it are measured.
+
+**Wildlife**: the reef has a food web (`src/creatures/Ecosystem.ts`). Now and then a shark stalks the reef fish, a gull dives, an octopus inks and flees; the rest of the time they cruise, feed and school. Hits cost stamina; run out and you are driven off.
+
+- *Eating*: as a shark, orca, giant squid or engineered predator, bite prey to eat it. Small prey takes one bite, turtles and mantas two. It restores stamina and the dash, and another of its kind moves in far away later.
+- *Orcas*: a hungry pod rings its prey, closes in, then takes turns while the others hold the gaps (`PodHunt.ts`). As an orca, `Space` calls the pod to hunt with you. Sharks add up what they are facing: near orcas they drop a hunt, keep their distance or run.
+- *The calf*: loiter near it as a shark and the pod flanks and blocks you; stay, and it rams. Bite, and there is no warning (`PodDefense.ts`). The matriarch keeps herself between you and the calf. `?checkpoint=shark-pod` starts you behind it.
+- *On land* (`src/eras/EraEcology.ts`): lionesses and raptors pick a straggler, spread out round it and only then charge. Raptors break off when a T-Rex comes close; hyenas give up when the pride outweighs them.
 
 **Tricks** (dolphin, orca, whale, manta): hold a direction as you press `Space` in the air. Up is a backflip, down a frontflip, sideways a barrel roll then a 360, diagonal a corkscrew; no direction cycles through them. Press again to chain.
 
@@ -52,7 +61,7 @@ Winged forms fly like a glider instead: `W` climbs, `S` dives, `A` and `D` bank,
 
 **Octopus, squid, giant squid**: the octopus walks on its arms over anything on the seabed, lets go to jet when you boost, dash or rise, and settles again when you slow down; its ability is a lingering ink cloud. The squid flashes its colours. The giant squid patrols the canyon and has a jet burst.
 
-Touch: put a thumb anywhere on the left half to move, drag on the right to look (and aim up or down). Dash, Boost (hold for speed, tap twice to breach), Ability / Flip, Become and, for hunters, Bite are bottom right; the ladder and Globe are above.
+Touch: put a thumb anywhere on the left half to move, drag on the right to look (and aim up or down). Bottom right, the big button is Bite for hunters and the ability for everyone else; Dash is beside it (tap to dash, hold for speed, tap twice to breach) and Become appears above. Along the top: travel, the rail, and a menu with the Lab, journal and sound.
 
 Scales affect each other. A solar flare lights the planet's aurora, a tidal pulse energises the reef, and an atomic harmonic makes the animal you dived out of glow. Use abilities at all seven scales, less than a minute apart, for the full resonance.
 
@@ -69,16 +78,19 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `setEra('modern-ocean'|'savanna'|'cretaceous')`, `triggerSonar()`, `useAbility()`, `stalk(on)`, `startChallenge()`, `placeAt(x, y, z, yaw)`; read `era`, `eraWildlife`, `echo`
 - `openFieldGuide(formId?)`, `closeFieldGuide()`; read `fieldNotes`
 - `openLab()`, `closeLab()`, `setLabConfig({ plan, limbs, coat, ability, color, size, name })`, `dropLabCreature(era?)`; read `customCreature`
+- `setFeed('off'|'whisper'|'stream')`, `setFeedTab(tab)`, `toggleRail(on?)`; read `feed`, `rail`
+- `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
+- `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
 ## Layout
 
-- `src/game` loop, possession, travel, journal, checkpoints, debug API
+- `src/game` loop, possession, travel, journal, chronicle, animal voices, checkpoints, debug API
 - `src/core` countries, forms, scale director, chase camera, post and lens transitions, shared materials, input
-- `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod defence
+- `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod hunting and defence
 - `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
 - `src/worlds` reef, island and landmarks, star, planet, plankton, atom
-- `src/ui` HUD, creature history, field guide, Creature Lab, wildlife banner, country sheet, planet beacons
-- `src/shaders` sky, water optics, caustics, light shafts, lens, grade
+- `src/ui` HUD, the rail, wild feed, field guide, Creature Lab, country sheet, planet beacons
+- `src/shaders` sky, water optics, caustics, light shafts, lens, grade. `pow` of zero or less is undefined in GLSL and shows up as black streaks on some GPUs, so every `pow` is written `pow(max(x, 1e-5), y)`; a test checks it
 
 Tests look for `CHROMIUM_PATH`, then Playwright's browser, then any other installed Chromium. Screenshots land in `shots/`. `tools/shoot.mjs` captures checkpoints from a running preview.

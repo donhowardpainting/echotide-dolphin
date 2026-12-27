@@ -16,7 +16,7 @@ export class Input {
   ctl: Ctl = { x: 0, y: 0, boost: false }; touchMode = matchMedia('(pointer: coarse)').matches; touched = false;
   stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 }; /** Unspent view drag, in half-screens. */ look = { on: false, x: 0, y: 0 };
   /** The camera orbits freely and the stick is read relative to it. */ orbit = true; /** Unspent orbit, radians. */ readonly turn = { x: 0, y: 0 };
-  /** Q belongs to the body (crouch, or a call) rather than to diving. */ sly = false; /** A full-screen sheet is open: only its own keys work. */ blocked = false; onSly = () => {}; onLab = () => {}; onGuide = () => {};
+  /** Q belongs to the body (crouch, or a call) rather than to diving. */ sly = false; /** A full-screen sheet is open: only its own keys work. */ blocked = false; onSly = () => {}; onLab = () => {}; onGuide = () => {}; /** Widen the rail, or open its drawer. */ onRail = () => {}; /** Next size of the wild feed. */ onFeed = () => {};
   onGesture = () => {}; onAbility = () => {}; onBecome = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onWorld = () => {}; onEscape = () => {}; onBreach = () => {}; onDash = () => {}; onStrike = () => {}; /** Playing something with a bite: F strikes, and only T and Page Up rise. */ hunter = () => false; onTap = (_x: number, _y: number) => {};
   private keys = new Set<string>(); private stickId = -1; private lookId = -1; private lastX = 0; private lastY = 0; private moved = new Map<number, number>(); private wheel = 0; private wheelAt = 0; private held = false; private boostAt = 0;
 
@@ -27,7 +27,7 @@ export class Input {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) return;
       this.touched = true; this.keys.add(e.code); if (e.code.startsWith('Shift') && !this.tapBoost()) this.onDash();
-      const act: Record<string, (() => void) | undefined> = { Space: this.onAbility, KeyE: this.onBecome, KeyZ: this.onDive, KeyX: this.onRise, KeyR: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, KeyC: this.onWorld, KeyG: this.onWorld, KeyF: this.hunter() ? this.onStrike : undefined, KeyQ: this.sly ? this.onSly : undefined, KeyL: this.onLab, KeyI: this.onGuide, Escape: this.onEscape };
+      const act: Record<string, (() => void) | undefined> = { Space: this.onAbility, KeyE: this.onBecome, KeyZ: this.onDive, KeyX: this.onRise, KeyR: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, KeyC: this.onWorld, KeyG: this.onWorld, KeyF: this.hunter() ? this.onStrike : undefined, KeyQ: this.sly ? this.onSly : undefined, KeyL: this.onLab, KeyI: this.onGuide, KeyH: this.onRail, KeyV: this.onFeed, Escape: this.onEscape };
       if (act[e.code]) act[e.code]!(); else { const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (m) this.onRung(+m[1] - 1); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -51,7 +51,7 @@ export class Input {
     const up = (e: PointerEvent) => { const m = this.moved.get(e.pointerId); if (m === undefined) return; this.moved.delete(e.pointerId); if (m < 0.14 && e.type === 'pointerup') this.onTap(e.clientX, e.clientY); if (e.pointerId === this.stickId) this.dropStick(); if (e.pointerId === this.lookId) this.dropLook(); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('wheel', (e) => { // anywhere, including over the reticle; only the sheets keep their own scrolling
-      if ((e.target as Element | null)?.closest?.('.world, .book, .ch-list, #creature-lab, #field-guide')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
+      if ((e.target as Element | null)?.closest?.('.world, .book, .rail-list, .cf-log, #creature-lab, #field-guide')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
       if (this.wheel < -90) { this.wheel = -1e9; this.onDive(); } else if (this.wheel > 90) { this.wheel = 1e9; this.onRise(); } // one shift per flick
     }, { passive: false });
   }
@@ -59,7 +59,8 @@ export class Input {
   private dropLook() { this.lookId = -1; this.look.on = false; }
   /** Two quick presses of boost ask for a breach. @returns true if this was the second. */
   private tapBoost() { const now = performance.now(); if (now - this.boostAt < 330) { this.boostAt = 0; this.onBreach(); return true; } this.boostAt = now; return false; }
-  setBoost(on: boolean) { if (on && !this.held) this.tapBoost(); this.held = on; }
+  /** The touch button. @returns true if this press was the second of two. */
+  setBoost(on: boolean) { const twice = on && !this.held && this.tapBoost(); this.held = on; return twice; }
 
   /** Take this step's share of the orbit drag; the rest follows over the next few frames, which hides uneven pointer events. */
   spendTurn(dt: number) { const k = 1 - Math.exp(-34 * dt), T = this.turn, x = T.x * k, y = T.y * k; T.x -= x; T.y -= y; return { x, y }; }

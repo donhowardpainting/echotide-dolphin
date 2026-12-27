@@ -104,6 +104,8 @@ export class AudioEngine {
   }
   /** Jaws, or a whip of arms: a snap with a rush of water behind it. */
   bite(form: FormId) { const big = form === 'shark' ? 1 : 1.5; this.hiss(700 / big, 2800 / big, 0.12, 0.7, { atk: 0.02, q: 0.8, dry: true }); this.tone(190 / big, 52 / big, 0.16, 0.6, { at: 0.07, dry: true, atk: 0.004 }); this.hiss(3800, 900, 0.045, 0.7, { at: 0.09, q: 1.2, dry: true }); }
+  /** Teeth meeting: a crunch, a gulp and a stream of bubbles. */
+  crunch(size: number) { const b = Math.max(0.7, Math.min(2, Math.sqrt(size + 0.4))); for (let i = 0; i < 4; i++) this.hiss(rand(2200, 3600) / b, 700 / b, 0.035, 0.5, { at: 0.03 + i * 0.045, q: 1.6, dry: true }); this.tone(150 / b, 58 / b, 0.18, 0.55, { at: 0.02, atk: 0.004, dry: true }); this.tone(240 / b, 90 / b, 0.16, 0.3, { at: 0.26, type: 'triangle', atk: 0.02, dry: true }); for (let i = 0; i < 8; i++) { const f = rand(300, 900); this.tone(f, f * 1.7, 0.07, 0.10, { at: 0.12 + i * 0.05, dry: true }); } }
   /** Something heavy arriving. `near` is 0..1. */
   thud(size: number, near = 1) { const b = Math.max(0.7, Math.min(2.4, Math.sqrt(size / 2.5))); this.tone(120 / b, 30, 0.5, 0.95 * near, { dry: true, atk: 0.004 }); this.hiss(900 / b, 120, 0.4, 0.8 * near, { type: 'lowpass', dry: true }); for (let i = 0; i < 7; i++) { const f = rand(180, 620); this.tone(f, f * 1.7, 0.08, 0.12 * near, { at: 0.08 + Math.random() * 0.5, dry: true }); } }
   /** The whole pod calling at once: overlapping, urgent and rising. */
