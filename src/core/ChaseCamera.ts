@@ -25,9 +25,12 @@ export class ChaseCamera {
   /** 0..1: room to see a fight all the way round. */ brawl = 0;
   readonly offset = new Vector3(); readonly quat = new Quaternion();
 
-  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.back.set(r.back * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; this.shake = this.brawl = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = 0; this.lookT = 9; this.pose(r); }
+  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.back.set(r.back * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; this.shake = this.brawl = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = 0; this.lookT = 9; this.homing = 0; this.pose(r); }
   /** Swing toward an angle; fast when you take the reins, slow when you let go. */
   swing(dt: number, target: number, rate: number) { this.cv = damp(this.cv, rate, 3, dt); this.cine = damp(this.cine, target, this.cv, dt); }
+  private homing = 0;
+  /** Come round behind the body, now. A hand on the view calls it off. */
+  centre() { this.absorb(); this.homing = 0.7; }
   /** Make the cinematic angle the real one, so taking the stick never swings the picture. */
   absorb() { this.yaw.x += this.cine; this.cine = this.cv = 0; }
   /**
@@ -37,6 +40,7 @@ export class ChaseCamera {
   orbit(dt: number, r: Rig, o: OrbitInput) {
     this.yaw.x += o.turn.x; this.yaw.v = 0; this.aim = clamp(this.aim + o.turn.y, -0.95, 0.85); this.pitch.x += o.turn.y;
     this.lookT = o.held || Math.abs(o.turn.x) + Math.abs(o.turn.y) > 1e-4 ? 0 : this.lookT + dt; const err = wrapPi(o.heading - this.yaw.x);
+    if (this.homing > 0) { this.homing = this.lookT ? this.homing - dt : 0; const k = this.homing > 0 ? 1 - Math.exp(-9 * dt) : 0; this.yaw.x += err * k; this.aim -= this.aim * k; this.pitch.x -= this.pitch.x * k * 0.5; }
     const lag = Math.abs(wrapPi(o.heading - this.yaw.x - Math.atan2(o.side, o.away))), led = clamp(1.35 - lag / 1.2, 0, 1); // the body turns first and the view follows it round
     const want = o.steer ? (this.lookT > 0.5 ? o.side * o.rate * led : 0) : o.recentre && this.lookT > 1.4 ? clamp(err, -1, 1) * 1.1 : 0;
     this.swingV = damp(this.swingV, want, this.lookT ? 5 : 16, dt); this.yaw.x += this.swingV * dt; if (this.lookT > 2.5) this.aim = damp(this.aim, 0, o.steer ? 0.35 : 0.8, dt);

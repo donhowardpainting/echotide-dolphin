@@ -1,3 +1,4 @@
+import { navHint } from './xbox';
 import { ERAS, ERA_IDS, type EraId } from '../core/eras';
 import { COUNTRIES, COUNTRY_IDS, type CountryId } from '../core/countries';
 
@@ -18,7 +19,7 @@ export class CountryPicker {
       const c = COUNTRIES[id], b = document.createElement('button'), sw = document.createElement('i'), txt = document.createElement('span'), n = document.createElement('b'), d = document.createElement('small'), k = document.createElement('kbd'); b.className = 'land'; b.dataset.country = id;
       sw.style.background = `linear-gradient(${rgb(c.sky.zenith)} 0 18%, ${rgb(c.sky.horizon)} 46%, ${rgb(c.land.sand)} 46% 56%, ${c.water.surf} 56%, ${c.water.pelagic})`; n.textContent = c.name; const em = document.createElement('em'); em.textContent = c.place; n.append(em); d.textContent = c.blurb; k.textContent = String(i + 1); txt.append(n, d); b.append(sw, txt, k); this.press(b, () => { this.toggle(false); this.onPick(id); }); this.el.append(b); this.cards.push(b);
     });
-    parent.append(this.el);
+    this.el.append(navHint()); parent.append(this.el);
   }
   /** Fire on release so a scroll or slide off the card cancels; keyboard clicks work too. */
   private press(e: HTMLElement, f: () => void) { e.addEventListener('click', () => { this.onGesture(); f(); }); }

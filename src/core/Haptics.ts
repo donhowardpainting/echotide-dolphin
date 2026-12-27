@@ -1,0 +1,45 @@
+/** Distinct things a hand can feel. */
+export type Feel = 'sonar' | 'song' | 'pulse' | 'breach' | 'splash' | 'dash' | 'strike' | 'hit' | 'eat' | 'hurt' | 'trick' | 'thud' | 'morph' | 'possess';
+/** One pulse: milliseconds, the heavy low motor, the light high one, and a gap before it. */
+interface Pulse { ms: number; strong: number; weak: number; after?: number }
+/** `rank` decides who wins when two land together: a splash is never cut short by a dash. */
+const FEELS: Record<Feel, { rank: number; pulses: Pulse[] }> = {
+  sonar:   { rank: 1, pulses: [{ ms: 45, strong: 0, weak: 0.55 }, { ms: 70, strong: 0.05, weak: 0.28, after: 130 }] }, // out, and back
+  pulse:   { rank: 1, pulses: [{ ms: 110, strong: 0.2, weak: 0.45 }] },
+  song:    { rank: 2, pulses: [{ ms: 420, strong: 0.55, weak: 0.25 }] },
+  trick:   { rank: 1, pulses: [{ ms: 60, strong: 0.1, weak: 0.5 }] },
+  dash:    { rank: 2, pulses: [{ ms: 130, strong: 0.35, weak: 0.65 }] },
+  eat:     { rank: 2, pulses: [{ ms: 60, strong: 0.5, weak: 0.3 }, { ms: 60, strong: 0.35, weak: 0.2, after: 90 }] },
+  strike:  { rank: 3, pulses: [{ ms: 90, strong: 0.7, weak: 0.4 }] },
+  thud:    { rank: 3, pulses: [{ ms: 120, strong: 0.6, weak: 0.1 }] },
+  hit:     { rank: 4, pulses: [{ ms: 150, strong: 0.9, weak: 0.6 }] },
+  breach:  { rank: 4, pulses: [{ ms: 200, strong: 0.45, weak: 0.9 }] }, // spray
+  splash:  { rank: 5, pulses: [{ ms: 280, strong: 1, weak: 0.45 }] }, // weight
+  hurt:    { rank: 5, pulses: [{ ms: 240, strong: 1, weak: 0.8 }] },
+  morph:   { rank: 4, pulses: [{ ms: 220, strong: 0.15, weak: 0.4 }, { ms: 320, strong: 0.6, weak: 0.2, after: 240 }] }, // a rising hum, then arrival
+  possess: { rank: 4, pulses: [{ ms: 90, strong: 0.15, weak: 0.6 }, { ms: 170, strong: 0.65, weak: 0.3, after: 140 }] }, // two heartbeats
+};
+export interface Rumble { feel: Feel; type: 'dual-rumble' | 'pulse'; duration: number; strongMagnitude: number; weakMagnitude: number; at: number }
+type Motor = { playEffect?: (type: string, o: object) => Promise<unknown> | undefined; pulse?: (value: number, ms: number) => Promise<unknown> | undefined };
+
+/** Rumble, wherever the browser and the controller have it, and nothing at all where they do not. */
+export class Haptics {
+  /** The last few pulses actually sent, newest last. */ readonly log: Rumble[] = []; private until = 0; private rank = 0; private timers: number[] = [];
+  /** @param pad the controller in the player's hands now, or null when they are using something else. */
+  constructor(private readonly pad: () => Gamepad | null) {}
+  play(feel: Feel, k = 1) {
+    if (!this.pad()) return; const f = FEELS[feel], now = performance.now(); if (now < this.until && f.rank < this.rank) return; this.stop(); this.rank = f.rank; let at = 0;
+    for (const p of f.pulses) { at += p.after ?? 0; if (at) this.timers.push(window.setTimeout(() => this.send(feel, p, k), at)); else this.send(feel, p, k); this.until = now + at + p.ms; }
+  }
+  /** Drop pulses still waiting their turn. */
+  stop() { for (const t of this.timers) clearTimeout(t); this.timers.length = 0; this.until = 0; }
+  private send(feel: Feel, p: Pulse, k: number) {
+    const pad = this.pad() as unknown as { vibrationActuator?: Motor | null; hapticActuators?: Motor[] } | null, unit = (v: number) => Math.round(Math.min(1, Math.max(0, v * k)) * 100) / 100, strong = unit(p.strong), weak = unit(p.weak); if (!pad) return;
+    try {
+      const v = pad.vibrationActuator, old = pad.hapticActuators?.[0]; let type: Rumble['type'], done: Promise<unknown> | undefined;
+      if (v?.playEffect) { type = 'dual-rumble'; done = v.playEffect(type, { startDelay: 0, duration: p.ms, strongMagnitude: strong, weakMagnitude: weak }); }
+      else if (old?.pulse) { type = 'pulse'; done = old.pulse(Math.max(strong, weak), p.ms); } else return;
+      done?.catch?.(() => { /* unplugged mid-pulse, or the page is hidden */ }); this.log.push({ feel, type, duration: p.ms, strongMagnitude: strong, weakMagnitude: weak, at: Math.round(performance.now()) }); if (this.log.length > 24) this.log.shift();
+    } catch { /* an actuator that is there in name only */ }
+  }
+}

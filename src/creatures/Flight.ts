@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { isInsect } from '../core/forms';
-import type { Ctl } from '../core/Input';
+import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
 import { REEF_C } from '../worlds/Terrain';
 import type { Creature, Env } from './Creature';
@@ -24,7 +24,7 @@ function cushion(c: Creature, dt: number, e: Env, gap: number, look: number) {
 
 /** Dive to gather speed, flare to spend it on height, and flap when neither is enough. */
 export function flyBird(c: Creature, dt: number, ctl: Ctl, e: Env) {
-  const m = c.m, p = c.pos, boost = ctl.boost ? 1 : 0; c.boostK = damp(c.boostK, boost, 4, dt); steer(c, dt, ctl, boost, 0.03);
+  const m = c.m, p = c.pos, boost = boostOf(ctl); c.boostK = damp(c.boostK, boost, 4, dt); steer(c, dt, ctl, boost, 0.03);
   if (p.y > 58) c.pitch = damp(c.pitch, Math.min(c.pitch, -0.05), 2 * smooth(58, 74, p.y), dt);
   const sink = -Math.sin(c.pitch), top = Math.max(5.5, lerp(m.cruise, m.boost, boost) + sink * (sink > 0 ? 15 : 4) + c.dash * 11); c.speed = damp(c.speed, top, c.speed > top ? 0.55 : m.accel, dt);
   c.forward(D).multiplyScalar(c.speed); c.vel.lerp(D, 1 - Math.exp(-5.5 * dt)); p.addScaledVector(c.vel, dt); cushion(c, dt, e, 0.5, 0.75);
@@ -34,7 +34,7 @@ export function flyBird(c: Creature, dt: number, ctl: Ctl, e: Env) {
 }
 
 export function flyInsect(c: Creature, dt: number, ctl: Ctl, e: Env) {
-  const m = c.m, p = c.pos, boost = ctl.boost ? 1 : 0; c.boostK = damp(c.boostK, boost, 6, dt); c.tuck = damp(c.tuck, c.sit > 0 ? 1 : 0, 6, dt);
+  const m = c.m, p = c.pos, boost = boostOf(ctl); c.boostK = damp(c.boostK, boost, 6, dt); c.tuck = damp(c.tuck, c.sit > 0 ? 1 : 0, 6, dt);
   if (c.sit > 0) { c.sit -= dt; c.speed = damp(c.speed, 0, 9, dt); c.vel.multiplyScalar(Math.exp(-9 * dt)); if (c.perch) p.lerp(c.perch, 1 - Math.exp(-7 * dt)); c.pitch = damp(c.pitch, 0.12, 5, dt); c.roll = damp(c.roll, 0, 5, dt); c.beat = damp(c.beat, 0.04, 6, dt); c.phase += dt * 3; return; }
   steer(c, dt, ctl, boost, 0.02); const top = lerp(m.cruise, m.boost, boost) + c.dash * m.boost * 1.2; c.speed = damp(c.speed, top, c.speed > top ? 1.6 : m.accel, dt);
   c.forward(D).multiplyScalar(c.speed); c.vel.lerp(D, 1 - Math.exp(-9 * dt)); p.addScaledVector(c.vel, dt);

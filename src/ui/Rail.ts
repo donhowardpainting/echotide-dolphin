@@ -2,6 +2,7 @@ import './rail.css';
 import { ERAS, type EraId } from '../core/eras';
 import { ALL_FORMS, FORMS, RUNGS, type FormId } from '../core/forms';
 import { portrait, svg } from './glyphs';
+import { glyph } from './xbox';
 
 export const INFO = svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.500h.010"/>'), BOOK = svg('<path d="M4 5.500c3-1 5.500-.5 8 1.500 2.500-2 5-2.500 8-1.500V18c-3-1-5.500-.5-8 1.500C9.500 17.500 7 17 4 18zM12 7v12.500"/>');
 const CHEVRON = svg('<path d="m14 7-5 5 5 5"/>'), PLUS = svg('<path d="M12 5v14M5 12h14"/>'), MINUS = svg('<path d="M5 12h14"/>'), DOWN = svg('<path d="m7 10 5 5 5-5"/>');
@@ -22,7 +23,7 @@ export class Rail {
 
   constructor(private root: HTMLElement) {
     const e = this.el; e.id = 'scale-rail'; e.className = 'rail'; e.setAttribute('aria-label', 'Creatures and scales, largest first');
-    e.innerHTML = `<header><button class="rail-step" data-k="rise" aria-label="Rise to a larger scale">${PLUS}<kbd>X</kbd></button><b class="rail-count" data-history-count="0"></b><button class="rail-wide" aria-label="Show more of the rail">${CHEVRON}</button></header><div class="rail-list"><i class="rail-track"></i><i class="rail-needle"></i><ul></ul></div><footer><button class="rail-step" data-k="dive" aria-label="Dive to a smaller scale">${MINUS}<kbd>Z</kbd></button><button class="rail-guide" id="fg-btn" aria-controls="field-guide" aria-label="Field guide">${BOOK}<span>Guide</span><b data-fg-count></b></button></footer>`;
+    e.innerHTML = `<header><button class="rail-step" data-k="rise" aria-label="Rise to a larger scale">${PLUS}<kbd data-pad="up">X</kbd></button><b class="rail-count" data-history-count="0"></b><button class="rail-wide" aria-label="Show more of the rail">${CHEVRON}</button></header><p class="rail-cyc">${glyph('LB')}<span>Creatures</span>${glyph('RB')}</p><div class="rail-list"><i class="rail-track"></i><i class="rail-needle"></i><ul></ul></div><footer><button class="rail-step" data-k="dive" aria-label="Dive to a smaller scale">${MINUS}<kbd data-pad="down">Z</kbd></button><button class="rail-guide" id="fg-btn" aria-controls="field-guide" aria-label="Field guide">${BOOK}<span>Guide</span><b data-fg-count></b></button></footer>`;
     this.pill.className = 'rail-pill'; this.pill.setAttribute('aria-controls', e.id); this.pill.innerHTML = `<i></i>${DOWN}`; this.shade.className = 'rail-shade'; root.append(this.shade, e);
     const q = <T extends HTMLElement>(s: string) => e.querySelector<T>(s)!, act = (b: HTMLElement, f: () => void) => b.addEventListener('click', () => { this.onGesture(); b.blur(); f(); }); this.list = q('.rail-list'); this.needle = q('.rail-needle'); this.tab = q('.rail-guide'); this.count = q('.rail-count'); this.head = q('.rail-wide'); this.up = q('[data-k="rise"]'); this.down = q('[data-k="dive"]');
     act(this.up, () => this.onRise()); act(this.down, () => this.onDive()); act(this.head, () => this.toggle()); act(this.pill, () => this.toggle()); act(this.tab, () => { this.shut(); this.onGuide(null); }); this.shade.addEventListener('pointerdown', (ev) => { ev.preventDefault(); this.shut(); });
@@ -35,7 +36,12 @@ export class Rail {
   /** Close the drawer; the rail stays as it is. */
   shut() { if (this.compact && this.open) this.toggle(false); }
   private fit(first = false) { const c = this.touch || innerWidth < ROOMY.w || innerHeight < ROOMY.h; this.rect = null; if (c === this.compact && !first) return; this.compact = c; /* changing from one to the other is not something to watch */ const s = this.el.style; s.transition = 'none'; this.root.classList.toggle('compact', c); this.root.classList.toggle('railed', !c); this.toggle(false); void this.el.offsetWidth; s.transition = ''; }
-  private reveal() { const r = this.form && this.rows.get(this.form); if (!r) return; const L = this.list, y = r.offsetTop; if (y < L.scrollTop + 8 || y + r.offsetHeight > L.scrollTop + L.clientHeight - 8) L.scrollTop = y - L.clientHeight / 2; }
+  /** Who is one step up (-1) or down (1) the rail from here, or null at the end of it. */
+  next(from: FormId, d: 1 | -1): FormId | null { const i = this.order.indexOf(from); return i < 0 ? null : this.order[i + d] ?? null; }
+  /** Mark the one about to be chosen, or nobody. */
+  aim(f: FormId | null) { if (f === this.aimed) return; if (this.aimed) this.rows.get(this.aimed)?.firstElementChild!.classList.remove('aimed'); this.aimed = f; if (f) { this.rows.get(f)?.firstElementChild!.classList.add('aimed'); this.reveal(f); } }
+  private aimed: FormId | null = null;
+  private reveal(f: FormId | '' = this.form) { const r = f && this.rows.get(f); if (!r) return; const L = this.list, y = r.offsetTop; if (y < L.scrollTop + 8 || y + r.offsetHeight > L.scrollTop + L.clientHeight - 8) L.scrollTop = y - L.clientHeight / 2; }
   private measure() { this.tops = this.order.map((f) => { const r = this.rows.get(f)!; return [Math.log10(FORMS[f].metres), r.offsetTop + r.offsetHeight / 2]; }); this.at = ''; }
 
   /** Called every frame; touches the page only when something changed. */

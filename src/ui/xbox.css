@@ -1,0 +1,44 @@
+/* Xbox buttons as key caps: coloured faces, shoulder and trigger shapes, dished sticks. All drawn here, nothing downloaded. */
+#hud kbd.xb { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 800; line-height: 1; letter-spacing: 0; text-align: center; color: #fff; background: #23282d; opacity: 1; text-shadow: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -2px 3px rgba(0, 0, 0, .30), 0 1px 2px rgba(3, 14, 24, .5); }
+#hud kbd.xb-a { background: linear-gradient(#5cc046, #2f8f22); } #hud kbd.xb-b { background: linear-gradient(#ee5648, #c1271c); } #hud kbd.xb-x { background: linear-gradient(#3f97ee, #1561bd); } #hud kbd.xb-y { background: linear-gradient(#ffd04a, #eba900); color: #3a2900; }
+#hud kbd.xb:is(.xb-lb, .xb-rb, .xb-lt, .xb-rt) { width: 30px; height: 20px; font-size: 11.5px; color: #15191d; background: linear-gradient(#fbfcfd, #c5ccd2); }
+#hud kbd.xb-lb { border-radius: 11px 5px 5px 5px; } #hud kbd.xb-rb { border-radius: 5px 11px 5px 5px; } #hud kbd.xb.xb-lt, #hud kbd.xb.xb-rt { height: 23px; } #hud kbd.xb-lt { border-radius: 14px 5px 6px 6px; } #hud kbd.xb-rt { border-radius: 5px 14px 6px 6px; }
+#hud kbd.xb-s { font-size: 11.5px; background: radial-gradient(circle, #59626a 0 48%, #1d2226 52%); box-shadow: 0 0 0 1.5px #dfe5ea, 0 1px 3px rgba(3, 14, 24, .6); } #hud kbd.xb-s.press { box-shadow: 0 0 0 1.5px #dfe5ea, 0 0 0 4px rgba(108, 246, 255, .75); }
+#hud kbd.xb svg { width: 15px; height: 15px; stroke: #fff; stroke-width: 2.1; } #hud kbd.xb-d { background: none; box-shadow: none; border-radius: 0; }
+#hud kbd.xb-d svg { width: 22px; height: 22px; stroke-linejoin: round; } #hud .xb-cross { fill: #2b3137; stroke: #dfe5ea; stroke-width: 1.4; } #hud .xb-arm { fill: #fff; stroke: none; }
+/* With a controller in hand, keys that have no button say nothing. */
+.xbox kbd:not(.xb) { display: none !important; } .xbox .beacon:not(.focus) kbd { display: none !important; }
+.hint span:has(> .xb + .xb) { gap: 5px; } .xbox .hint { gap: 8px 16px; }
+.compact .hint .lo, .compact.xbox .globe kbd { display: none !important; } .compact.xbox .hint { gap: 7px 13px; font-size: 13px; }
+.xbox .rail-item kbd { display: none; } .rail-cyc { display: none; } .xbox .rail-cyc { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 7px 6px; font-size: 12px; font-weight: 600; } .rail li .rail-item.aimed { opacity: 1; background: rgba(108, 246, 255, .20); box-shadow: inset 0 0 0 1.5px var(--bio); }
+.xbox .rail-step { gap: 3px; padding: 0 6px; } .xbox .tag { padding-left: 8px; }
+
+/* The connection notice. */
+.xtoast { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 15px 0 11px; border-radius: 19px; background: rgba(5, 25, 39, .88); border: 1px solid rgba(92, 192, 70, .75); font-size: 15px; white-space: nowrap; text-shadow: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; z-index: 30; pointer-events: none; }
+.xtoast.on { opacity: 1; visibility: visible; } .xtoast b { font-weight: 600; } #hud .xtoast svg { width: 22px; height: 22px; color: #7fdc68; } .xtoast.off { border-color: rgba(255, 154, 110, .7); } #hud .xtoast.off svg { color: #ff9a6e; }
+
+/* The controller map. */
+.xmap { position: absolute; inset: 0; z-index: 21; display: none; place-items: center; padding: 14px; background: rgba(4, 18, 30, .46); text-shadow: none; pointer-events: auto; } .xmap.on { display: grid; animation: xmap-in .2s ease-out; } @keyframes xmap-in { from { opacity: 0; } }
+.mapping > *:not(.xmap, .xtoast), .mapping > *:not(.xmap, .xtoast) * { visibility: hidden !important; pointer-events: none !important; }
+.xmap-card { width: min(980px, 100%); max-height: 100%; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 18px 24px 18px; border-radius: 20px; background: linear-gradient(165deg, rgba(12, 46, 64, .95), rgba(5, 24, 38, .97)); border: 1px solid rgba(191, 246, 255, .18); touch-action: pan-y; } .xmap-card::-webkit-scrollbar { display: none; }
+.xmap header { display: flex; align-items: center; gap: 14px; } .xmap h2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; } .xmap-state { flex: 1; min-width: 0; font-size: 14px; color: var(--sand); } .xmap-state.live { color: #8fe07b; }
+.xmap .close { flex: none; width: 40px; height: 40px; margin-right: -8px; border-radius: 50%; font-size: 26px; line-height: 1; } .xmap .close:hover { background: rgba(247, 251, 249, .12); }
+.xmap-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr); align-items: center; gap: 0 22px; margin: 10px 0 14px; }
+.xmap ul { list-style: none; padding: 0; display: grid; gap: 2px; } .xmap li { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 50px; padding: 5px 8px; border-radius: 11px; transition: background .12s; } .xmap li.lit { background: rgba(108, 246, 255, .18); }
+.xmap-g { display: grid; place-items: center; } .xmap li b { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; } .xmap li small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.25; color: rgba(236, 245, 247, .76); }
+#hud .xmap-g kbd.xb { width: 27px; height: 27px; font-size: 15px; } #hud .xmap-g kbd.xb:is(.xb-lb, .xb-rb) { width: 34px; height: 23px; font-size: 13px; } #hud .xmap-g kbd.xb:is(.xb-lt, .xb-rt) { width: 34px; height: 27px; font-size: 13px; } #hud .xmap-g kbd.xb-d svg { width: 27px; height: 27px; } #hud .xmap-g kbd.xb-o svg { width: 18px; height: 18px; } #hud .xmap-g kbd.xb-s { font-size: 13px; }
+#hud .xmap-art { width: 100%; height: auto; stroke: rgba(223, 238, 244, .72); stroke-width: 1.8; } .xmap-art > *, .xmap-art g > * { fill: rgba(191, 246, 255, .07); transition: fill .1s; } .xmap-art .body { fill: rgba(191, 246, 255, .05); } .xmap-art .cap { fill: rgba(191, 246, 255, .14); } .xmap-art .guide { opacity: .7; }
+.xmap-art .fa { fill: #3fa02f; } .xmap-art .fb { fill: #d33a2e; } .xmap-art .fx { fill: #2a7ad8; } .xmap-art .fy { fill: #f2b81c; } .xmap-art .lit, .xmap-art .lit > * { fill: var(--bio) !important; }
+.xmap footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; padding-top: 14px; border-top: 1px solid rgba(191, 246, 255, .14); } .xmap-go { display: flex; flex-wrap: wrap; gap: 8px; } .xmap-go button { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 15px 0 12px; border-radius: 12px; background: rgba(191, 246, 255, .10); font-size: 14.5px; font-weight: 600; white-space: nowrap; touch-action: manipulation; } .xmap-go button:hover { background: rgba(191, 246, 255, .2); } #hud .xmap-go svg { width: 19px; height: 19px; color: var(--bio); }
+/* How to get about a sheet. */
+.xnav { display: none; align-items: center; justify-content: center; gap: 14px; font-size: 13px; } .xbox .xnav { display: flex; } .xnav span { display: flex; align-items: center; gap: 6px; } .world .xnav { padding: 8px 0 2px; } .lab-stage p.xnav { margin-top: auto; font-size: 13px; font-weight: 500; letter-spacing: 0; } .xbox .lab-stage small { display: none; }
+.xbox .xfocus { outline: 3px solid var(--foam) !important; outline-offset: 2px; } .xbox :is(.lab-opts, .world, .lab-where) .xfocus { outline-offset: -3px; } .xbox .lab-swatches .xfocus { outline-offset: 3px; }
+@media (max-height: 640px) and (min-width: 800px) { .xmap li { min-height: 42px; padding-block: 2px; } .xmap-card { padding-block: 12px; } }
+@media (max-width: 899px) {
+  .xmap-body { grid-template-columns: 1fr 1fr; gap: 0 14px; } .xmap-art { display: none !important; }
+}
+@media (max-width: 639px) {
+  .xmap { padding: 10px; } .xmap-card { padding: 12px 14px 14px; } .xmap h2 { font-size: 19px; } .xmap header { flex-wrap: wrap; gap: 0 10px; } .xmap h2 { flex: 1; } .xmap-state { order: 3; flex: 0 0 100%; font-size: 13px; }
+  .xmap-body { grid-template-columns: 1fr; margin: 6px 0 10px; } .xmap ul { gap: 0; } .xmap li { min-height: 36px; padding: 1px 4px; } .xmap li b { font-size: 14px; line-height: 1.15; } .xmap li small { font-size: 12.5px; line-height: 1.2; margin: 0; } .xmap-go { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .xmap footer { justify-content: center; padding-top: 10px; } .lab-stage p.xnav { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .xmap.on { animation: none; } .xtoast { transition: none; } }

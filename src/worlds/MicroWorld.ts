@@ -1,8 +1,8 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, SphereGeometry, Vector3, type BufferGeometry as BG } from 'three';
-import type { Ctl } from '../core/Input';
+import { boostOf, type Ctl } from '../core/Input';
 import { ChaseCamera, type Rig } from '../core/ChaseCamera';
 import { G } from '../core/globals';
-import { clamp, damp, rng, smooth, type Rng } from '../core/math';
+import { clamp, damp, lerp, rng, smooth, type Rng } from '../core/math';
 import { GLSL_PALETTE } from '../core/palette';
 import { Geo } from '../creatures/Geo';
 import { BG_VERT } from './Orbit';
@@ -59,11 +59,11 @@ export class MicroWorld {
   private spread(from: Vector3, gen: number, reach: number, n: number) { this.cells.filter((c) => c.kind !== 1 && c.done !== this.pulseId && !this.hops.some((h) => h.to === c)).map((c) => ({ c, d: c.p.distanceTo(from) })).filter((o) => o.d < reach).sort((a, b) => a.d - b.d).slice(0, n).forEach((o, i) => { const h = { at: this.t + 0.17 + i * 0.04, from: from.clone(), to: o.c, gen }; this.hops.push(h); this.link(from, o.c.p, gen); }); }
   private link(a: Vector3, b: Vector3, gen: number) { const i = this.li; this.li = (i + 1) % LINKS; D.copy(b).sub(a); const L = D.length(); M.compose(P.copy(a).add(b).multiplyScalar(0.5), Q.setFromUnitVectors(UP, D.normalize()), S.set(0.02, L, 0.02)); this.links.setMatrixAt(i, M); this.links.instanceMatrix.needsUpdate = true; this.ld.setXY(i, 0, clamp(gen / 6 + 0.1, 0, 1)); }
   step(dt: number, c: Ctl) {
-    this.t += dt; const sp = c.boost ? 8.5 : 3.6; this.yaw -= c.x * 1.35 * dt; this.pitch = clamp(this.pitch + c.y * 1.2 * dt, -1.2, 1.2); if (!c.y) this.pitch = damp(this.pitch, 0, 0.7, dt); this.roll = damp(this.roll, -c.x * 0.5, 3, dt);
-    const k = Math.cos(this.pitch); D.set(-Math.sin(this.yaw) * k, Math.sin(this.pitch), -Math.cos(this.yaw) * k).multiplyScalar(sp); this.vel.lerp(D, 1 - Math.exp(-1.7 * dt)); this.pos.addScaledVector(this.vel, dt); this.uP.value.x = damp(this.uP.value.x, 0, 1.6, dt); this.uP.value.y = damp(this.uP.value.y, c.boost ? 1 : 0, 3, dt);
+    this.t += dt; const run = boostOf(c), sp = lerp(3.6, 8.5, run); this.yaw -= c.x * 1.35 * dt; this.pitch = clamp(this.pitch + c.y * 1.2 * dt, -1.2, 1.2); if (!c.y) this.pitch = damp(this.pitch, 0, 0.7, dt); this.roll = damp(this.roll, -c.x * 0.5, 3, dt);
+    const k = Math.cos(this.pitch); D.set(-Math.sin(this.yaw) * k, Math.sin(this.pitch), -Math.cos(this.yaw) * k).multiplyScalar(sp); this.vel.lerp(D, 1 - Math.exp(-1.7 * dt)); this.pos.addScaledVector(this.vel, dt); this.uP.value.x = damp(this.uP.value.x, 0, 1.6, dt); this.uP.value.y = damp(this.uP.value.y, run, 3, dt);
     for (const o of this.cells) { if (o.kind === 1) continue; o.p.addScaledVector(o.v, dt); D.copy(o.w).multiplyScalar(dt); Q.set(D.x / 2, D.y / 2, D.z / 2, 1).normalize(); o.q.premultiply(Q); o.lit = damp(o.lit, 0, 0.42, dt); for (const a of ['x', 'y', 'z'] as const) { const d = o.p[a] - this.pos[a]; if (d > BOX / 2) o.p[a] -= BOX; else if (d < -BOX / 2) o.p[a] += BOX; } D.copy(o.p).sub(this.pos); const l = D.length(), r = o.s * 1.25 + 1.3; if (l < r) { o.p.addScaledVector(D, ((r - l) / Math.max(l, 0.1)) * Math.min(1, dt * 5)); o.w.x += 0.4 * dt; o.lit = Math.max(o.lit, 0.35); } }
     const due = this.hops.filter((h) => h.at <= this.t); if (due.length) { this.hops = this.hops.filter((h) => h.at > this.t); for (const h of due) { if (h.to.done === this.pulseId) continue; h.to.done = this.pulseId; h.to.lit = 1; this.chain++; if (h.gen < 7) this.spread(h.to.p, h.gen + 1, 12.5, 2); } this.onLit(this.chain); }
-    for (let i = 0; i < LINKS; i++) this.ld.setX(i, this.ld.getX(i) + dt); this.ld.needsUpdate = true; this.chase.step(dt, RIG, this.yaw, this.pitch, this.roll * -1, c.boost ? 1 : 0);
+    for (let i = 0; i < LINKS; i++) this.ld.setX(i, this.ld.getX(i) + dt); this.ld.needsUpdate = true; this.chase.step(dt, RIG, this.yaw, this.pitch, this.roll * -1, run);
   }
   prepare(aspect: number) {
     this.chase.apply(this.cam, this.pos); this.cam.aspect = aspect; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); this.player.position.copy(this.pos); this.player.rotation.set(this.pitch, this.yaw, -this.roll); const lit = this.core.geometry.getAttribute('aG') as InstancedBufferAttribute; for (let i = 0; i < lit.count; i++) lit.setX(i, this.uP.value.x); lit.needsUpdate = true;

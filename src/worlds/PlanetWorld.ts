@@ -56,7 +56,7 @@ export class PlanetWorld {
   focus(): CountryId { const d = this.orbit.dir(); let best: CountryId = this.home, bs = -9; for (const b of BEACONS) { const s = d.dot(b.dir) + (b.id === this.home ? 0.2 : 0); if (s > bs) { bs = s; best = b.id; } } return best; }
   reset() { this.faceHome(); for (const t of this.tide) t.w = -1; this.uStorm.value = 0.25; this.t = 0; }
   ability() { const d = this.orbit.dir(); d.lerp(this.reef, d.dot(this.reef) > 0.6 ? 0.8 : 0).normalize(); this.tide[this.i].set(d.x, d.y, d.z, 0); this.i = (this.i + 1) % 4; this.uStorm.value = 1; return 1; }
-  step(dt: number, c: Ctl) { this.t += dt; this.orbit.step(dt, { x: -c.x, y: -c.y, boost: c.boost }); for (const t of this.tide) if (t.w >= 0) { t.w += dt; if (t.w > 7.5) t.w = -1; } this.uStorm.value = damp(this.uStorm.value, 0.25, 0.35, dt); }
+  step(dt: number, c: Ctl) { this.t += dt; this.orbit.step(dt, { x: -c.x, y: -c.y, boost: c.boost, thrust: c.thrust }); for (const t of this.tide) if (t.w >= 0) { t.w += dt; if (t.w > 7.5) t.w = -1; } this.uStorm.value = damp(this.uStorm.value, 0.25, 0.35, dt); }
   prepare(aspect: number) {
     this.orbit.apply(aspect, innerHeight <= 480 && aspect > 1.6 ? 0.24 : 0); /* phone landscape: clear the ladder */ const at = this.focus(), cam = this.cam.position; this.lamps.forEach((m, i) => { m.material.uniforms.uOn.value = BEACONS[i >> 1].id === at ? 1 : 0; const up = m.userData.beam as Vector3 | undefined; if (up) { const f = cam.clone().sub(m.position); f.addScaledVector(up, -f.dot(up)).normalize(); m.matrixAutoUpdate = true; const x = new Vector3().crossVectors(up, f); m.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, up, f)); } });
   }
