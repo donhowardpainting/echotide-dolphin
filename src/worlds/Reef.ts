@@ -6,11 +6,13 @@ import { clamp, damp, rng, TAU } from '../core/math';
 import { SEA, seaUniforms } from '../core/materials';
 import { COUNTRIES, FAUNA, type Country } from '../core/countries';
 import { isInsect, type OceanForm } from '../core/forms';
+import { REST } from '../creatures/Octopus';
 import { setPlumage } from '../creatures/wild';
-import { Particles, Pulses, Rings, Splashes, BUBBLE, MIST, SAND, SPARK, SPRAY } from './Effects';
+import { Particles, Pulses, Rings, Splashes, BUBBLE, INK, MIST, SAND, SPARK, SPRAY } from './Effects';
 import { Flora } from './Flora';
 import { GROUND_GLSL, SHOAL_GLSL } from './grid';
 import { Island } from './Island';
+import { Streaks } from './Streaks';
 import { channelX, Terrain } from './Terrain';
 import { WAVE_GLSL } from './Waves';
 import surfaceFrag from '../shaders/surface.frag.glsl?raw';
@@ -21,9 +23,10 @@ const HOMES: Record<OceanForm, Home[]> = {
   dolphin: [[0, 2, 7, -5], [6, -20, 8, -4.6], [-12, -30, 10, -4], [-20, 14, 9, -3.6], [18, 12, 9, -4.4]],
   whale: [[66, -24, 26, -13], [58, -70, 24, -15]], manta: [[9, -26, 9, -5.2], [-16, -46, 11, -5], [30, 14, 12, -6.5], [-6, 10, 10, -4.2], [20, -52, 11, -5]],
   turtle: [[-6, -8, 5.5, -6.6], [12, 6, 6, -6], [-18, -28, 7, -5.4], [-22, 2, 6, -4.6], [4, 22, 6, -5.2], [16, -30, 6, -5.6]],
-  fish: [[3, -3, 2.4, -7.6], [-6, -13, 2.4, -7.6], [10, -27, 2.4, -7.6], [16, -12, 2.4, -7.6], [-10, 4, 2.4, -7.6]], crab: [],
+  fish: [[3, -3, 2.4, -7.6], [-6, -13, 2.4, -7.6], [10, -27, 2.4, -7.6], [16, -12, 2.4, -7.6], [19, 15, 3.2, -6.2]], crab: [],
   orca: [[40, 8, 19, -6.5]], shark: [[34, -14, 11, -8.5], [30, 26, 12, -8], [32, -52, 13, -8.5], [-14, -22, 13, -5.5]],
   bird: [[-52, -8, 24, 11], [-78, -22, 26, 17], [-30, 6, 28, 13], [-90, -30, 22, 22], [-60, 20, 20, 9], [-20, -40, 30, 18]], butterfly: [], dragonfly: [],
+  octopus: [[-6.5, -5, 2.6, -9], [12, -11, 2.8, -9], [-15, -22, 2.8, -9]], squid: [[9, -15, 6.5, -4.4], [11.5, -17.5, 6.5, -5], [-13, -4, 7, -4.2]], 'giant-squid': [[64, -34, 19, -33]],
 };
 /** Pod places relative to the matriarch: right, up, behind. The last body is always her calf, tucked in at her side. */
 const POD: [number, number, number][] = [[0, 0, 0], [-5.8, -0.6, 2.4], [3.8, 1.1, -7.6]], CALF: [number, number, number] = [2.5, -0.75, -0.3];
@@ -32,13 +35,13 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), F = V(
 /** The living reef. It never unloads and never pauses while you are in it: every body you leave keeps swimming. */
 export class Reef {
   readonly scene = new Scene(); readonly cam = new PerspectiveCamera(60, 1, 0.05, 2600); /** Everybody alive in the current country. */ creatures: Creature[] = []; private readonly pool: Creature[] = []; country: Country; readonly island: Island;
-  readonly ter = new Terrain(); readonly flora: Flora; readonly school: School; readonly jellies: Jellies; readonly fx: Particles; readonly rings: Rings; readonly pulses = new Pulses(); readonly splashes = new Splashes();
+  readonly ter = new Terrain(); readonly flora: Flora; readonly school: School; readonly jellies: Jellies; readonly fx: Particles; readonly rings: Rings; readonly pulses = new Pulses(); readonly streaks: Streaks; readonly splashes = new Splashes();
   readonly env: Env; private statics = new Group(); private ocean: Mesh; private bg: Mesh; private snow: Points; private shadowRT: WebGLRenderTarget; above = 0; t = 0; private rnd; energyT = 0;
 
-  constructor(private r: WebGLRenderer, readonly seed: number, country: Country, q: { detail: number; shadow: number }, on: Pick<Env, 'landed' | 'thread' | 'trick'> & { splash(c: Creature, v: number, out: boolean): void }) {
+  constructor(private r: WebGLRenderer, readonly seed: number, country: Country, q: { detail: number; shadow: number }, on: Pick<Env, 'landed' | 'thread' | 'trick'> & { splash(c: Creature, v: number, out: boolean): void; dashed(c: Creature): void }) {
     this.country = country; const s = this.scene, root = new Group(); s.add(this.statics, root); this.statics.add(this.ter.mesh); this.flora = new Flora(root, this.statics, this.ter, seed, q.detail); this.rnd = rng(seed); this.island = new Island(root, this.statics, this.ter, this.flora, seed, q.detail);
-    this.fx = new Particles(s); this.rings = new Rings(s); this.school = new School(s, 280, seed); this.jellies = new Jellies(s, 11, seed);
-    this.env = { t: 0, ter: this.ter, flora: this.flora, rnd: () => this.rnd(), landed: on.landed, thread: on.thread, trick: (c, id) => { this.fling(c, 48); on.trick(c, id); }, surf: (x, z) => this.ter.surf(x, z, this.t), ground: (x, z) => this.groundAt(x, z), perches: () => this.island.perches, splash: (c, v, out) => { this.splash(c, v, out); on.splash(c, v, out); } };
+    this.fx = new Particles(s); this.rings = new Rings(s); this.streaks = new Streaks(s); this.school = new School(s, 280, seed); this.jellies = new Jellies(s, 11, seed);
+    this.env = { t: 0, view: { yaw: 0, pitch: 0 }, dashed: (c) => { this.dashed(c); on.dashed(c); }, ter: this.ter, flora: this.flora, rnd: () => this.rnd(), landed: on.landed, thread: on.thread, trick: (c, id) => { this.fling(c, 48); on.trick(c, id); }, surf: (x, z) => this.ter.surf(x, z, this.t), ground: (x, z) => this.groundAt(x, z), perches: () => this.island.perches, splash: (c, v, out) => { this.splash(c, v, out); on.splash(c, v, out); } };
     const most = (f: OceanForm) => Math.max(FAUNA[f], ...Object.values(COUNTRIES).map((c) => c.fauna[f] ?? 0));
     for (const f of Object.keys(FAUNA) as OceanForm[]) for (let i = 0; i < most(f); i++) { const c = new Creature(f, this.pool.length, this.env.rnd); this.pool.push(c); s.add(c.skin.mesh); }
 
@@ -69,13 +72,13 @@ export class Reef {
   groundAt(x: number, z: number) { let y = this.ter.height(x, z); const n = this.flora.near(x, z); if (n) for (const d of n) { const q = d.r * d.r - (x - d.x) ** 2 - (z - d.z) ** 2; if (q > 0) y = Math.max(y, d.y + Math.sqrt(q) * 0.86); } return y; }
 
   reset() {
-    this.rnd = rng(this.seed); this.t = 0; this.env.t = 0; for (const a of this.flora.arches) a.done = -99; this.fx.clear(); this.rings.clear(); this.pulses.clear(); this.splashes.clear(); this.school.reset(); G.uEnergy.value = 0; this.energyT = 0; const k: Partial<Record<OceanForm, number>> = {};
+    this.rnd = rng(this.seed); this.t = 0; this.env.t = 0; for (const a of this.flora.arches) a.done = -99; this.fx.clear(); this.rings.clear(); this.streaks.clear(); this.pulses.clear(); this.splashes.clear(); this.school.reset(); G.uEnergy.value = 0; this.energyT = 0; const k: Partial<Record<OceanForm, number>> = {};
     for (const c of this.creatures) {
-      const i = (k[c.form] = (k[c.form] ?? -1) + 1); c.player = c.yours = false; c.follow = c.pod = null; c.scale = 1; c.glow = 0; c.leapT = 7 + this.rnd() * 14; c.phase = this.rnd() * 6;
+      const i = (k[c.form] = (k[c.form] ?? -1) + 1); c.player = c.yours = false; c.follow = c.pod = null; c.scale = 1; c.glow = c.inking = 0; c.leapT = 7 + this.rnd() * 14; c.phase = this.rnd() * 6;
       if (c.form === 'crab') this.homeCrab(c, i); else if (isInsect(c.form)) { const m = this.island.meadow; c.anchor.set(m.x + (this.rnd() - 0.5) * 7, 0, m.z + (this.rnd() - 0.5) * 7); c.orbit = 1.6 + this.rnd() * 2.6; c.depth = 0.7 + this.rnd() * 0.7; c.perchT = 1 + this.rnd() * 9; }
       else { const H = HOMES[c.form], h = H[i % H.length], o = Math.floor(i / H.length) * 7; c.anchor.set(h[0] + o, 0, h[1] + o); c.orbit = h[2]; c.depth = h[3]; if (c.form === 'orca' && this.country.id === 'norway') { c.anchor.set(14, 0, -10); c.orbit = 17; c.depth = -5; } }
       const a = this.rnd() * TAU, r = c.form === 'crab' ? this.rnd() * 0.6 : c.orbit, x = c.anchor.x + Math.cos(a) * r, z = c.anchor.z + Math.sin(a) * r, dir = c.id % 2 ? 1 : -1, g = this.groundAt(x, z);
-      const y = c.form === 'crab' ? g + 0.034 : c.flyer ? Math.max(g, 0) + c.depth : Math.max(c.depth, this.ter.height(x, z) + c.m.clear + 0.6); c.place(x, y, z, Math.atan2(Math.sin(a) * dir, -Math.cos(a) * dir)); c.pose(0.016);
+      const y = c.form === 'crab' ? g + 0.034 : c.form === 'octopus' ? g + REST : c.flyer ? Math.max(g, 0) + c.depth : Math.max(c.depth, this.ter.height(x, z) + c.m.clear + 0.6); c.place(x, y, z, Math.atan2(Math.sin(a) * dir, -Math.cos(a) * dir)); c.pose(0.016);
     }
     this.formPod(); this.env.t = 0;
   }
@@ -105,6 +108,20 @@ export class Reef {
   }
   sand(p: Vector3, n: number, sp: number) { const R = this.env.rnd; for (let i = 0; i < n; i++) { const a = R() * 6.28, u = R(); this.fx.emit(SAND, p.x + Math.cos(a) * 0.05, p.y - 0.02, p.z + Math.sin(a) * 0.05, Math.cos(a) * sp * (0.4 + u) * 3, sp * (0.6 + R() * 2.6), Math.sin(a) * sp * (0.4 + u) * 3, 0.03 + R() * 0.08, 0.9 + R() * 1.1); } }
 
+  /** The kick at the start of a dash: a ring of pushed water, then bubbles, or sand if there is ground to kick. */
+  private dashed(c: Creature) {
+    const p = c.pos, f = c.vel.length() > 0.3 ? F.copy(c.vel).normalize().clone() : c.forward(F).clone(), R = this.env.rnd, z = c.size; if (c !== this.star && p.distanceToSquared(this.cam.position) > 2500) return;
+    if (c.form === 'crab') { this.sand(p, 18, 0.13); return; } this.rings.fire(0, A.copy(p).addScaledVector(f, -z * 0.2), f, -z * 0.9, z * 0.10, z * 0.62, 0.55, c.burst.def.tint, 0, 0.7); if (c.flyer || p.y > 0) return;
+    const n = Math.round(26 + 6 * Math.sqrt(z)); for (let i = 0; i < n; i++) { const a = R() * TAU, r = z * 0.13 * Math.sqrt(R()), u = R() * z * 0.45; this.fx.emit(BUBBLE, p.x - f.x * u + Math.cos(a) * r, p.y - f.y * u + Math.sin(a) * r, p.z - f.z * u + Math.cos(a + 2) * r, -f.x * R() * z * 0.6, -f.y * R() * z * 0.6, -f.z * R() * z * 0.6, (0.008 + Math.pow(R(), 3) * 0.04) * Math.sqrt(z / 2.5), 0.7 + R() * 0.9); }
+  }
+  /** One puff of ink, pushed out of the siphon and partly carried along, so the cloud hangs where its maker can see it. */
+  private ink(c: Creature, force: number) {
+    const p = c.pos, R = this.env.rnd, a = R() * TAU, u = Math.pow(R(), 0.7), h = (R() - 0.35) * 1.2, v = (0.4 + 1.1 * u) * force, carry = 0.35 + 0.3 * R(); c.forward(B);
+    this.fx.emit(INK, p.x - B.x * 0.3 + Math.cos(a) * 0.12, p.y + 0.05 + h * 0.12, p.z - B.z * 0.3 + Math.sin(a) * 0.12, Math.cos(a) * v + c.vel.x * carry, h * 0.9 * force + c.vel.y * carry, Math.sin(a) * v + c.vel.z * carry, 0.22 + R() * 0.30, 5.5 + R() * 4.5, R());
+  }
+  /** The body the player is in; its effects are never culled. */
+  private star: Creature | null = null;
+
   /** Everything Space can do in the sea. Returns how many living things it touched. */
   ability(c: Creature): number {
     const p = c.pos, f = c.forward(F).clone(), sc = this.school, R = this.env.rnd; c.act = 1; let hits = 0; const count = (r: number) => { for (const o of this.creatures) if (o !== c && o.pos.distanceTo(p) < r) { hits++; } hits += sc.within(p, r) > 20 ? 1 : 0; };
@@ -117,21 +134,31 @@ export class Reef {
     else if (isInsect(c.form)) { c.dash = c.form === 'dragonfly' ? 1.3 : 0.5; this.pulses.fire(p, 2.4, 5, c.form === 'butterfly' ? '#6CF6FF' : '#FFB84D', 1.1); for (let i = 0; i < 46; i++) this.fx.emit(SPARK, p.x + (R() - 0.5) * 0.08, p.y, p.z + (R() - 0.5) * 0.08, (R() - 0.5) * 0.9, (R() - 0.3) * 0.7, (R() - 0.5) * 0.9, 0.006 + R() * 0.012, 0.8 + R() * 0.9, R() * 0.7); count(4); }
     else if (c.form === 'manta') { c.barrel = Math.PI * 2 * (c.turnV < 0 ? 1 : -1); c.dash = 0.8; for (let i = 0; i < 4; i++) this.rings.fire(0, p, f, -1.5, 1.2, 3.6, 1.3, '#F2DFB6', i * 0.18, 0.8); this.pulses.fire(p, 12, 22, '#F2DFB6', 1); count(16); }
     else if (c.form === 'turtle') { c.dash = 1.5; for (let i = 0; i < 4; i++) this.rings.fire(0, p, f, -2.4, 0.5, 1.7, 1.1, '#1FB6C1', i * 0.1, 1.2); this.pulses.fire(p, 9, 14, '#1FB6C1', 1); count(12); }
+    else if (c.form === 'octopus') { // a cloud left hanging where the body was, thick at the heart and ragged at the edge
+      c.inking = 0.55; for (let i = 0; i < 34; i++) this.ink(c, 1);
+      this.pulses.fire(p, 6, 9, '#0B4B64', 0.6); if (p.distanceTo(sc.centre) < 12) sc.burst = 0.9; count(9); }
+    else if (c.form === 'squid') { c.dash = 0.55; this.pulses.fire(p, 14, 20, '#FF7FC8', 1.3); this.pulses.fire(p, 9, 16, '#6CF6FF', 1.2); for (let i = 0; i < 3; i++) this.rings.fire(0, p, f, -2, 0.2, 1.1, 0.9, i % 2 ? '#6CF6FF' : '#FF8FCB', i * 0.09, 0.8); for (let i = 0; i < 26; i++) this.fx.emit(SPARK, p.x + (R() - 0.5) * 0.5, p.y + (R() - 0.5) * 0.3, p.z + (R() - 0.5) * 0.5, (R() - 0.5) * 1.6, (R() - 0.5) * 1.2, (R() - 0.5) * 1.6, 0.02 + R() * 0.03, 0.8 + R() * 0.7, R() * 0.3); for (const o of this.creatures) if (o.form === 'squid' && o !== c && o.pos.distanceTo(p) < 25) o.act = 1; count(14); }
+    else if (c.form === 'giant-squid') { // everything in the mantle at once
+      c.dash = 1.5; const o = p.clone().addScaledVector(f, -2); for (let i = 0; i < 5; i++) this.rings.fire(0, o, f, -4 - i, 0.5, 2.9, 1.2, i % 2 ? '#BFF6FF' : '#6CF6FF', i * 0.09, 0.42); this.pulses.fire(p, 26, 60, '#6CF6FF', 1.5); if (p.distanceTo(sc.centre) < 24) sc.burst = 1;
+      for (let i = 0; i < 150; i++) { const a = R() * TAU, r = 0.7 * Math.sqrt(R()), u = R(); this.fx.emit(BUBBLE, o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, o.z + Math.cos(a + 2) * r, -f.x * 9 * u + (R() - 0.5) * 3, -f.y * 9 * u + (R() - 0.5) * 3, -f.z * 9 * u + (R() - 0.5) * 3, 0.03 + Math.pow(R(), 3) * 0.13, 1.2 + R() * 1.6); } for (let i = 0; i < 40; i++) this.fx.emit(SPARK, o.x + (R() - 0.5) * 2, o.y + (R() - 0.5) * 2, o.z + (R() - 0.5) * 2, -f.x * 4 * R(), (R() - 0.5) * 2, -f.z * 4 * R(), 0.08 + R() * 0.08, 1.4 + R(), 0.05); count(40); }
     else { sc.burst = 1; c.dash = 1.2; this.pulses.fire(p, 10, 14, '#FFB84D', 1.2); for (let i = 0; i < 24; i++) this.fx.emit(SPARK, p.x, p.y, p.z, (R() - 0.5) * 3, (R() - 0.5) * 3, (R() - 0.5) * 3, 0.05, 0.9, R()); count(10); }
     return hits;
   }
 
   step(dt: number, player: Creature | null, ctl: Parameters<Creature['step']>[1]) {
-    this.t = this.env.t = G.uTime.value; const R = this.env.rnd; this.energyT = Math.max(0, this.energyT - dt); G.uEnergy.value = damp(G.uEnergy.value, this.energyT > 0 ? 1 : 0, 1.2, dt);
+    this.star = player; this.t = this.env.t = G.uTime.value; const R = this.env.rnd; this.energyT = Math.max(0, this.energyT - dt); G.uEnergy.value = damp(G.uEnergy.value, this.energyT > 0 ? 1 : 0, 1.2, dt);
     for (const c of this.creatures) {
       c.step(dt, c === player ? ctl : null, this.env); if (c.air && c.tricks.cur && R() < dt * 60) this.fling(c, 1 + Math.round(7 * c.tricks.whirl)); if (c.air && c.airT < 1.1 && c.pos.distanceToSquared(this.cam.position) < 900) for (let i = 0; i < 3; i++) if (R() < dt * 55) { const f = c.forward(F), u = (R() - 0.35) * c.size * 0.8, g = c.size * 0.09; this.fx.emit(SPRAY, c.pos.x - f.x * u + (R() - 0.5) * g, c.pos.y - f.y * u - g, c.pos.z - f.z * u + (R() - 0.5) * g, c.vel.x * 0.55 + R() - 0.5, c.vel.y * 0.45, c.vel.z * 0.55 + R() - 0.5, 0.02 + R() * 0.05, 0.9 + R() * 0.5); }
+      if (c.inking > 0) { c.inking -= dt; this.ink(c, 0.5); if (R() < 0.4) this.ink(c, 0.5); }
+      if (c.burst.active && !c.air && (c === player || c.pos.distanceToSquared(this.cam.position) < 900)) this.streaks.trail(c, dt, R);
       if (c.flyer) { this.wake(c, dt); continue; }
+      if (c.gripping) { if (c === player && c.speed > 0.7 && c.exhale(dt, 7)) this.sand(A.copy(c.pos).setY(c.pos.y - REST), 1, 0.05); if (c.glow > 0.3 && R() < dt * 8) this.fx.emit(SPARK, c.pos.x + (R() - 0.5) * 0.6, c.pos.y, c.pos.z + (R() - 0.5) * 0.6, 0, 0.2, 0, 0.03, 1.2, R()); continue; }
       if (c.air || c.form === 'crab') { if (c.form === 'crab' && c === player && c.speed > 0.4 && c.grounded && c.exhale(dt, 9)) this.sand(c.pos, 1, 0.05); continue; }
       const fast = c.speed / c.m.cruise; if ((c === player || fast > 1.5) && c.form !== 'fish' && c.exhale(dt, (fast > 1.4 ? 90 : 12) * (c.form === 'dolphin' ? 1 : 0.5))) { const f = c.forward(F), k = c.size * 0.5, sd = R() < 0.5 ? -1 : 1, w = c.size * 0.11; this.fx.emit(BUBBLE, c.pos.x - f.x * k + Math.cos(c.yaw) * w * sd, c.pos.y - f.y * k, c.pos.z - f.z * k - Math.sin(c.yaw) * w * sd, c.vel.x * 0.12, c.vel.y * 0.12, c.vel.z * 0.12, (0.008 + Math.pow(R(), 3) * 0.035) * Math.sqrt(c.size / 2.5), 0.8 + R() * 1.3); }
       if (c.glow > 0.3 && R() < dt * 14) this.fx.emit(SPARK, c.pos.x + (R() - 0.5) * c.size * 0.5, c.pos.y + (R() - 0.5) * c.size * 0.2, c.pos.z + (R() - 0.5) * c.size * 0.5, 0, 0.3, 0, 0.03 * Math.sqrt(c.size), 1.4, R());
     }
     this.school.leader = player?.form === 'fish' ? player.pos : null; const th = this.creatures.filter((c) => c.size > 1.2 && !c.air && !c.flyer).map((c) => ({ p: c.pos, r: c.form === 'whale' ? 8.5 : 1.9 + c.speed * 0.13 })); this.school.step(dt, this.ter, th);
-    this.fx.step(dt, this.t); this.rings.step(dt); this.pulses.step(dt); this.splashes.step(dt);
+    this.fx.step(dt, this.t); this.rings.step(dt); this.streaks.step(dt); this.pulses.step(dt); this.splashes.step(dt);
     const eye = this.cam.position, near = this.creatures.filter((c) => !c.air && (c.form !== 'fish' || c === player)).sort((a, b) => (a === player ? -1 : b === player ? 1 : a.pos.distanceToSquared(eye) / a.size - b.pos.distanceToSquared(eye) / b.size)), blobs = G.uBlob.value;
     blobs.forEach((b, i) => { const c = near[i]; if (c) b.set(c.pos.x, c.pos.y, c.pos.z, c.skin.shadow * c.scale); else b.w = -1; });
   }

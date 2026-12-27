@@ -1,5 +1,5 @@
 import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three';
-import { damp, lerp } from './math';
+import { clamp, damp, lerp, wrapPi } from './math';
 
 /** Critically damped spring. */
 export class Spring {
@@ -9,6 +9,8 @@ export class Spring {
   set(x: number) { this.x = x; this.v = 0; }
 }
 export interface Rig { back: number; up: number; tilt: number; fov: number; follow: number; near: number; /** Three-quarter angle the camera drifts to when nobody is steering. */ cine: number }
+/** What the orbiting camera needs to know about the body and the thumb steering it. */
+export interface OrbitInput { /** Where the body is actually going. */ heading: number; pitch: number; roll: number; boost: number; steer: boolean; /** -1..1, how far the stick points to the left of the picture. */ side: number; /** -1..1, how much of the stick points away from the camera. */ away: number; /** View drag for this step, radians. */ turn: { x: number; y: number }; held: boolean; /** How eagerly the view comes round behind the body, rad/s. */ rate: number; /** Drift back behind an idle body. */ recentre: boolean }
 const Y = new Vector3(0, 1, 0);
 
 /**
@@ -18,15 +20,33 @@ const Y = new Vector3(0, 1, 0);
 export class ChaseCamera {
   yaw = new Spring(); pitch = new Spring(); roll = new Spring(); back = new Spring(5); up = new Spring(1); tilt = new Spring(0); side = new Spring();
   fov = 60; cine = 0; private cv = 0; portrait = 0; shake = 0; private t = 0; private e = new Euler(0, 0, 0, 'YXZ'); private arm = new Euler(0, 0, 0, 'YXZ');
+  /** Pitch the player has chosen to look, and so to swim, along. */ aim = 0; private swingV = 0; private lookT = 9;
   /** Extra glance while a finger drags the view, radians. */ lookX = 0; lookY = 0;
   readonly offset = new Vector3(); readonly quat = new Quaternion();
 
-  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.back.set(r.back * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; this.shake = 0; this.cine = this.cv = this.lookX = this.lookY = 0; this.pose(r); }
+  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.back.set(r.back * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; this.shake = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = 0; this.lookT = 9; this.pose(r); }
   /** Swing toward an angle; fast when you take the reins, slow when you let go. */
   swing(dt: number, target: number, rate: number) { this.cv = damp(this.cv, rate, 3, dt); this.cine = damp(this.cine, target, this.cv, dt); }
+  /** Make the cinematic angle the real one, so taking the stick never swings the picture. */
+  absorb() { this.yaw.x += this.cine; this.cine = this.cv = 0; }
+  /**
+   * Third-person orbit for swimmers and crawlers. The stick is read in this camera's frame, so the camera must never fight it:
+   * it leaves a dragged view alone, comes round only as far as the stick asks for sideways, and lets a body swim straight at the lens.
+   */
+  orbit(dt: number, r: Rig, o: OrbitInput) {
+    this.yaw.x += o.turn.x; this.yaw.v = 0; this.aim = clamp(this.aim + o.turn.y, -0.95, 0.85); this.pitch.x += o.turn.y;
+    this.lookT = o.held || Math.abs(o.turn.x) + Math.abs(o.turn.y) > 1e-4 ? 0 : this.lookT + dt; const err = wrapPi(o.heading - this.yaw.x);
+    const lag = Math.abs(wrapPi(o.heading - this.yaw.x - Math.atan2(o.side, o.away))), led = clamp(1.35 - lag / 1.2, 0, 1); // the body turns first and the view follows it round
+    const want = o.steer ? (this.lookT > 0.5 ? o.side * o.rate * led : 0) : o.recentre && this.lookT > 1.4 ? clamp(err, -1, 1) * 1.1 : 0;
+    this.swingV = damp(this.swingV, want, this.lookT ? 5 : 16, dt); this.yaw.x += this.swingV * dt; if (this.lookT > 2.5) this.aim = damp(this.aim, 0, o.steer ? 0.35 : 0.8, dt);
+    this.rig(dt, r, this.aim + 0.4 * (o.pitch - this.aim * o.away), 7, o.roll, o.boost, 0);
+  }
   step(dt: number, r: Rig, yaw: number, pitch: number, roll: number, boost: number, wide = 0) {
-    this.t += dt; const near = this.yaw.x + Math.atan2(Math.sin(yaw - this.yaw.x), Math.cos(yaw - this.yaw.x));
-    this.yaw.step(near, r.follow, dt); this.pitch.step(pitch * 0.8, r.follow * 0.9, dt); this.roll.step(roll * 0.16, 4, dt); this.side.step(roll * r.back * 0.09, 3.4, dt);
+    const near = this.yaw.x + Math.atan2(Math.sin(yaw - this.yaw.x), Math.cos(yaw - this.yaw.x));
+    this.yaw.step(near, r.follow, dt); this.swingV = 0; this.rig(dt, r, pitch * 0.8, r.follow * 0.9, roll, boost, wide);
+  }
+  private rig(dt: number, r: Rig, pitch: number, stiff: number, roll: number, boost: number, wide: number) {
+    this.t += dt; this.pitch.step(pitch, stiff, dt); this.roll.step(roll * 0.16, 4, dt); this.side.step(roll * r.back * 0.09, 3.4, dt);
     this.back.step(r.back * (1 + boost * 0.16 + wide + this.portrait * 0.45), wide ? 5 : 3.6, dt); this.up.step(r.up, 4, dt); this.tilt.step(r.tilt, 4, dt);
     this.fov = damp(this.fov, r.fov + boost * 11 + this.portrait * 12, 4, dt); this.shake = damp(this.shake, 0, 4.5, dt); this.pose(r);
   }

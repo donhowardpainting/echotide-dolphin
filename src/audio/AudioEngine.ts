@@ -81,10 +81,23 @@ export class AudioEngine {
       case 'bird': for (let i = 0; i < 3; i++) this.hiss(320, 1300, 0.20, 0.5, { at: i * 0.17, atk: 0.06, q: 0.6, dry: true }); this.gulls(0.07); break;
       case 'butterfly': [0, 4, 7, 11, 14, 19].forEach((s, i) => this.bell(hz(784, s), 0.035, i * 0.05)); this.hiss(3000, 7000, 0.5, 0.06, { atk: 0.2, dry: true }); break;
       case 'dragonfly': this.tone(170, 260, 0.35, 0.10, { type: 'sawtooth', cut: 1500, dry: true, atk: 0.03 }); [12, 16, 21].forEach((s, i) => this.bell(hz(659, s), 0.03, i * 0.04)); break;
+      case 'octopus': this.tone(210, 62, 0.42, 0.55, { type: 'triangle', cut: 700, dry: true, atk: 0.01 }); this.hiss(700, 130, 1.5, 0.75, { type: 'lowpass', atk: 0.03 }); for (let i = 0; i < 10; i++) { const f = rand(130, 360); this.tone(f, f * 1.7, 0.1, 0.13, { at: 0.08 + Math.random() * 0.7, dry: true }); } break;
+      case 'squid': [0, 5, 9, 14, 17, 21].forEach((s, i) => this.tone(hz(620, s), hz(620, s + 3), 0.22, 0.05, { at: i * 0.045, atk: 0.02, wet: 0.9, dry: true })); this.hiss(500, 2600, 0.3, 0.3, { atk: 0.08 }); break;
+      case 'giant-squid': this.tone(58, 29, 1.6, 0.9, { dry: true, atk: 0.02 }); this.hiss(110, 1500, 0.5, 1.1, { type: 'lowpass', atk: 0.12, dry: true }); this.hiss(1500, 80, 2.0, 0.8, { type: 'lowpass', at: 0.4 }); this.tone(196, 98, 1.8, 0.10, { atk: 0.3, vib: 0.03, wet: 1.4, dry: true }); break;
       case 'micro': PENTA.slice(0, 7).forEach((s, i) => this.bell(hz(440, s), 0.075, i * 0.075)); break;
       case 'atom': [0, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(hz(220, s), hz(220, s) * 1.004, 3.4, 0.075, { at: i * 0.045, atk: 0.05, wet: 1.2, dry: true })); this.tone(55, 55, 2.4, 0.3, { atk: 0.02, dry: true }); break;
     }
   }
+  /** Water torn open and let go: a rising rip, a thump under it, and a colour of its own for each kind of body. */
+  dash(form: FormId) {
+    const m = FORMS[form].metres, big = Math.max(0.6, Math.min(2.2, Math.pow(m / 2.5, 0.3))), air = form === 'bird' || form === 'butterfly' || form === 'dragonfly';
+    this.hiss(380 / big, 3400 / big, 0.17 * big, 0.62, { atk: 0.03, q: 0.9, dry: true }); this.hiss(2600 / big, 260 / big, 0.42 * big, 0.42, { at: 0.13 * big, atk: 0.02, q: 0.7, dry: true }); if (air) return;
+    this.tone(170 / big, 46 / big, 0.26 * big, 0.55, { dry: true, atk: 0.006 }); this.tone(330 / big, 760 / big, 0.2, 0.09, { type: 'triangle', atk: 0.02, wet: 0.5, dry: true });
+    if (form === 'crab') for (let i = 0; i < 7; i++) this.hiss(rand(2400, 4600), 1500, 0.02, 0.4, { at: i * 0.032, q: 3, dry: true });
+    else if (form === 'octopus' || form === 'squid' || form === 'giant-squid') for (let i = 0; i < 5; i++) { const f = rand(180, 420) / big; this.tone(f, f * 2.1, 0.09, 0.14, { at: 0.05 + i * 0.05, dry: true }); }
+  }
+  /** Not recharged yet. */
+  spent() { this.tone(150, 118, 0.09, 0.10, { type: 'triangle', dry: true }); }
   splash(v: number, out: boolean, size: number) { const g = Math.min(1, 0.25 + v / 16); this.hiss(out ? 900 : 3200, out ? 5200 : 240, 0.5 + size * 0.03, g, { dry: true, q: 0.4 }); this.hiss(4200, 1800, 1.2, g * 0.4, { at: 0.06, dry: true, q: 0.5 }); this.tone(150 / Math.sqrt(size), 42, 0.45, g * (out ? 0.25 : 0.7), { dry: true }); if (!out) for (let i = 0; i < 9; i++) { const f = rand(260, 900); this.tone(f, f * 1.6, 0.08, 0.12, { at: 0.12 + Math.random() * 0.8 }); } }
   /** Pitch bends toward the size you are heading for. */
   shift(inward: boolean, long = 1.6) { this.hiss(inward ? 220 : 2600, inward ? 3600 : 160, long, 0.5, { atk: long * 0.4, q: 0.7, dry: true }); this.tone(inward ? 110 : 660, inward ? 880 : 82, long, 0.10, { atk: long * 0.4, wet: 1, dry: true }); }

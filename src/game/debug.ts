@@ -3,11 +3,12 @@ import { ALL_FORMS, FORMS, type FormId, type OceanForm } from '../core/forms';
 import { G } from '../core/globals';
 import type { Ctl } from '../core/Input';
 import type { TrickId } from '../creatures/Tricks';
+import { INK } from '../worlds/Effects';
 import { seek } from './checkpoints';
 import { EXPOSURE, type Game } from './Game';
 
 /** Friendly aliases so a reviewer can ask for what they see. */
-const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro' };
+const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', giantSquid: 'giant-squid', giantsquid: 'giant-squid', kraken: 'giant-squid', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro' };
 
 /** Live state as getters, plus helpers that put the game somewhere exactly. */
 export function expose(g: Game) {
@@ -16,7 +17,8 @@ export function expose(g: Game) {
   const d = {
     get form() { return g.form; }, get formName() { return g.nameOf(g.form, FORMS[g.form].world === 'ocean' ? g.body : null); }, get scaleId() { return FORMS[g.form].rung; }, get scaleMeters() { return FORMS[g.form].metres; }, get logMeters() { return g.dir.log; }, get world() { return g.dir.world; },
     get country() { return g.country.id; }, get countryName() { return g.country.name; }, get landmark() { return g.country.landmark; },
-    get depth() { return sea() ? -g.body.pos.y : 0; }, get position() { return g.body.pos.toArray(); }, get speed() { return g.body.speed; }, get heading() { return g.body.yaw; }, get groundHeight() { return sea() ? g.reef.groundAt(g.body.pos.x, g.body.pos.z) : 0; },
+    get depth() { return sea() ? -g.body.pos.y : 0; }, get position() { return g.body.pos.toArray(); }, get speed() { return g.body.speed; }, get heading() { return g.body.yaw; }, /** Direction of travel, and of the camera; both use heading's convention (0 faces -z, left is positive). */ get course() { return g.body.course; }, get cameraYaw() { return g.chase.yaw.x + g.chase.cine; }, get cameraPitch() { return g.chase.aim; }, get velocity() { return g.body.vel.toArray(); }, get pitch() { return g.body.pitch; },
+    get dashing() { return sea() && g.body.burst.active; }, get dashReady() { return g.body.burst.ready; }, /** Seconds until the next dash. */ get dashCooldown() { return g.body.burst.wait; }, get dashes() { return g.body.burst.count; }, get ability() { return FORMS[g.form].ability; }, /** Octopus: arms on the ground. */ get crawling() { return sea() && g.body.gripping; }, /** Ink puffs still hanging in the water. */ get ink() { return g.reef.fx.count(INK); }, get hinting() { return g.hintT > 0; }, get groundHeight() { return sea() ? g.reef.groundAt(g.body.pos.x, g.body.pos.z) : 0; },
     /** Off the water: mid-breach, or flying. */ get airborne() { return sea() && (g.body.air || g.body.flyer); }, get breaching() { return sea() && g.body.air; }, get isAboveWater() { return sea() && g.body.pos.y > 0; }, get cameraAboveWater() { return sea() && !!g.reef.above; },
     /** The trick under way, if any, then everything done this leap. */ get trick() { return g.body.tricks.cur; }, get trickProgress() { return g.body.tricks.cur ? g.body.tricks.t : 0; }, get tricks() { return [...g.body.tricks.log]; }, get tricksLanded() { return g.journal.tricks; },
     get score() { return g.journal.score; }, get best() { return g.journal.best; }, get breaches() { return g.journal.breaches; }, get arches() { return g.journal.arches; }, get formsInhabited() { return [...g.journal.forms]; }, get countriesVisited() { return [...g.journal.countries]; },

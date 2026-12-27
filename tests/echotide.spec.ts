@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 type Snap = Record<string, any>;
 const DESK = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 640, height: 400 };
-const CHECKPOINTS = { dolphin: 'dolphin', breach: 'dolphin', crab: 'crab', whale: 'whale', micro: 'micro', atom: 'atom', planet: 'planet', star: 'star', 'dolphin-flip': 'dolphin', orca: 'orca', bird: 'bird', insect: 'butterfly' } as const;
+const CHECKPOINTS = { dolphin: 'dolphin', breach: 'dolphin', crab: 'crab', whale: 'whale', micro: 'micro', atom: 'atom', planet: 'planet', star: 'star', 'dolphin-flip': 'dolphin', orca: 'orca', bird: 'bird', insect: 'butterfly', octopus: 'octopus', squid: 'squid', 'giant-squid': 'giant-squid' } as const;
 const COUNTRIES = ['bahamas', 'japan', 'norway', 'brazil', 'australia'] as const, IN_AIR = ['breach', 'dolphin-flip', 'bird', 'insect'];
 const snap = (p: Page) => p.evaluate(() => (window as any).__GAME_DEBUG__.snapshot()) as Promise<Snap>;
 const step = (p: Page, n: number, ctl = {}) => p.evaluate(([n, c]) => (window as any).__GAME_DEBUG__.step(n, c), [n, ctl] as const);
@@ -179,7 +179,7 @@ test('steering is smooth: heading eases in, never snaps, and the magnetic reticl
 });
 
 test('mobile 390x844: every control is visible, apart, big enough to press, and works', async ({ browser }) => {
-  const c = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, baseURL: 'http://localhost:4173' }), p = await c.newPage(); watch(p); const all = ['.id', '.globe', '.score', '.ic', '.lad', '.act', '.bst', '.bec', '.rest'];
+  const c = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, baseURL: 'http://localhost:4173' }), p = await c.newPage(); watch(p); const all = ['.id', '.globe', '.score', '.ic', '.lad', '.act', '.bst', '.dsh', '.bec', '.rest'];
   await frozen(p, 'dolphin', 'mobile'); await apart(p, all); for (const q of ['.act', '.bst', '.bec', '.globe', '.rung', '[data-k=rise]', '[data-k=dive]']) { await expect(p.locator(q).first()).toBeVisible(); const b = (await p.locator(q).first().boundingBox())!; expect(Math.min(b.width, b.height), q).toBeGreaterThanOrEqual(q === '.rung' ? 28 : 40); }
   await expect(p.locator('.bec')).toContainText('Become'); const cdp = await c.newCDPSession(p), touch = (type: string, ...pts: number[][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
   // The stick appears centred under the thumb, wherever it lands on the left half.
@@ -188,4 +188,98 @@ test('mobile 390x844: every control is visible, apart, big enough to press, and 
   await expect(p.locator('.act')).not.toContainText('Flip!'); await p.locator('.bst').tap(); await p.locator('.bst').tap(); await until(p, 'breach', (s) => s.breaching); await step(p, 2); await expect(p.locator('.act')).toContainText('Flip!'); await p.locator('.act').tap(); await step(p, 6); expect((await snap(p)).trick).toBeTruthy(); await apart(p, ['.trick b', '.id', '.globe', '.score', '.ic', '.act', '.bst', '.rest']);
   await until(p, 'splashdown', (s) => !s.breaching); await p.locator('.globe').tap(); await expect(p.locator('.world')).toBeVisible(); await apart(p, ['.world', '.id', '.score', '.ic']); await p.locator('.land[data-country=australia]').tap(); await until(p, 'arrive in Australia', (s) => s.country === 'australia' && s.world === 'ocean' && !s.transitioning, {}, 30, 60);
   await frozen(p, 'planet', 'mobile'); await apart(p, [...COUNTRIES.map((c) => `[data-beacon=${c}]`), '.id', '.globe', '.lad', '.act', '.bst', '.bec', '.rest']); await p.setViewportSize({ width: 844, height: 390 }); await step(p, 2); await p.waitForTimeout(300); await apart(p, [...COUNTRIES.map((c) => `[data-beacon=${c}]`), '.id', '.globe', '.lad', '.act', '.bst', '.bec', '.rest']); await c.close();
+});
+
+/* ---- v3: camera-relative controls, dash, octopus and squids ---- */
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Direction of travel on the screen: 0 is away from the camera, positive is to the right. */
+const onScreen = (s: Snap) => wrap(s.cameraYaw - s.course);
+const DIRS: [string[], number][] = [[['w'], 0], [['w', 'd'], Math.PI / 4], [['d'], Math.PI / 2], [['s', 'd'], Math.PI * 0.75], [['s'], Math.PI], [['s', 'a'], -Math.PI * 0.75], [['a'], -Math.PI / 2], [['w', 'a'], -Math.PI / 4]];
+
+test('dolphin steering is camera-relative: every key swims the way it points on the screen', async ({ page }) => {
+  await page.setViewportSize(SMALL);
+  for (const [keys, want] of DIRS) {
+    await frozen(page, 'dolphin'); for (const k of keys) await page.keyboard.down(k); await step(page, 80); const s = await snap(page); for (const k of keys) await page.keyboard.up(k);
+    expect(Math.abs(wrap(onScreen(s) - want)), `${keys.join('+')} went ${onScreen(s).toFixed(2)}, wanted ${want.toFixed(2)}`).toBeLessThan(Math.abs(want) < 0.1 ? 0.15 : 0.65);
+  }
+});
+
+test('dolphin steering answers at once, never snaps, settles without wobble and glides to an easy pace', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); await step(page, 60, { y: 1 }); const a = await snap(page); let last = a.heading, rate = 0, jerk = 0; const turned: number[] = [];
+  for (let i = 0; i < 30; i++) { await step(page, 1, { x: 1 }); const h = (await snap(page)).heading, r = wrap(h - last); jerk = Math.max(jerk, Math.abs(r - rate)); rate = r; last = h; turned.push(Math.abs(wrap(h - a.heading))); }
+  expect(turned[14], 'visibly turning within a quarter second').toBeGreaterThan(0.12); expect(turned[29]).toBeGreaterThan(0.6); expect(jerk).toBeLessThan(0.012);
+  await step(page, 90, { y: 1 }); const h1 = (await snap(page)).heading; await step(page, 45, { y: 1 }); const s = await snap(page); expect(Math.abs(wrap(s.heading - h1)), 'holds a line').toBeLessThan(0.05); expect(Math.abs(onScreen(s))).toBeLessThan(0.08);
+  const v = s.speed; await step(page, 20); const v1 = (await snap(page)).speed; expect(v1).toBeLessThan(v); expect(v - v1, 'eases off rather than stopping').toBeLessThan(v * 0.6); await step(page, 180); const v2 = (await snap(page)).speed; expect(v2).toBeLessThan(v * 0.75); expect(v2).toBeGreaterThan(1);
+});
+
+test('dragging the view aims the swim, up and down as well as round, and Q and F dive and rise', async ({ page }) => {
+  await page.setViewportSize(DESK); await frozen(page, 'dolphin'); await step(page, 30, { y: 1 }); const a = await snap(page); await page.mouse.move(700, 450); await page.mouse.down(); await page.mouse.move(560, 560, { steps: 6 }); await step(page, 20); let s = await snap(page);
+  expect(wrap(s.cameraYaw - a.cameraYaw), 'view turned left').toBeGreaterThan(0.3); expect(s.cameraPitch).toBeLessThan(-0.2); expect(s.form).toBe('dolphin'); await step(page, 60, { y: 1 }); await page.mouse.up(); s = await snap(page); expect(Math.abs(onScreen(s))).toBeLessThan(0.15); expect(s.velocity[1], 'swims down where it looks').toBeLessThan(-0.5);
+  await frozen(page, 'dolphin'); await page.keyboard.down('q'); await step(page, 40); expect((await snap(page)).velocity[1]).toBeLessThan(-0.5); await page.keyboard.up('q'); await page.keyboard.down('f'); await step(page, 70); expect((await snap(page)).velocity[1]).toBeGreaterThan(0.5); await page.keyboard.up('f');
+});
+
+test('crab scuttles in eight screen directions, ramps up smoothly, stops cleanly and runs sideways', async ({ page }) => {
+  await page.setViewportSize(SMALL);
+  for (const [keys, want] of DIRS) {
+    await frozen(page, 'crab'); const p = (await snap(page)).position; for (const k of keys) await page.keyboard.down(k); await step(page, 24); const s = await snap(page); for (const k of keys) await page.keyboard.up(k);
+    expect(Math.abs(wrap(onScreen(s) - want)), keys.join('+')).toBeLessThan(0.35); expect(Math.hypot(s.position[0] - p[0], s.position[2] - p[2])).toBeGreaterThan(0.12);
+  }
+  await frozen(page, 'crab'); let last = (await snap(page)).speed, jump = 0; for (let i = 0; i < 40; i++) { await step(page, 1, { x: 0.7, y: 0.7 }); const v = (await snap(page)).speed; jump = Math.max(jump, Math.abs(v - last)); last = v; }
+  const s = await snap(page); expect(jump, 'no sudden steps in speed').toBeLessThan(0.12); expect(s.speed).toBeGreaterThan(0.6); const side = Math.abs(wrap(s.heading - s.course)); expect(side, 'mostly sideways').toBeGreaterThan(0.8); expect(side).toBeLessThan(1.5); await step(page, 30); expect((await snap(page)).speed).toBeLessThan(0.05);
+});
+
+test('a camera left alone does not drift against the stick when swimming toward it', async ({ page }) => {
+  await page.setViewportSize(SMALL); for (const cp of ['dolphin', 'crab']) { await frozen(page, cp); await step(page, 4, { y: -1 }); const a = (await snap(page)).cameraYaw; await step(page, 150, { y: -1 }); const s = await snap(page); expect(Math.abs(wrap(s.cameraYaw - a)), cp).toBeLessThan(0.35); expect(Math.abs(wrap(onScreen(s) - Math.PI)), cp).toBeLessThan(0.4); }
+});
+
+test('Shift dashes with a cooldown, Space dashes and uses the ability, and neither breaches by itself', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 640 }); await frozen(page, 'dolphin'); await step(page, 60); let s = await snap(page); const idle = s.speed; expect(s.dashReady).toBe(true); await expect(page.locator('.meter')).toHaveClass(/ready/);
+  await page.keyboard.press('Shift'); await step(page, 12); s = await snap(page); expect(s.dashing).toBe(true); expect(s.speed).toBeGreaterThan(idle + 6); expect(s.dashReady).toBe(false); expect(s.dashCooldown).toBeGreaterThan(0.5); await expect(page.locator('.meter')).not.toHaveClass(/ready/);
+  await page.waitForTimeout(400); await page.keyboard.press('Shift'); await step(page, 20); s = await snap(page); expect(s.dashes, 'still recharging').toBe(1); expect(s.dashing).toBe(false); expect(s.breaching).toBe(false);
+  await step(page, 90); s = await snap(page); expect(s.dashReady).toBe(true); expect(s.dashes).toBe(1); expect(s.speed, 'settles again').toBeLessThan(idle + 2); await expect(page.locator('.meter')).toHaveClass(/ready/);
+  await page.keyboard.press('Space'); await step(page, 4); s = await snap(page); expect(s.dashes).toBe(2); expect(s.dashing).toBe(true); expect(s.resonance).toContain('dolphin'); expect(s.breaches).toBe(0);
+});
+
+test('every ocean form can dash', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, 'dolphin');
+  for (const f of ['whale', 'orca', 'shark', 'manta', 'turtle', 'fish', 'crab', 'octopus', 'squid', 'giant-squid', 'bird', 'butterfly', 'dragonfly', 'dolphin']) { expect(await api(page, 'becomeForm', f)).toBe(true); await step(page, 40); const { speed, dashes } = await snap(page); await page.waitForTimeout(350); await page.keyboard.press('Shift'); await step(page, 12); const s = await snap(page); expect(s.dashes, f).toBe(dashes + 1); expect(s.speed, f).toBeGreaterThan(speed * 1.25); expect(s.form).toBe(f); }
+});
+
+test('octopus: crawls the seabed, lets go to jet, lands again, and leaves a lingering ink cloud', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, 'octopus'); let s = await snap(page); expect(s.formName).toBe('Octopus'); expect(s.ability).toBe('Ink cloud'); expect(s.crawling).toBe(true); await expect(page.locator('.id h1')).toHaveText('Octopus'); const p = s.position;
+  await page.keyboard.down('d'); await step(page, 60); await page.keyboard.up('d'); s = await snap(page); expect(s.crawling).toBe(true); expect(dist(s.position, p)).toBeGreaterThan(0.5); expect(s.position[1] - s.groundHeight, 'stays on the ground').toBeLessThan(0.6);
+  await page.keyboard.down('f'); await page.keyboard.down('w'); await step(page, 70); s = await snap(page); expect(s.crawling).toBe(false); expect(s.position[1] - s.groundHeight, 'jets clear').toBeGreaterThan(0.5); await page.keyboard.up('f'); await page.keyboard.up('w'); s = await until(page, 'settles back on the seabed', (s) => s.crawling);
+  expect(s.ink).toBe(0); await page.keyboard.press('Space'); await step(page, 30); s = await snap(page); expect(s.ink).toBeGreaterThan(30); expect(s.dashes).toBeGreaterThan(0); await step(page, 150); expect((await snap(page)).ink, 'the cloud lingers').toBeGreaterThan(20); await step(page, 600); expect((await snap(page)).ink, 'and clears').toBe(0);
+});
+
+for (const [form, label, faster] of [['squid', 'Colour flash', 3], ['giant-squid', 'Jet burst', 8]] as const) test(`${form}: jets in pulses, turns with the screen, and has its own ability`, async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, form); let s = await snap(page); expect(s.ability).toBe(label); expect(s.formsInhabited).toContain(form); const p = s.position, speeds: number[] = [];
+  for (let i = 0; i < 40; i++) { await step(page, 6, { y: 1 }); speeds.push((await snap(page)).speed); } s = await snap(page); expect(dist(s.position, p)).toBeGreaterThan(6); expect(Math.abs(onScreen(s))).toBeLessThan(0.2); const late = speeds.slice(15); expect(Math.max(...late) - Math.min(...late), 'the jet pulses').toBeGreaterThan(0.2);
+  await step(page, 90, { x: 1 }); s = await snap(page); expect(Math.abs(wrap(onScreen(s) - Math.PI / 2))).toBeLessThan(0.9); await page.keyboard.press('Space'); await step(page, 20); const t = await snap(page); expect(t.speed).toBeGreaterThan(s.speed + faster); expect(t.resonance.length).toBeGreaterThan(0); await expect(page.locator('.toast, .id h1').first()).toBeVisible();
+});
+
+test('octopus, squid and giant squid are found by the reticle, become with E, and live on when left', async ({ page }) => {
+  await page.setViewportSize(SMALL);
+  for (const [cp, away] of [['octopus', '4'], ['squid', '4'], ['giant-squid', '3']] as const) {
+    await frozen(page, cp); await page.keyboard.press(away); let s = await settle(page); expect(s.previousBodyForm).toBe(cp); const left = s.previousBodyPosition; let moved = 0; for (let i = 0; i < 12 && moved < 0.4; i++) { await step(page, 60); moved = dist((await snap(page)).previousBodyPosition, left); } expect(moved, `${cp} lives on`).toBeGreaterThan(0.4);
+    await until(page, `${cp} in the reticle`, (s) => s.nearbyTarget === cp, { x: 0.7, y: 0.2 }, 8, 260); await page.keyboard.press('e'); s = await settle(page); expect(s.form).toBe(cp);
+  }
+  for (const id of COUNTRIES) { await api(page, 'setCountry', id); const { creatureCounts: c } = await snap(page); for (const f of ['octopus', 'squid', 'giant-squid']) expect(c[f], `${f} in ${id}`).toBeGreaterThan(0); }
+});
+
+test('hints name the controls, then get out of the way once you move', async ({ page }) => {
+  await page.setViewportSize(DESK); await frozen(page, 'dolphin'); await expect(page.locator('.hint')).toHaveClass(/on/); for (const t of ['WASD', 'dash', 'breach', 'dive, rise']) await expect(page.locator('.hint')).toContainText(t);
+  await apart(page, ['.id', '.tr', '.lad', '.hint']); await page.keyboard.down('w'); await step(page, 10); await page.keyboard.up('w'); await expect(page.locator('.hint')).not.toHaveClass(/on/, { timeout: 8000 });
+});
+
+test('mobile Dash button: labelled, apart from everything, dashes, recharges, and works in landscape', async ({ browser }) => {
+  const c = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, baseURL: 'http://localhost:4173' }), p = await c.newPage(); watch(p); await frozen(p, 'dolphin', 'mobile'); const D = p.locator('.dsh'); await expect(D).toBeVisible(); await expect(D).toHaveText('Dash'); await expect(D).toHaveClass(/ready/);
+  const all = ['.id', '.globe', '.score', '.ic', '.lad', '.act', '.bst', '.dsh', '.bec', '.rest']; await expect(p.locator('.thint')).toHaveClass(/on/); await apart(p, [...all, '[data-k=thL]', '[data-k=thR]']); const b = (await D.boundingBox())!; expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(64);
+  await step(p, 40); const v = (await snap(p)).speed; await D.tap(); await step(p, 12); let s = await snap(p); expect(s.dashing).toBe(true); expect(s.speed).toBeGreaterThan(v + 6); await expect(D).not.toHaveClass(/ready/); await D.tap(); await step(p, 30); expect((await snap(p)).dashes).toBe(1); await step(p, 80); await expect(D).toHaveClass(/ready/); s = await snap(p); expect(s.breaches).toBe(0);
+  // Steering and dashing with two thumbs at once goes where the stick points.
+  const cdp = await c.newCDPSession(p), touch = (type: string, ...pts: number[][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }); await touch('touchStart', [90, 700, 1]); await touch('touchMove', [140, 700, 1]); await touch('touchStart', [140, 700, 1], [b.x + b.width / 2, b.y + b.height / 2, 2]); await step(p, 30); s = await snap(p); expect(s.dashes).toBe(2); expect(onScreen(s), 'to the right').toBeGreaterThan(0.4); await touch('touchEnd');
+  // The right half of the screen turns the view.
+  const y0 = (await snap(p)).cameraYaw; await touch('touchStart', [300, 560, 3]); await touch('touchMove', [240, 560, 3]); await step(p, 15); expect(wrap((await snap(p)).cameraYaw - y0)).toBeGreaterThan(0.25); await touch('touchEnd');
+  for (const f of ['crab', 'octopus', 'squid', 'giant-squid']) { await api(p, 'becomeForm', f); await step(p, 2); await apart(p, all); for (const q of ['.act', '.dsh', '.bec']) { const o = await p.locator(q).evaluate((e) => e.scrollWidth - e.clientWidth); expect(o, `${f} ${q} label fits`).toBeLessThanOrEqual(1); } }
+  await p.setViewportSize({ width: 844, height: 390 }); await step(p, 2); await apart(p, [...all, '[data-k=thL]', '[data-k=thR]']); await frozen(p, 'planet', 'mobile'); await expect(p.locator('.dsh')).toBeHidden(); await c.close();
 });

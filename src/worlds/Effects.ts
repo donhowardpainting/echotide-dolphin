@@ -3,28 +3,31 @@ import { G } from '../core/globals';
 import { SEA, seaUniforms } from '../core/materials';
 import { waveHeight } from './Waves';
 
-const N = 3800; export const BUBBLE = 0, SPRAY = 1, SAND = 2, SPARK = 3, MIST = 4;
+const N = 3800; export const BUBBLE = 0, SPRAY = 1, SAND = 2, SPARK = 3, MIST = 4, INK = 5;
 /** One ring-buffered pool for bubbles, spray, sand plumes and sparks, in metres so it works for crab and whale alike. */
 export class Particles {
   readonly points: Points; private p = new Float32Array(N * 3); private d = new Float32Array(N * 4); private v = new Float32Array(N * 3); private life = new Float32Array(N); private max = new Float32Array(N); private i = 0; private g = new BufferGeometry();
   constructor(scene: Scene) {
     this.g.setAttribute('position', new BufferAttribute(this.p, 3)); this.g.setAttribute('aD', new BufferAttribute(this.d, 4));
     this.points = new Points(this.g, new ShaderMaterial({ uniforms: seaUniforms({ uPx: G.uPx }), transparent: true, depthWrite: false, blending: NormalBlending,
-      vertexShader: `attribute vec4 aD; uniform float uPx; varying vec4 vD; varying vec3 vW; void main(){ vD = aD; vW = position; vec4 v = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * v; gl_PointSize = aD.z <= 0. ? 0. : clamp(aD.x * uPx / max(-v.z, .02), 1.2, aD.y > .5 && aD.y < 1.5 ? uPx * .013 : 260.); if (aD.z <= 0.) gl_Position = vec4(9., 9., 9., 1.); }`,
-      fragmentShader: `#define NO_SHADOW\n${SEA} varying vec4 vD; varying vec3 vW; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard; vec3 c; float a; float k = vD.y;
+      vertexShader: `attribute vec4 aD; uniform float uPx; varying vec4 vD; varying vec3 vW; varying float vNear; void main(){ vD = aD; vW = position; vec4 v = viewMatrix * vec4(position, 1.); vNear = smoothstep(.35, 1.5, -v.z); gl_Position = projectionMatrix * v; gl_PointSize = aD.z <= 0. ? 0. : clamp(aD.x * uPx / max(-v.z, .02), 1.2, aD.y > .5 && aD.y < 1.5 ? uPx * .013 : aD.y > 4.5 ? uPx * .62 : 260.); if (aD.z <= 0.) gl_Position = vec4(9., 9., 9., 1.); }`,
+      fragmentShader: `#define NO_SHADOW\n${SEA} varying vec4 vD; varying vec3 vW; varying float vNear; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); if (r > 1.) discard; vec3 c; float a; float k = vD.y;
         if (k < .5) { float rim = smoothstep(.55, .92, r) * smoothstep(1., .94, r); float hl = smoothstep(.34, .06, length(q - vec2(-.34, -.42))) + .5 * smoothstep(.22, .04, length(q - vec2(.30, .46))); c = mix(SURF * 1.1, FOAM * 1.25, rim * .8 + hl); a = clamp(rim * .75 + hl * .95 + .10, 0., 1.) * min(1., vD.z * 4.); }
         else if (k < 1.5) { /* drops: a bright lens with a dark waist, and now and then the whole sun in one */ vec3 L = vec3(q.x, -q.y, sqrt(max(0., 1. - r * r))); float hl = smoothstep(.40, .05, length(q - vec2(-.30, -.36))), tw = pow(.5 + .5 * sin(uTime * (11. + 9. * vD.w) + vD.w * 97.), 10.) * step(.45, fract(vD.w * 7.3)); vec3 s = sky(normalize(vec3(L.x, L.y * .8 + .25, L.z))); c = mix(s * .9 + .12, vec3(1., 1.02, 1.03), .62 + .25 * L.y) + vec3(1., .95, .84) * (hl * 1.6 + tw * 9. * smoothstep(.8, .0, r)); a = smoothstep(1., .62, r) * mix(.80, .98, hl) * smoothstep(.12, .03, vD.x * .4) * min(1., vD.z * 2.5); }
         else if (k < 2.5) { float n = texture(uNoise, q * .16 + vD.w).r; c = SAND * (.95 + .4 * (n - .5)); a = smoothstep(1., .1, r + (n - .5) * 1.1) * .34 * vD.z; }
+        else if (k > 4.5) { float n = texture(uNoise, q * .17 + vD.w + uTime * .008).r, m = texture(uNoise, q * .43 - vD.w - uTime * .013).g; c = mix(vec3(.006, .005, .014), vec3(.050, .026, .060), m * .7); a = smoothstep(1., .15, r + (n - .5) * .95) * (.55 + .45 * m) * .62 * smoothstep(0., .45, vD.z) * smoothstep(1., .985, vD.z) * vNear; }
         else if (k > 3.5) { float n = texture(uNoise, q * .22 + vD.w).g; c = vec3(.94, .98, .99); a = smoothstep(1., 0., r) * smoothstep(.25, .8, n + .3 * (1. - r)) * .30 * vD.z; } else { c = mix(BIO, SOLAR, vD.w) * 2.4; a = pow(1. - r, 2.2) * min(1., vD.z * 2.); }
         gl_FragColor = vec4(k > 2.5 && k < 3.5 ? c : submerge(c, vW), a); }` })); this.points.frustumCulled = false; this.points.renderOrder = 20; scene.add(this.points);
   }
   emit(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, tint = Math.random()) { const i = this.i; this.i = (i + 1) % N; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.d.set([size, kind, 1, tint], i * 4); this.life[i] = this.max[i] = life; }
   step(dt: number, t: number) {
     for (let i = 0; i < N; i++) { if (this.life[i] <= 0) continue; this.life[i] -= dt; const j = i * 3, k = this.d[i * 4 + 1]; let dr = 1.6;
-      if (k === BUBBLE) { this.v[j + 1] += (0.55 + this.d[i * 4] * 6 - this.v[j + 1]) * 2 * dt; this.p[j] += Math.sin(t * 7 + i) * 0.12 * dt; if (this.p[j + 1] > waveHeight(this.p[j], this.p[j + 2], t) - 0.02) this.life[i] = 0; } else if (k === SPRAY || k === MIST) { this.v[j + 1] -= 9.8 * dt; dr = k === MIST ? 1.5 : 0.35; if (k === MIST) { this.v[j + 1] += 5 * dt; this.d[i * 4] += dt * 0.7; } if (this.p[j + 1] < -0.5) this.life[i] = 0; } else if (k === SAND) { this.v[j + 1] -= 0.03 * dt; dr = 2.4; this.d[i * 4] += dt * 0.35 * this.d[i * 4]; } else dr = 1.2;
+      if (k === BUBBLE) { this.v[j + 1] += (0.55 + this.d[i * 4] * 6 - this.v[j + 1]) * 2 * dt; this.p[j] += Math.sin(t * 7 + i) * 0.12 * dt; if (this.p[j + 1] > waveHeight(this.p[j], this.p[j + 2], t) - 0.02) this.life[i] = 0; } else if (k === SPRAY || k === MIST) { this.v[j + 1] -= 9.8 * dt; dr = k === MIST ? 1.5 : 0.35; if (k === MIST) { this.v[j + 1] += 5 * dt; this.d[i * 4] += dt * 0.7; } if (this.p[j + 1] < -0.5) this.life[i] = 0; } else if (k === SAND) { this.v[j + 1] -= 0.03 * dt; dr = 2.4; this.d[i * 4] += dt * 0.35 * this.d[i * 4]; } else if (k === INK) { dr = 1.5; this.v[j + 1] += 0.035 * dt; this.d[i * 4] += dt * 0.55 * this.d[i * 4] * (this.life[i] / this.max[i]) ** 3; } else dr = 1.2;
       const f = Math.exp(-dr * dt); this.v[j] *= f; this.v[j + 1] *= k === BUBBLE || k === SPRAY || k === MIST ? 1 : f; this.v[j + 2] *= f; for (let a = 0; a < 3; a++) this.p[j + a] += this.v[j + a] * dt; this.d[i * 4 + 2] = Math.max(0, this.life[i] / this.max[i]); }
     this.g.attributes.position.needsUpdate = true; this.g.attributes.aD.needsUpdate = true;
   }
+  /** How many of a kind are still drifting. */
+  count(kind: number) { let n = 0; for (let i = 0; i < N; i++) if (this.life[i] > 0 && this.d[i * 4 + 1] === kind) n++; return n; }
   clear() { this.life.fill(0); for (let i = 0; i < N; i++) this.d[i * 4 + 2] = 0; }
 }
 

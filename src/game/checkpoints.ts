@@ -6,7 +6,7 @@ import { RIGS, type Creature } from '../creatures/Creature';
 import { channelX } from '../worlds/Terrain';
 import { IDLE, type Game } from './Game';
 
-export const CHECKPOINTS = ['dolphin', 'dolphin-flip', 'breach', 'orca', 'bird', 'insect', 'crab', 'whale', 'micro', 'atom', 'planet', 'star'] as const;
+export const CHECKPOINTS = ['dolphin', 'dolphin-flip', 'breach', 'orca', 'bird', 'insect', 'crab', 'whale', 'micro', 'atom', 'planet', 'star', 'octopus', 'squid', 'giant-squid'] as const;
 /** The coast that shows each scene at its best, unless one was asked for. */
 const STAGE: Record<string, CountryId> = { insect: 'brazil', bird: 'brazil' };
 
@@ -43,6 +43,16 @@ export function seek(g: Game, name: string) {
     case 'whale': {
       const w = all('whale')[0]; be(w); w.place(47, -14, 12, 0.10); d.follow = w; d.place(41.5, -11.5, 0, 0.05); g.snapCam(); const S = R.school; S.centre.set(44, -11.5, -8); sim(1.2);
       const x = w.pos.x - 4 - S.centre.x, y = -11 - S.centre.y, z = w.pos.z - 19 - S.centre.z; for (let i = 0; i < S.n; i++) { S.pos[i * 3] += x; S.pos[i * 3 + 1] += y; S.pos[i * 3 + 2] += z; } S.centre.set(w.pos.x - 4, -11, w.pos.z - 19); g.chase.cine = RIGS.whale.cine; R.ability(w); sim(1.25); break;
+    }
+    case 'octopus': {
+      const [o] = all('octopus'), [t] = all('turtle'); d.place(channelX(6) + 2.5, -5.4, 0, 0.6); be(o); const x = channelX(6) + 0.6; o.place(x, R.groundAt(x, 6) + 0.2, 6, 0.15); o.gripping = true; o.stance = 1; g.snapCam(); to(d, x + 3.4, o.pos.y + 2.5, 0.5, 1.1, 6); to(t, x - 3.2, o.pos.y + 1.9, 0, -1, 5); g.chase.cine = 0.62;
+      sim(0.8, { x: 0, y: 0.7, boost: false }); g.chase.cine = 0.62; sim(0.12); break;
+    }
+    case 'squid': {
+      const [q, ...rest] = all('squid'); be(q); q.place(3.5, -4.6, 6, 0.25); g.snapCam(); g.chase.cine = 0.95; rest.forEach((c, i) => to(c, q.pos.x - 2.1 - i * 1.5, -4.0 - i * 0.9, q.pos.z - 2.4 - i * 1.7, 0.2 + i * 0.15, 7)); to(d, q.pos.x + 6, -4, q.pos.z - 12, 0.6, 8); sim(0.9, { x: 0.12, y: 1, boost: false }); g.chase.cine = 0.95; sim(0.1); break;
+    }
+    case 'giant-squid': {
+      const [k] = all('giant-squid'), [w] = all('whale'); be(k); k.place(66, -34, -8, 0.25); g.snapCam(); g.chase.cine = 0.95; to(w, k.pos.x - 6, -25, k.pos.z - 36, 1.2, 24); sim(1.1, { x: 0, y: 0, boost: false, lift: 0.12 }); g.chase.cine = 0.95; sim(0.35); break;
     }
     case 'micro': jump('micro', 'micro'); sim(1.4, { x: 0.12, y: 0, boost: false }); g.micro.ability(); sim(0.85); break;
     case 'atom': jump('atom', 'atom'); g.atom.state = 1; sim(2.2); g.atom.ability(); sim(0.95); break;

@@ -2,12 +2,14 @@ import { Quaternion, Vector3 } from 'three';
 import type { Ctl } from '../core/Input';
 import type { Rig } from '../core/ChaseCamera';
 import { Spring } from '../core/ChaseCamera';
-import { isFlyer, type OceanForm } from '../core/forms';
+import { isCephalopod, isFlyer, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
 import { REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
+import { Dash, DASHES } from './Dash';
 import { flyBird, flyerInstinct, flyInsect } from './Flight';
 import { makeSkin, type Skin } from './models';
+import { creep, grips, octopusInstinct } from './Octopus';
 import { Tricks, type TrickId } from './Tricks';
 
 /** `leap` is the launch speed of a full breach (0 = never leaves the water); `flip` is seconds per trick. */
@@ -20,10 +22,13 @@ export const MOTION: Record<OceanForm, Motion> = {
   manta:     { size: 5,    cruise: 3.4, boost: 8.5,  accel: 1.5, turn: 1.1,  pitch: 1.0,  bank: 0.85, beat: 0.75, amp: 0.13,  radius: 0.8,  leap: 8.4, flip: 0.86, clear: 1.1, mass: 0.2 },
   turtle:    { size: 1.3,  cruise: 1.5, boost: 4.2,  accel: 1.8, turn: 1.3,  pitch: 1.1,  bank: 0.6,  beat: 1.4,  amp: 0.13,  radius: 0.42, leap: 0,   flip: 1,    clear: 0.55, mass: 0 },
   fish:      { size: 0.31, cruise: 1.7, boost: 5.6,  accel: 6,   turn: 3.0,  pitch: 2.2,  bank: 0.35, beat: 7,    amp: 0.10,  radius: 0.1,  leap: 0,   flip: 1,    clear: 0.22, mass: 0 },
-  crab:      { size: 0.22, cruise: 0.62, boost: 1.35, accel: 11, turn: 1.1,  pitch: 0,    bank: 0,    beat: 26,   amp: 0,     radius: 0.05, leap: 0,   flip: 1,    clear: 0, mass: 0 },
+  crab:      { size: 0.22, cruise: 0.74, boost: 1.6, accel: 11, turn: 1.1,  pitch: 0,    bank: 0,    beat: 26,   amp: 0,     radius: 0.05, leap: 0,   flip: 1,    clear: 0, mass: 0 },
   bird:      { size: 1.6,  cruise: 10.5, boost: 19,  accel: 1.7, turn: 1.45, pitch: 1.35, bank: 1.05, beat: 5.2,  amp: 0,     radius: 0.3,  leap: 0,   flip: 1,    clear: 0.5, mass: 0 },
   butterfly: { size: 0.15, cruise: 0.62, boost: 2.1, accel: 5,   turn: 2.4,  pitch: 1.9,  bank: 0.55, beat: 27,   amp: 0,     radius: 0.05, leap: 0,   flip: 1,    clear: 0.07, mass: 0 },
   dragonfly: { size: 0.12, cruise: 1.0, boost: 4.4,  accel: 7,   turn: 2.8,  pitch: 2.1,  bank: 0.7,  beat: 120,  amp: 0,     radius: 0.05, leap: 0,   flip: 1,    clear: 0.07, mass: 0 },
+  octopus:   { size: 1.2,  cruise: 2.3, boost: 6.2,  accel: 3.4, turn: 1.9,  pitch: 1.6,  bank: 0.5,  beat: 1.3,  amp: 0,     radius: 0.2,  leap: 0,   flip: 1,    clear: 0.2, mass: 0 },
+  squid:     { size: 1.6,  cruise: 4.4, boost: 11.5, accel: 3.2, turn: 2.0,  pitch: 1.7,  bank: 0.75, beat: 1.25, amp: 0,     radius: 0.22, leap: 0,   flip: 1,    clear: 0.6, mass: 0 },
+  'giant-squid': { size: 12, cruise: 4.8, boost: 13.5, accel: 1.8, turn: 1.0, pitch: 0.95, bank: 0.6, beat: 0.72, amp: 0,     radius: 1.1,  leap: 0,   flip: 1,    clear: 2.4, mass: 0.35 },
 };
 export const RIGS: Record<OceanForm, Rig> = {
   whale:     { back: 21, up: 4.6, tilt: -0.10, fov: 60, follow: 1.7, near: 0.4, cine: 0.78 },
@@ -37,45 +42,70 @@ export const RIGS: Record<OceanForm, Rig> = {
   bird:      { back: 2.5, up: 0.78, tilt: -0.15, fov: 66, follow: 3.4, near: 0.06, cine: 0.55 },
   butterfly: { back: 0.35, up: 0.085, tilt: -0.05, fov: 60, follow: 4.2, near: 0.012, cine: 0.6 },
   dragonfly: { back: 0.31, up: 0.072, tilt: -0.05, fov: 62, follow: 4.6, near: 0.012, cine: 0.6 },
+  octopus:   { back: 2.5, up: 0.62, tilt: -0.10, fov: 62, follow: 3.4, near: 0.05, cine: 0.6 },
+  squid:     { back: 2.7, up: 0.7, tilt: -0.10, fov: 62, follow: 3.4, near: 0.06, cine: 0.7 },
+  'giant-squid': { back: 13.5, up: 3.3, tilt: -0.12, fov: 62, follow: 2.3, near: 0.25, cine: 0.75 },
 };
 /** The camera distance follows the body: a calf is filmed closer than its mother. */
 export const rigOf = (c: Creature): Rig => { const r = RIGS[c.form], k = c.scale; return k === 1 ? r : { ...r, back: r.back * k, up: r.up * k }; };
 
 /** What a body needs to know about the world around it. */
 export interface Env {
+  /** Where the player's camera looks; their stick is read relative to it. */ readonly view: { yaw: number; pitch: number };
   t: number; ter: Terrain; flora: Flora; rnd: Rng; surf(x: number, z: number): number; ground(x: number, z: number): number; perches(): readonly Vector3[];
-  splash(c: Creature, speed: number, out: boolean): void; trick(c: Creature, id: TrickId): void; landed(c: Creature, tricks: readonly TrickId[], height: number): void; thread(c: Creature, a: Arch): void;
+  splash(c: Creature, speed: number, out: boolean): void; trick(c: Creature, id: TrickId): void; landed(c: Creature, tricks: readonly TrickId[], height: number): void; thread(c: Creature, a: Arch): void; dashed(c: Creature): void;
 }
+/** A stick turned into intent: which way to go, at what slope, and how hard (0..1). */
+export interface Wish { yaw: number; pitch: number; go: number }
 
-const F = new Vector3(), D = new Vector3(), G1 = new Vector3(), G2 = new Vector3(), QU = new Quaternion(), UP = new Vector3(0, 1, 0), QY = new Quaternion();
+const F = new Vector3(), D = new Vector3(), G1 = new Vector3(), G2 = new Vector3(), QU = new Quaternion(), UP = new Vector3(0, 1, 0), QY = new Quaternion(), QX = new Quaternion(), XX = new Vector3(1, 0, 0);
 const LEAPERS: readonly OceanForm[] = ['dolphin', 'orca'];
+/** Share of cruising speed kept while the stick is at rest: fish keep gliding, soft bodies hang in the water. */
+const GLIDE = 0.62, HANG = 0.12;
 
 /** A living body. Whoever holds it, the player or its own instincts, drives it through the same controls. */
 export class Creature {
-  pos = new Vector3(); vel = new Vector3(); yaw = 0; pitch = 0; roll = 0; speed = 0; turnV = 0; pitV = 0; boostK = 0; dash = 0; phase: number;
+  pos = new Vector3(); vel = new Vector3(); yaw = 0; pitch = 0; roll = 0; speed = 0; turnV = 0; pitV = 0; /** How far the seabed is pushing up this step, metres. */ private wall = 0; boostK = 0; dash = 0; phase: number;
   air = false; airT = 0; peak = 0; barrel = 0; /** Seconds left of autopilot into a breach. */ breachT = 0; wet = 0; readonly tricks: Tricks; private flair = false; private told = 0;
   /** Wing state for flyers: stroke amplitude, dive tuck, and where an insect is resting. */ beat = 0.4; tuck = 0; sit = 0; perch: Vector3 | null = null; perchT = 3;
+  /** Player-triggered burst; `dash` above is the push some abilities give. */ readonly burst: Dash; /** Octopus: arms on the ground, 0..1 blend into that pose, and seconds since letting go. */ gripping = false; stance = 0; loose = 9; /** Mantle squeeze, 0..1. */ pulse = 0; /** Seconds of ink still leaving the siphon. */ inking = 0; readonly soft: boolean; private crabYaw = 0;
   glow = 0; act = 0; snapK = 0; player = false; yours = false; active = true; scale = 1;
   anchor = new Vector3(); orbit = 6; depth = -5; follow: Creature | null = null; /** Formation: swim at `slot` (right, up, behind) of `pod`. */ pod: Creature | null = null; readonly slot = new Vector3(); private pace = 1; leapT = 6;
   private whim = 0; private wx = 0; private wy = 0; private vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
   readonly skin: Skin; readonly m: Motion; readonly flyer: boolean;
 
   constructor(readonly form: OceanForm, readonly id: number, rnd: Rng) {
-    this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3;
+    this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.soft = isCephalopod(form); this.burst = new Dash(DASHES[form]); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3;
   }
   get size() { return this.m.size * this.scale; }
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   place(x: number, y: number, z: number, yaw: number) {
-    this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear();
-    this.speed = this.form === 'crab' ? 0 : this.m.cruise; this.forward(this.vel).multiplyScalar(this.speed); this.gy.set(y); this.vy = 0; this.grounded = true; return this;
+    this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear(); this.burst.clear(); this.crabYaw = yaw; this.gripping = false; this.stance = 0; this.loose = 9; this.normal.set(0, 1, 0);
+    this.speed = this.form === 'crab' || this.form === 'octopus' ? 0 : this.m.cruise; this.forward(this.vel).multiplyScalar(this.speed); this.gy.set(y); this.vy = 0; this.grounded = true; return this;
   }
 
   step(dt: number, ctl: Ctl | null, e: Env) {
     const c = ctl ?? this.instinct(dt, e); if (ctl) { this.pace = 1; this.sit = 0; this.perch = null; }
     this.act = damp(this.act, 0, 2.2, dt); this.snapK = damp(this.snapK, 0, 9, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.glow = Math.max(0, this.glow - dt / 28);
-    if (this.form === 'crab') this.crawl(dt, c, e); else if (this.form === 'bird') flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else this.swim(dt, c, e, !!ctl);
+    if (this.burst.step(dt, !this.air)) { if (this.form === 'crab') this.hop(0.5); if (this.flyer) this.dash = Math.max(this.dash, 1); e.dashed(this); }
+    if (this.flyer && this.burst.active) this.speed = damp(this.speed, this.burst.def.burst, 9, dt);
+    if (this.form === 'crab') { if (ctl) this.scurry(dt, c, e); else this.crawl(dt, c, e); } else if (this.form === 'bird') flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else this.swim(dt, c, e, !!ctl);
     this.pose(dt);
   }
+
+  /** Which way the player means, in the frame of the picture they are looking at. */
+  private wish(c: Ctl, e: Env): Wish {
+    const V = e.view, m = Math.min(1, Math.hypot(c.x, c.y)), lift = c.lift ?? 0; let yaw = this.yaw, pitch = lift * 0.8, go = Math.max(m, Math.abs(lift) * 0.7);
+    if (m > 0.06) { yaw = V.yaw - Math.atan2(c.x, c.y); pitch += V.pitch * (c.y / Math.hypot(c.x, c.y)); }
+    if (c.boost && !go) go = 1; return { yaw, pitch: clamp(pitch, -1.2, 1.2), go };
+  }
+  /** Come round to a heading: the turn rate eases in, and eases out again before it gets there. */
+  steer(dt: number, yaw: number, will: number, max: number, gain: number) {
+    let e = wrapPi(yaw - this.yaw); if (Math.abs(e) > 2.2 && e * this.turnV < 0 && Math.abs(this.turnV) > 0.3) e = -e; // nearly about-face: finish the turn already begun
+    this.turnV = damp(this.turnV, clamp(e * gain, -max, max) * will, lerp(11, 2.8, this.m.mass), dt); this.yaw = wrapPi(this.yaw + this.turnV * dt);
+  }
+  /** Direction of travel, which for a crab is not where it faces. */
+  get course() { return Math.hypot(this.vel.x, this.vel.z) > 0.05 ? Math.atan2(-this.vel.x, -this.vel.z) : this.yaw; }
 
   // ------------------------------------------------------------ swimming
   private swim(dt: number, c: Ctl, e: Env, mine: boolean) {
@@ -83,24 +113,44 @@ export class Creature {
     if (this.breachT > 0) { this.breachT -= dt; if (!this.air) { boost = 1; y = this.pitch < 0.98 ? 1 : 0; } }
     this.boostK = damp(this.boostK, boost, 4, dt); this.tricks.step(dt, this.air, mine ? c : null);
     if (this.air) { this.fly(dt, c, e, surf); return; }
+    const w = mine ? this.wish(c, e) : null, D2 = this.burst;
+    if (this.form === 'octopus') { const o = w ?? { yaw: this.yaw - c.x, pitch: c.y, go: Math.min(1, Math.hypot(c.x, c.y)) }; if (grips(this, dt, o, boost > 0, e)) { creep(this, dt, o, boost > 0, e); this.stance = damp(this.stance, 1, 7, dt); return; } this.stance = damp(this.stance, 0, 6, dt); }
     this.wet = damp(this.wet, 0, 6, dt); let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
     if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
-    this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15), lerp(6, 1.6, m.mass), dt); this.yaw += this.turnV * dt;
-    this.pitV = damp(this.pitV, y * m.pitch, lerp(9, 2.4, m.mass), dt); const maxP = lerp(1.32, 0.98, m.mass); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0, lerp(0.95, 0.4, m.mass), dt);
-    const top = lerp(m.cruise, m.boost, boost) * this.pace + this.dash * m.boost * 1.1; this.speed = damp(this.speed, top, this.speed > top ? 0.8 : m.accel, dt);
+    const maxP = lerp(1.32, 0.98, m.mass);
+    if (w) {
+      if (far > REEF_R) w.yaw += wrapPi(Math.atan2(dx, dz) - w.yaw) * smooth(REEF_R, REEF_R + 22, far);
+      const deep = surf - p.y; if (m.leap && boost && !this.breachT && c.y > 0.5 && w.pitch > -0.12 && deep < 7) w.pitch = Math.max(w.pitch, deep < 4 * Math.sqrt(k) ? 0.85 : 0.42); // near the surface, a charge ahead becomes a porpoising leap
+      if (this.breachT > 0) { w.pitch = 1; w.go = 1; } else if (this.soft && w.go < 0.05 && this.form === 'octopus') w.pitch = -0.5;
+      if (this.wall > 0) w.pitch = Math.max(w.pitch, 0.06);
+      this.steer(dt, w.yaw, far > REEF_R ? 1 : 0.45 + 0.55 * Math.min(1, w.go), m.turn * lerp(1.5, 1.15, m.mass) * (D2.active ? 1.5 : 1), lerp(4.6, 1.7, m.mass));
+      this.pitV = damp(this.pitV, clamp((clamp(w.pitch, -maxP, maxP) - this.pitch) * lerp(4, 1.9, m.mass), -1, 1) * m.pitch * 1.15, lerp(10, 3, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP);
+    } else {
+      this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15), lerp(6, 1.6, m.mass), dt); this.yaw += this.turnV * dt;
+      this.pitV = damp(this.pitV, y * m.pitch, lerp(9, 2.4, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0, lerp(0.95, 0.4, m.mass), dt);
+    }
+    if (this.soft) this.squeeze(dt, boost, w ? w.go : 1);
+    const gait = (w ? lerp(this.soft ? HANG : GLIDE, 1, w.go) : 1) * (this.soft ? 0.82 + 0.45 * this.pulse : 1), push = this.dash * m.boost * 1.1, cap = Math.max(D2.def.burst, m.boost) * 1.25;
+    const top = Math.min(cap, lerp(m.cruise * gait, m.boost * (this.soft ? gait : 1), boost) * this.pace + push);
+    if (D2.active) this.speed = damp(this.speed, Math.max(top, D2.def.burst), 15, dt); else this.speed = damp(this.speed, top, this.speed > top ? (D2.surge > 0.05 ? 3 : w ? lerp(1.9, 0.9, m.mass) : 0.8) : m.accel, dt);
     const under = surf - m.radius * k * 0.8 - p.y, leap = m.leap > 0 && this.speed > m.cruise * 1.35;
-    if (!leap && under < 0.9) { this.pitch = Math.min(this.pitch, lerp(-0.04, 0.6, clamp(under / 0.9, 0, 1))); if (under < 0) p.y += under * Math.min(1, dt * 5); }
-    this.forward(D).multiplyScalar(this.speed); this.vel.lerp(D, 1 - Math.exp(-lerp(6.5, 1.6, m.mass) * dt)); p.addScaledVector(this.vel, dt);
-    this.roll = damp(this.roll, clamp(this.turnV / m.turn, -1, 1) * m.bank, 3.8, dt); if (this.barrel) this.barrel -= Math.sign(this.barrel) * Math.min(Math.abs(this.barrel), dt * 5.4);
-    this.phase += dt * m.beat * (2.2 + this.speed * (this.form === 'fish' ? 0.9 : this.form === 'whale' ? 0.42 : this.form === 'orca' ? 0.62 : 0.95)) / Math.sqrt(k);
+    if (!leap && under < 0.9 && !(D2.active && m.leap && this.pitch > 0.35)) { this.pitch = Math.min(this.pitch, lerp(-0.04, 0.6, clamp(under / 0.9, 0, 1))); if (under < 0) p.y += under * Math.min(1, dt * 5); }
+    this.forward(D).multiplyScalar(this.speed); if (w && this.form === 'octopus' && w.go < 0.05) D.y -= 0.7; this.vel.lerp(D, 1 - Math.exp(-(D2.active ? 14 : lerp(w ? 8 : 6.5, 1.6, m.mass)) * dt)); p.addScaledVector(this.vel, dt);
+    this.roll = damp(this.roll, clamp(this.turnV / m.turn, -1.2, 1.2) * m.bank, w ? 5 : 3.8, dt); if (this.barrel) this.barrel -= Math.sign(this.barrel) * Math.min(Math.abs(this.barrel), dt * 5.4);
+    if (!this.soft) this.phase += dt * m.beat * (2.2 + this.speed * (this.form === 'fish' ? 0.9 : this.form === 'whale' ? 0.42 : this.form === 'orca' ? 0.62 : 0.95)) / Math.sqrt(k);
     this.shore(dt, e); this.collide(dt, e);
     if (m.leap && p.y > surf + m.radius * k * 0.15) this.takeOff(e, c);
     for (const a of e.flora.arches) if (e.t - a.done > 6 && G1.copy(p).sub(a.mid).lengthSq() < 7 && Math.abs(G1.dot(a.dir)) < 0.7) { a.done = e.t; e.thread(this, a); }
   }
+  /** Fill the mantle slowly, then snap it shut: one stroke of the jet. */
+  private squeeze(dt: number, boost: number, go: number) {
+    this.phase += dt * this.m.beat * (2 + 2.6 * go + 2.6 * boost + 6 * this.burst.surge); const u = (this.phase / TAU) % 1, jet = u < 0.28 ? smooth(0, 0.28, u) : 1 - smooth(0.28, 1, u);
+    this.pulse = damp(this.pulse, Math.max(jet * (0.35 + 0.65 * go), this.burst.active ? 1 : 0, this.dash * 0.8), 16, dt);
+  }
   /** Leaving the water always feels like a leap: a committed climb is topped up to a full-height launch. */
   private takeOff(e: Env, c: Ctl) {
     const full = this.breachT > 0, v = this.m.leap * (full ? 1 : 0.86); this.air = true; this.airT = this.peak = 0; this.breachT = 0; this.wet = 1; this.pitV = 0; this.flair = e.rnd() < 0.6; this.tricks.takeOff(c); this.told = 0;
-    if (full || this.pitch > 0.42) this.vel.y = Math.max(this.vel.y, v); e.splash(this, this.speed, true);
+    if (full || this.pitch > 0.42) this.vel.y = Math.max(this.vel.y, v); this.vel.y = Math.min(this.vel.y, this.m.leap * 1.1); const h = Math.hypot(this.vel.x, this.vel.z), most = this.m.boost; if (h > most) { this.vel.x *= most / h; this.vel.z *= most / h; } e.splash(this, this.speed, true);
   }
   /** Start a leap from wherever the body is; used by the review and debug tools. */
   launch(e: Env) { const p = this.pos; p.y = e.surf(p.x, p.z) + this.m.radius * 0.3; this.pitch = 0.95; this.speed = this.m.boost * 0.85; this.breachT = 1; this.forward(this.vel).multiplyScalar(this.speed); this.takeOff(e, { x: 0, y: 0, boost: false }); this.pose(0.016); }
@@ -126,24 +176,40 @@ export class Creature {
   }
   private collide(dt: number, e: Env) {
     const p = this.pos, m = this.m, k = this.scale, clear = m.clear * k, nose = this.forward(G2).multiplyScalar(this.size * 0.34), need = Math.max(e.ter.height(p.x + nose.x, p.z + nose.z), e.ter.height(p.x, p.z)) + clear - p.y;
-    if (need > 0) { p.y += need * Math.min(1, dt * 7); if (this.pitch < 0.35) this.pitch = damp(this.pitch, 0.4, 3.5, dt); if (this.vel.y < 0) this.vel.y *= Math.exp(-8 * dt); }
+    this.wall = need > 0 ? need : 0; if (need > 0) { p.y += need * Math.min(1, dt * 7); if (this.player) { if (this.pitch < 0.06) this.pitch = damp(this.pitch, 0.06, 6, dt); } else if (this.pitch < 0.35) this.pitch = damp(this.pitch, 0.4, 3.5, dt); if (this.vel.y < 0) this.vel.y *= Math.exp(-8 * dt); }
     const push = (x: number, y: number, z: number, r: number) => { G1.set(p.x - x, p.y - y, p.z - z); const R = r + m.radius * k, l = G1.length(); if (l < R && l > 1e-3) { G1.multiplyScalar(1 / l); p.addScaledVector(G1, (R - l) * Math.min(1, dt * 14)); const vn = this.vel.dot(G1); if (vn < 0) this.vel.addScaledVector(G1, -vn); } };
     const n = e.flora.near(p.x, p.z); if (n) for (const d of n) push(d.x, d.y, d.z, d.r);
     for (const a of e.flora.arches) if (G1.copy(p).sub(a.mid).lengthSq() < 140) for (let i = 0; i < a.pts.length - 1; i++) { const A = a.pts[i], B = a.pts[i + 1]; G2.copy(B).sub(A); const t = clamp(G1.copy(p).sub(A).dot(G2) / G2.lengthSq(), 0, 1); push(A.x + G2.x * t, A.y + G2.y * t, A.z + G2.z * t, a.r); }
   }
 
   // ------------------------------------------------------------ walking
+  /**
+   * The player's crab. It goes where the stick points on the screen, at once and in any direction, and turns its shell so that the
+   * way it is going is mostly sideways, which is how a crab runs.
+   */
+  private scurry(dt: number, c: Ctl, e: Env) {
+    const m = this.m, v = this.vel, D2 = this.burst, w = this.wish(c, e); if (D2.active && w.go < 0.05) w.yaw = this.crabYaw;
+    const pace = D2.active ? D2.def.burst : Math.min(1, w.go) * (c.boost ? m.boost : m.cruise), hold = this.grounded || D2.active; this.boostK = damp(this.boostK, c.boost && w.go > 0 ? 1 : 0, 6, dt); if (w.go > 0.05) this.crabYaw = w.yaw;
+    const vx = -Math.sin(w.yaw) * pace, vz = -Math.cos(w.yaw) * pace, k = 1 - Math.exp(-(D2.active ? 22 : !hold ? 2.5 : pace > this.speed ? 7.5 : 10) * dt); v.x += (vx - v.x) * k; v.z += (vz - v.z) * k;
+    if (w.go > 0.05) { const L = w.yaw + 1.12, R = w.yaw - 1.12; this.steer(dt, Math.abs(wrapPi(L - this.yaw)) < Math.abs(wrapPi(R - this.yaw)) ? L : R, 1, 5.2, 7); } else this.steer(dt, this.yaw, 1, 5, 7);
+    this.tread(dt, e);
+  }
   private crawl(dt: number, c: Ctl, e: Env) {
-    const m = this.m, p = this.pos, run = c.boost ? m.boost : m.cruise; this.boostK = damp(this.boostK, c.boost ? 1 : 0, 6, dt); this.yaw += -c.x * m.turn * dt * (this.player ? 1 : 0.9); this.turnV = -c.x;
+    const m = this.m, run = c.boost ? m.boost : m.cruise; this.boostK = damp(this.boostK, c.boost ? 1 : 0, 6, dt); this.yaw += -c.x * m.turn * dt * (this.player ? 1 : 0.9); this.turnV = -c.x;
     const s = Math.sin(this.yaw), k = Math.cos(this.yaw), fx = -s * c.y + k * c.x, fz = -k * c.y - s * c.x, l = Math.max(1, Math.hypot(fx, fz)), gr = 1 - Math.exp(-(this.grounded ? m.accel : 1.5) * dt);
-    this.vel.x += ((fx / l) * run - this.vel.x) * gr; this.vel.z += ((fz / l) * run - this.vel.z) * gr; const nx = p.x + this.vel.x * dt, nz = p.z + this.vel.z * dt, g0 = e.ground(p.x, p.z), g1 = e.ground(nx, nz), far = Math.hypot(nx - REEF_C.x, nz - REEF_C.z);
-    const wall = g1 - Math.max(g0, p.y) > 0.10 + Math.hypot(this.vel.x, this.vel.z) * dt * 3.5; if (!wall && far < REEF_R && e.ter.height(nx, nz) > -24) { p.x = nx; p.z = nz; } else { this.vel.x *= 0.5; this.vel.z *= 0.5; }
+    this.vel.x += ((fx / l) * run - this.vel.x) * gr; this.vel.z += ((fz / l) * run - this.vel.z) * gr; this.tread(dt, e);
+  }
+  /** Legs, ground and gravity, shared by every crab whoever is driving. Blocked one way, it slides along the other. */
+  private tread(dt: number, e: Env) {
+    const m = this.m, p = this.pos, v = this.vel, s = Math.sin(this.yaw), k = Math.cos(this.yaw), nx = p.x + v.x * dt, nz = p.z + v.z * dt, g0 = Math.max(e.ground(p.x, p.z), p.y), rise = 0.10 + Math.hypot(v.x, v.z) * dt * 3.5;
+    const open = (x: number, z: number) => e.ground(x, z) - g0 <= rise && Math.hypot(x - REEF_C.x, z - REEF_C.z) < REEF_R && e.ter.height(x, z) > -24;
+    if (open(nx, nz)) { p.x = nx; p.z = nz; } else if (open(nx, p.z)) { p.x = nx; v.z *= 0.5; } else if (open(p.x, nz)) { p.z = nz; v.x *= 0.5; } else { v.x *= 0.5; v.z *= 0.5; }
     this.speed = Math.hypot(this.vel.x, this.vel.z); const h = 0.034, gy = e.ground(p.x, p.z) + h;
     if (this.grounded) { p.y = gy > p.y ? damp(p.y, gy, 22, dt) : p.y - gy > 0.12 ? p.y : damp(p.y, gy, 22, dt); if (p.y - gy > 0.12) { this.grounded = false; this.vy = 0; } } else { this.vy -= (p.y > 0 ? 6 : 2.6) * dt; p.y += this.vy * dt; if (p.y <= gy) { p.y = gy; this.grounded = true; e.splash(this, 0.5, false); } }
     const q = 0.05; G1.set(e.ground(p.x - q, p.z) - e.ground(p.x + q, p.z), q * 2, e.ground(p.x, p.z - q) - e.ground(p.x, p.z + q)).normalize(); this.normal.lerp(this.grounded ? G1 : UP, 1 - Math.exp(-9 * dt)).normalize();
     this.phase += dt * m.beat * Math.min(1.4, this.speed * 1.35); const inv = 1 / Math.max(this.speed, 0.05), lx = (this.vel.x * k - this.vel.z * s) * inv, lz = (-this.vel.x * s - this.vel.z * k) * inv; this.skin.dir.x = damp(this.skin.dir.x, lx, 10, dt); this.skin.dir.y = damp(this.skin.dir.y, lz, 10, dt);
   }
-  hop() { if (this.grounded) { this.grounded = false; this.vy = 0.95; return true; } return false; }
+  hop(v = 0.95) { if (this.grounded) { this.grounded = false; this.vy = v; return true; } return false; }
 
   // ------------------------------------------------------------ autonomy
   private ai: Ctl = { x: 0, y: 0, boost: false };
@@ -152,6 +218,7 @@ export class Creature {
     const a = this.ai, p = this.pos; if (this.flyer) return flyerInstinct(this, dt, e, a);
     this.whim -= dt; if (this.whim < 0) { this.whim = 1.5 + e.rnd() * 3.5; this.wx = (e.rnd() - 0.5) * 0.5; this.wy = (e.rnd() - 0.5) * 0.24; }
     if (this.form === 'crab') { this.follow = null; return this.scuttle(a, e.t); }
+    if (this.form === 'octopus') { this.follow = null; return octopusInstinct(this, e, a); }
     if (this.pod && this.pod.active && this.pod !== this && !this.air && this.leapT > 0) return this.formation(dt, a, e);
     this.pace = 1;
     if (this.follow) { // an old body keeps you company, as far as the water allows
@@ -183,6 +250,10 @@ export class Creature {
   pose(dt: number) {
     const o = this.skin.mesh, s = this.skin; o.position.copy(this.pos);
     if (this.form === 'crab') { QU.setFromUnitVectors(UP, this.normal); o.quaternion.copy(QU).multiply(QY.setFromAxisAngle(UP, this.yaw)); s.swim.set(this.phase, 0, 0, 0); s.act.set(this.act, this.snapK, this.glow, damp(s.act.w, this.grounded ? Math.min(1, this.speed * 2.6) : 0.5, 12, dt)); return; }
+    if (this.soft) {
+      o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll); if (this.stance > 0.001) { QU.setFromUnitVectors(UP, this.normal).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(XX, Math.PI / 2)); o.quaternion.slerp(QU, smooth(0, 1, this.stance)); }
+      s.swim.set(this.phase, this.pulse, damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.3, 1.3), 4, dt), this.roll); s.act.set(this.act, this.stance, this.glow, damp(s.act.w, clamp(this.speed * 1.4, 0, 1), 8, dt)); s.dir.x = damp(s.dir.x, clamp(this.speed / this.m.cruise, 0, 1.6), 4, dt); return;
+    }
     o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const flex = damp(s.swim.z, this.turnV / this.m.turn, 4, dt);
     if (this.flyer) { s.swim.set(this.phase, this.beat, flex, this.roll); s.act.set(this.act, this.tuck, this.glow, 0); return; }
     const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k), flex, this.roll); s.act.set(this.act, 0, this.glow, this.wet);
