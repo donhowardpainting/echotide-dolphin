@@ -8,7 +8,7 @@ const GAP = 8;
 /** "Xbox Controller Connected". It looks for a free place, so it never covers the reticle or anything else on screen. */
 export class PadToast {
   readonly el = document.createElement('p'); /** When to go, by the clock: a slow machine should not leave it up longer. */ private until = 0; private x = -1; private y = -1; private look = 0;
-  constructor(private readonly root: HTMLElement) { this.el.className = 'xtoast'; this.el.setAttribute('role', 'status'); root.append(this.el); }
+  constructor(private readonly root: HTMLElement) { this.el.className = 'xtoast'; this.el.setAttribute('role', 'status'); root.append(this.el); const fit = () => { if (this.until && performance.now() <= this.until) { this.x = -1; this.place(); } }; addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 160)); }
   show(text: string, on: boolean) { this.el.innerHTML = PAD_ICON; const b = document.createElement('b'); b.textContent = text; this.el.append(b); this.el.classList.toggle('off', !on); this.until = performance.now() + 3200; this.x = -1; this.look = 0; this.place(); this.el.classList.add('on'); }
   frame(dt: number) { if (!this.until) return; if (performance.now() > this.until) { this.until = 0; this.el.classList.remove('on'); return; } if ((this.look -= dt) <= 0) this.place(); }
   /** Stay put while it is clear; otherwise top centre, then the gap in the top row, then down the middle to the first free line. */
