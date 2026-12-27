@@ -21,7 +21,7 @@ export class Drift {
   private readonly snow: Points; private readonly motes: Points;
   constructor(scene: Scene, rnd: Rng) {
     this.snow = cloud(1500, rnd, 14, false, '(.0011 * uBox + .0009 * uBox * position.x) * uPx * .55 / d', 'float deep = smoothstep(4., 26., -vW.y); gl_FragColor = vec4(mix(SURF, FOAM, .75) * (.50 + caustic(vW, 2.) * .8), vA * smoothstep(1., .2, r) * mix(.30, .62, deep) * mix(.6, 1.1, clamp(uMood.z - .5, 0., 1.)));');
-    this.motes = cloud(520, rnd, 26, true, '(.034 + .060 * position.y * position.y) * uPx / d', 'float tw = pow(.5 + .5 * sin(uTime * (.7 + fract(vS) * 1.3) + vS * 9.), 3.), deep = smoothstep(7., 24., -vW.y); vec3 c = mix(BIO, vec3(.35, .55, 1.), fract(vS * 1.7)); gl_FragColor = vec4(c * vA * deep * uMood.z * (pow(max(1. - r, 0.), 2.4) + .5 * smoothstep(.3, .0, r)) * (.30 + 1.9 * tw), 1.);');
+    this.motes = cloud(520, rnd, 26, true, '(.034 + .060 * position.y * position.y) * uPx / d', 'float tw = pow(max(.5 + .5 * sin(uTime * (.7 + fract(vS) * 1.3) + vS * 9.), 1e-5), 3.), deep = smoothstep(7., 24., -vW.y); vec3 c = mix(BIO, vec3(.35, .55, 1.), fract(vS * 1.7)); gl_FragColor = vec4(c * vA * deep * uMood.z * (pow(max(1. - r, 1e-5), 2.4) + .5 * smoothstep(.3, .0, r)) * (.30 + 1.9 * tw), 1.);');
     scene.add(this.snow, this.motes);
   }
   /** `room` is the water between lens and seabed: a crab sees finer specks than a whale. */

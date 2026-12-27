@@ -11,8 +11,8 @@ void main(){
   vec2 uv = vUv; if (uWet > .01) { vec3 a = lens(uv, 7.), b = lens(uv + .37, 14.); uv += (a.xy * .05 + b.xy * .03) * vec2(1. / uAsp, 1.); }
   vec2 q = uv - .5; float rr = dot(q, q); vec3 c = texture(tC, uv).rgb;
   if (uRush > .02) { vec3 s = c; for (int i = 1; i < 5; i++) s += texture(tC, uv - q * rr * uRush * .10 * float(i)).rgb; c = s / 5.; }
-  c += texture(tBloom, uv).rgb * uBloom; c *= uExp * (1. - .55 * rr);
+  c = sane(c) + sane(texture(tBloom, uv).rgb) * uBloom; c *= uExp * (1. - .55 * rr);
   c = neutral(max(c, 0.)); float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, 1.09), 0.);
   c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (h21(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * .012;
-  gl_FragColor = vec4(c, 1.);
+  gl_FragColor = vec4(clamp(sane(c), 0., 1.), 1.);
 }

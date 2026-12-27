@@ -10,8 +10,8 @@ export class Streaks {
     const idx: number[] = [], uv: number[] = []; for (let i = 0; i < N; i++) { const k = i * 4; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); uv.push(-1, 0, 1, 0, -1, 1, 1, 1); }
     const f = (n: string, size: number) => this.g.setAttribute(n, new Float32BufferAttribute(new Float32Array(N * 4 * size), size).setUsage(DynamicDrawUsage)); f('position', 3); f('aEnd', 3); f('aInk', 4); f('aLife', 1); this.g.setAttribute('uv', new Float32BufferAttribute(uv, 2)); this.g.setIndex(idx);
     this.mesh = new Mesh(this.g, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
-      vertexShader: 'attribute vec3 aEnd; attribute vec4 aInk; attribute float aLife; varying vec2 q; varying vec4 vC; void main(){ q = uv; vec3 d = aEnd - position, P = position + d * uv.y, s = normalize(cross(d + vec3(1e-5), cameraPosition - P)); vC = vec4(aInk.rgb, aLife); gl_Position = projectionMatrix * viewMatrix * vec4(P + s * uv.x * aInk.w * (.35 + .65 * aLife), 1.); if (aLife <= 0.) gl_Position = vec4(9., 9., 9., 1.); }',
-      fragmentShader: 'varying vec2 q; varying vec4 vC; void main(){ float a = pow(1. - abs(q.x), 1.6) * smoothstep(0., .25, q.y) * smoothstep(1., .55, q.y) * vC.a * vC.a; gl_FragColor = vec4(vC.rgb * a * .85, 1.); }' }));
+      vertexShader: 'attribute vec3 aEnd; attribute vec4 aInk; attribute float aLife; varying vec2 q; varying vec4 vC; void main(){ q = uv; vec3 d = aEnd - position, P = position + d * uv.y, s = cross(d + vec3(1e-5), cameraPosition - P); s /= max(length(s), 1e-5); vC = vec4(aInk.rgb, aLife); gl_Position = projectionMatrix * viewMatrix * vec4(P + s * uv.x * aInk.w * (.35 + .65 * aLife), 1.); if (aLife <= 0.) gl_Position = vec4(9., 9., 9., 1.); }',
+      fragmentShader: 'varying vec2 q; varying vec4 vC; void main(){ float a = pow(max(1. - abs(q.x), 1e-5), 1.6) * smoothstep(0., .25, q.y) * smoothstep(1., .55, q.y) * vC.a * vC.a; gl_FragColor = vec4(vC.rgb * a * .85, 1.); }' }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 21; this.mesh.visible = false; scene.add(this.mesh);
   }
   /** Lay lines round a dashing body, about 70 a second. */

@@ -5,7 +5,7 @@ import { portrait, svg } from './glyphs';
 
 const TICK = svg('<path d="m5 12.500 4.500 4.500L19 7"/>'), LOCK = svg('<rect x="6" y="11" width="12" height="8.500" rx="2"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>');
 /** What you would have to do to earn each kind of note. */
-const HOW: Record<string, string> = { be: 'Become this animal', ability: 'Use its ability', strike: 'Land a strike', dash: 'Dash', breach: 'Leap from the water', pod: 'Defend the pod with an orca', stalk: 'Pounce from a low stalk', 'echo-catch': 'Catch a moth by echo', pack: 'Hunt with the pack', dive: 'Dive and skim low', era: 'Visit its time' };
+const HOW: Record<string, string> = { be: 'Become this animal', ability: 'Use its ability', strike: 'Land a strike', dash: 'Dash', breach: 'Leap from the water', pod: 'Defend the pod with an orca', stalk: 'Pounce from a low stalk', 'echo-catch': 'Catch a moth by echo', pack: 'Hunt with the pack', dive: 'Dive and skim low', era: 'Visit its time', feed: 'Catch and eat something' };
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = '') => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 /** A card for whichever species you are, or picked from your history: what it is, and why it is like that. */

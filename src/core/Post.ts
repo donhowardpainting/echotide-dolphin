@@ -10,6 +10,17 @@ export interface Lens { on: boolean; cx: number; cy: number; p: number; inner: W
 export interface Grade { exposure: number; bloom: number; wet: number; rush: number }
 const RIM: Record<WorldId, Color> = { star: new Color(PAL.SOLAR), planet: new Color(PAL.SOLAR).multiplyScalar(1.3), ocean: new Color(PAL.FOAM), micro: new Color(PAL.BIO), atom: new Color(PAL.SOLAR), savanna: new Color(PAL.SOLAR).multiplyScalar(1.4), cretaceous: new Color(PAL.EMBER).multiplyScalar(1.5) };
 
+/**
+ * Last line of defence. One NaN texel would be smeared by the bloom and drawn black, so anything that is not an ordinary number is
+ * replaced by its good neighbours before a filter ever sees it. The test reads the exponent bits because drivers with fast maths
+ * are free to throw `isnan` away.
+ */
+const SANE = `bool wild(vec3 c){ uvec3 b = floatBitsToUint(c) & uvec3(0x7f800000u); return b.x == 0x7f800000u || b.y == 0x7f800000u || b.z == 0x7f800000u; }
+vec3 sane(vec3 c){ return wild(c) ? vec3(0.) : clamp(c, 0., 4096.); }
+vec3 sane(sampler2D t, vec2 u){ vec3 c = texture(t, u).rgb; if (!wild(c)) return clamp(c, 0., 4096.); vec2 px = 1. / vec2(textureSize(t, 0)); vec3 s = vec3(0.); float n = 0.;
+  for (int i = 1; i < 25; i++) { float r = float(i), a = r * 2.4; vec3 q = texture(t, u + vec2(cos(a), sin(a)) * px * (1. + r * .5)).rgb; if (!wild(q)) { float w = 1. / r; s += clamp(q, 0., 4096.) * w; n += w; } } return n > 0. ? s / n : vec3(.02); }
+`;
+
 /** Joins adjacent scales through a lens, adds water light shafts, blooms and grades. */
 export class Post {
   readonly rtA: WebGLRenderTarget; readonly rtB: WebGLRenderTarget; private rtC: WebGLRenderTarget; private rtS: WebGLRenderTarget; private rtS2: WebGLRenderTarget; private sB = new Scene(); private mips: WebGLRenderTarget[] = [];
@@ -20,9 +31,9 @@ export class Post {
     const mk = (samples: number, depth: boolean) => { const t = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples, depthBuffer: depth }); if (depth) t.depthTexture = new DepthTexture(4, 4, UnsignedIntType); return t; };
     this.rtA = mk(msaa, true); this.rtB = mk(msaa, true); this.rtC = mk(0, false); this.rtS = mk(0, false); this.rtS2 = mk(0, false); for (let i = 0; i < 6; i++) this.mips.push(mk(0, false));
     this.uj = { tA: { value: null as unknown }, tB: { value: null as unknown }, tShaft: { value: this.rtS2.texture }, uNoise: G.uNoise, uC: { value: new Vector2(0.5, 0.5) }, uR: { value: 0 }, uP: { value: 0 }, uAsp: { value: 1 }, uOn: { value: 0 }, uTime: G.uTime, uShA: { value: 0 }, uShB: { value: 0 }, uShTint: G.uBeam, uRim: { value: new Color() } };
-    this.sJ.add(fsQuad({ uniforms: this.uj, fragmentShader: joint, blending: NoBlending }));
+    this.sJ.add(fsQuad({ uniforms: this.uj, fragmentShader: SANE + joint, blending: NoBlending }));
     this.us = { tDepth: { value: null as unknown }, uCaustic: G.uCaustic, uNoise: G.uNoise, uBeam: { value: 1 }, uInv: { value: new Matrix4() }, uCam: { value: new Vector3() }, uSunW: G.uSunW, uTime: G.uTime, uSteps: { value: steps } };
-    this.sS.add(fsQuad({ uniforms: this.us, fragmentShader: shaft, blending: NoBlending }));
+    this.sS.add(fsQuad({ uniforms: this.us, fragmentShader: SANE + shaft, blending: NoBlending }));
     /* 4x4 box exactly cancels the interleaved-gradient dither */
     this.ub = { t: { value: this.rtS.texture }, uPx: { value: new Vector2() } }; this.sB.add(fsQuad({ uniforms: this.ub, blending: NoBlending, fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; void main(){ float s = 0.; for (float x = -2.; x < 2.; x++) for (float y = -2.; y < 2.; y++) s += texture(t, vUv + vec2(x + .5, y + .5) * uPx * 1.25).r; gl_FragColor = vec4(vec3(s / 16.), 1.); }` }));
     this.ud = { t: { value: null as unknown }, uPx: { value: new Vector2() }, uTh: { value: 0 } };
@@ -31,7 +42,7 @@ export class Post {
     this.uu = { t: { value: null as unknown }, uPx: { value: new Vector2() } };
     this.sU.add(fsQuad({ uniforms: this.uu, transparent: true, blending: AdditiveBlending, fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; void main(){ vec3 c = texture(t, vUv).rgb * .25; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; c += texture(t, vUv + vec2(cos(a), sin(a)) * uPx * 1.5).rgb * .09375; } gl_FragColor = vec4(c * .8, 1.); }` }));
     this.uf = { tC: { value: this.rtC.texture }, tBloom: { value: this.mips[0].texture }, uExp: { value: 1 }, uWet: { value: 0 }, uTime: G.uTime, uAsp: { value: 1 }, uBloom: { value: 0.3 }, uRush: { value: 0 } };
-    this.sF.add(fsQuad({ uniforms: this.uf, fragmentShader: GLSL_PALETTE + finalSrc, blending: NoBlending }));
+    this.sF.add(fsQuad({ uniforms: this.uf, fragmentShader: GLSL_PALETTE + SANE + finalSrc, blending: NoBlending }));
   }
   setSize(w: number, h: number) {
     for (const t of [this.rtA, this.rtB, this.rtC]) t.setSize(w, h); this.rtS.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.rtS2.setSize(this.rtS.width, this.rtS.height); this.ub.uPx.value.set(1 / this.rtS.width, 1 / this.rtS.height);
@@ -41,6 +52,11 @@ export class Post {
   shafts(src: WebGLRenderTarget, cam: PerspectiveCamera, strength: number) {
     this.uj.uShA.value = src === this.rtA ? strength : 0; this.uj.uShB.value = src === this.rtB ? strength : 0; if (strength <= 0) return;
     this.us.tDepth.value = src.depthTexture; this.us.uBeam.value = G.uMood.value.x; this.us.uCam.value.copy(cam.position); this.us.uInv.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); this.r.setRenderTarget(this.rtS); this.r.render(this.sS, flatCam); this.r.setRenderTarget(this.rtS2); this.r.render(this.sB, flatCam);
+  }
+  /** Count texels that are not a number, infinite or below zero: in the scene as its shaders wrote it, and after the lens pass has cleaned it. */
+  audit() {
+    const count = (t: WebGLRenderTarget) => { const n = t.width * t.height * 4, b = new Uint16Array(n); this.r.readRenderTargetPixels(t, 0, 0, t.width, t.height, b); let bad = 0, neg = 0; for (let i = 0; i < n; i += 4) { let k = 0, m = 0; for (let j = i; j < i + 3; j++) { if ((b[j] & 0x7c00) === 0x7c00) k = 1; else if (b[j] > 0x8000) m = 1; } bad += k; neg += m; } return { bad, neg }; };
+    const a = count(this.rtA), c = count(this.rtC); return { scene: a.bad, negative: a.neg, final: c.bad + c.neg, pixels: this.rtA.width * this.rtA.height };
   }
   noShafts() { this.uj.uShA.value = this.uj.uShB.value = 0; }
   compose(l: Lens, g: Grade) {

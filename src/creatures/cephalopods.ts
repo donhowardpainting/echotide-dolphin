@@ -56,13 +56,13 @@ const local = (p: Plan) => `
     for (int i = 0; i <= 14; i++) { float q = i == 14 ? s : (float(i) + .5) / 14. * s;
       float swell = sin(uSwim.x - q * 5.5 + id), idle = sin(uTime * .8 + id * 3. - q * 4.);
       float b0 = mix(flare * (1.15 - 1.5 * q) + (.10 * swell + .16 * idle * (1. - .6 * run)) * smoothstep(0., .4, q), .03 + .07 * sin(uSwim.x * .5 - q * 7. + id) + .05 * idle, tent);
-      float b1 = mix(.45, 1.60, smoothstep(0., .24, q)) + .26 * uAct.w * sin(uSwim.x + id * 2. - q * 4.) * q + .05 * idle * q + pow(q, 4.) * (.9 + 1.5 * (.5 + .5 * sin(id * 5. + uTime * .45)));
+      float b1 = mix(.45, 1.60, smoothstep(0., .24, q)) + .26 * uAct.w * sin(uSwim.x + id * 2. - q * 4.) * q + .05 * idle * q + pow(max(q, 1e-5), 4.) * (.9 + 1.5 * (.5 + .5 * sin(id * 5. + uTime * .45)));
       float g0 = .10 * idle * q, g1 = (.55 * sin(id * 7.) + .35 * idle + .3 * uAct.w * swell) * q; float be = mix(b0, b1, st), ga = mix(g0, g1, st) * (1. - web);
       vec3 O = cos(ga) * R + sin(ga) * B; T = cos(be) * Z + sin(be) * O; Nr = -sin(be) * Z + cos(be) * O; Bn = -sin(ga) * R + cos(ga) * B; if (i < 14) C += T * (len * s / 14.); }
     C.x += uSwim.z * (1. - st) * s * s * len * .34; vBend = s * len;
     if (web > .5) { p = C; n = Nr; } else { vec2 q = p.xy; vec3 m = n; p = C - Bn * q.x + Nr * q.y; n = -Bn * m.x + Nr * m.y + T * m.z; }
   } else {
-    float tipZ = ${f(p.tip)}, neck = ${f(p.neck)}, u = clamp((p.z - tipZ) / (neck - tipZ), 0., 1.), bag = sin(3.1416 * pow(u, .8)) * step(p.z, neck);
+    float tipZ = ${f(p.tip)}, neck = ${f(p.neck)}, u = clamp((p.z - tipZ) / (neck - tipZ), 0., 1.), bag = sin(3.1416 * pow(max(u, 1e-5), .8)) * step(p.z, neck);
     if (aPart.x < .5 || aPart.x > 3.5) p.xy *= 1. + bag * (.10 - .24 * uSwim.y + .025 * sin(uTime * 1.9)); 
     if (aPart.x > .5 && aPart.x < 1.5) { float d = aPart.y; float wv = sin(uSwim.x * 1.3 + p.z * ${f(5 / Math.abs(p.tip))} * 2.) ; p.y += d * d * ${f(Math.abs(p.tip) * 0.13)} * wv; n.z -= d * .5 * cos(uSwim.x * 1.3 + p.z * ${f(10 / Math.abs(p.tip))}); }
     float back = max(0., neck - p.z); p.x += uSwim.z * back * back * ${f(0.10 / Math.abs(p.tip))} * -1.;
@@ -70,7 +70,7 @@ const local = (p: Plan) => `
   }`;
 
 /** Suckers: two rows of pale rings down the inside of every arm. Sets `inner` (0..1) and `cup` (0..1). */
-const suckers = (p: Plan, per: number) => `float rad = ${f(p.thick)} * (pow(max(1. - vPart.y, 0.), .8) + .04); float inner = smoothstep(.15, .62, -vO.y / rad), cup = 0.; if (vPart.x < 9.5) { vec2 c = vec2(abs(vO.x / rad) - .42, fract(vBend * ${f(per)}) - .5); c.y *= .9; float r = length(c); cup = smoothstep(.40, .33, r) * inner; alb = mix(alb, PALE, inner * .85); alb = mix(alb, PALE * 1.12, cup); alb *= 1. - .55 * smoothstep(.17, .10, r) * inner - .30 * smoothstep(.05, .0, abs(r - .40)) * inner; }`;
+const suckers = (p: Plan, per: number) => `float rad = ${f(p.thick)} * (pow(max(1. - vPart.y, 1e-5), .8) + .04); float inner = smoothstep(.15, .62, -vO.y / rad), cup = 0.; if (vPart.x < 9.5) { vec2 c = vec2(abs(vO.x / rad) - .42, fract(vBend * ${f(per)}) - .5); c.y *= .9; float r = length(c); cup = smoothstep(.40, .33, r) * inner; alb = mix(alb, PALE, inner * .85); alb = mix(alb, PALE * 1.12, cup); alb *= 1. - .55 * smoothstep(.17, .10, r) * inner - .30 * smoothstep(.05, .0, abs(r - .40)) * inner; }`;
 /** An eye with a real iris. `pupil` is an expression over q (y up the head, x along the body), true size 1 at the rim. */
 const iris = (p: Plan, colour: string, pupil: string, extra = '') => `if (vPart.x > 3.5 && vPart.x < 4.5) { vec2 q = vec2(vO.z - ${f(p.eye[2])}, vO.y - ${f(p.eye[1])}) / ${f(p.eye[3])}; float r = length(q); alb = mix(${colour}, ${colour} * .35, smoothstep(.45, .85, r)) * (.8 + .4 * texture(uNoise, vec2(atan(q.y, q.x) * .5, r * .2)).r); alb = mix(alb, vec3(.012), max(${pupil}, smoothstep(.84, .92, r))); gloss = 2.2; sss = 0.; ${extra} }`;
 
@@ -85,7 +85,7 @@ export const CEPH_SKIN: Record<Ceph, SkinDef> = {
     frag: `const vec3 PALE = vec3(.96, .88, .86); vec2 uvA = vPart.x > 8.5 ? vec2(vBend * 2. + vPart.z, vO.x * 14.) : vO.zx * 1.2 + vO.y; vec4 n1 = texture(uNoise, uvA * 1.1), n2 = texture(uNoise, uvA * 7.3); float back = smoothstep(-.6, .7, vTop);
       vec3 rose = vec3(.80, .30, .27), pearl = vec3(.92, .80, .79); alb = mix(pearl, rose, back * (.55 + .45 * n1.r)); /* chromatophores */ alb = mix(alb, vec3(.42, .055, .075), smoothstep(.60, .74, n2.g) * (.35 + .55 * back)); 
       if (vPart.x > .5 && vPart.x < 1.5) { alb = mix(alb, pearl, .45 + .4 * vPart.y); sss = .85; } if (vPart.x > 8.5) { ${suckers(PLAN.squid, 46)} }
-      float irid = pow(1. - max(dot(N, V), 0.), 2.); emis += vec3(.10, .34, .36) * irid * .32; float band = pow(.5 + .5 * sin(vPart.x > 8.5 ? vBend * 30. - uTime * 16. : vO.z * 26. + uTime * 16.), 3.); emis += mix(BIO, vec3(1., .35, .75), band) * band * uAct.x * 1.1; alb = mix(alb, PALE, uAct.x * .5);
+      float irid = pow(max(abs(1. - max(dot(N, V), 0.)), 1e-5), 2.); emis += vec3(.10, .34, .36) * irid * .32; float band = pow(max(.5 + .5 * sin(vPart.x > 8.5 ? vBend * 30. - uTime * 16. : vO.z * 26. + uTime * 16.), 1e-5), 3.); emis += mix(BIO, vec3(1., .35, .75), band) * band * uAct.x * 1.1; alb = mix(alb, PALE, uAct.x * .5);
       gloss = .75; sss = max(sss, .40); ${iris(PLAN.squid, 'vec3(.62, .84, .80)', 'smoothstep(.56, .48, r)')}` },
   'giant-squid': { shadow: 2.1, local: local(PLAN['giant-squid']),
     frag: `const vec3 PALE = vec3(.66, .47, .46); vec2 uvA = vPart.x > 8.5 ? vec2(vBend * .32 + vPart.z, vO.x * 2.4) : vO.zx * .22 + vO.y * .2; vec4 n1 = texture(uNoise, uvA * 1.1), n2 = texture(uNoise, uvA * 5.1); float back = smoothstep(-.8, .6, vTop);
@@ -93,7 +93,7 @@ export const CEPH_SKIN: Record<Ceph, SkinDef> = {
       if (vPart.x > 8.5) { ${suckers(PLAN['giant-squid'], 5.5)} } if (vPart.x > .5 && vPart.x < 1.5) sss = .5;
       /* photophores: rows of cold light down the mantle, beads along each arm, brighter with every stroke */
       float beat = .55 + .45 * sin(uTime * 1.6 - (vPart.x > 8.5 ? vBend * 1.4 : -vO.z * 1.4)), lamp = 0.; if (vPart.x < .5 && vO.z < .05) { float a = atan(vO.y, vO.x) * 2.5465; vec2 c = vec2(abs(fract(a) - .5) * length(vO.xy) * .3927, (fract(vO.z * 2.6 + .5 * step(.5, fract(a * .5))) - .5) / 2.6); float r = length(c); float on = step(.52, fract(sin(dot(vec2(floor(a), floor(vO.z * 2.6 + .5 * step(.5, fract(a * .5)))), vec2(12.98, 78.23))) * 43758.5)); lamp = (smoothstep(.034, .014, r) + .22 * smoothstep(.13, .0, r)) * on * (.4 + .6 * back); }
-      if (vPart.x > 8.5) { float rd = .135 * (pow(max(1. - vPart.y, 0.), .75) + .05); vec2 c = vec2(vO.x / rd, (fract(vBend * 2.2) - .5) * 3.); float r = length(c); lamp = (smoothstep(.34, .16, r) + .25 * smoothstep(.8, .0, r)) * smoothstep(.2, .7, vO.y / rd) * .55; }
-      if (vPart.x > .5 && vPart.x < 1.5) lamp = .40 * smoothstep(.80, .99, vPart.y); emis += BIO * lamp * (.55 + .65 * beat + 1.6 * uAct.x + .9 * uSwim.y); float rim = pow(1. - max(dot(N, V), 0.), 3.); emis += vec3(.03, .20, .24) * rim * (.7 + 1.5 * uAct.x);
+      if (vPart.x > 8.5) { float rd = .135 * (pow(max(1. - vPart.y, 1e-5), .75) + .05); vec2 c = vec2(vO.x / rd, (fract(vBend * 2.2) - .5) * 3.); float r = length(c); lamp = (smoothstep(.34, .16, r) + .25 * smoothstep(.8, .0, r)) * smoothstep(.2, .7, vO.y / rd) * .55; }
+      if (vPart.x > .5 && vPart.x < 1.5) lamp = .40 * smoothstep(.80, .99, vPart.y); emis += BIO * lamp * (.55 + .65 * beat + 1.6 * uAct.x + .9 * uSwim.y); float rim = pow(max(1. - max(dot(N, V), 0.), 1e-5), 3.); emis += vec3(.03, .20, .24) * rim * (.7 + 1.5 * uAct.x);
       gloss = .65; sss = max(sss, .16); ${iris(PLAN['giant-squid'], 'vec3(.55, .66, .52)', 'smoothstep(.60, .52, r)', 'emis += BIO * smoothstep(.12, .0, abs(r - .70)) * .8;')}` },
 };

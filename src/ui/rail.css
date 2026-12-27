@@ -1,0 +1,39 @@
+/* One rail for every scale and body. --rw is its width; everything that must clear it measures from there. */
+#hud { --rw: 142px; --panel: linear-gradient(170deg, rgba(12, 48, 68, .66), rgba(5, 24, 38, .72)); } #hud.wide { --rw: 226px; } #hud.compact { --rw: 0px; }
+.rail { position: absolute; right: var(--r); top: calc(var(--t) + 54px); bottom: var(--b); width: var(--rw); height: fit-content; max-height: calc(100vh - var(--t) - var(--b) - 54px); display: flex; flex-direction: column; border-radius: 16px; background: var(--panel); border: 1px solid rgba(191, 246, 255, .14); backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2); text-shadow: none; transition: opacity .2s; }
+.rail header, .rail footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px; }
+.rail-step { display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; padding: 0 8px; border-radius: 10px; background: rgba(191, 246, 255, .10); } .rail-step svg { width: 16px; height: 16px; } .rail-step kbd { font-size: 11px; padding: 3px 5px; }
+.rail-step:hover:not(:disabled), .rail-guide:hover, .rail-wide:hover { background: rgba(191, 246, 255, .22); }
+.rail-count { font-size: 12px; font-weight: 700; color: var(--bio); } .rail-wide { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; } .rail-wide svg { width: 18px; height: 18px; transition: transform .22s; } .open .rail-wide svg { transform: rotate(180deg); }
+.rail-guide { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: center; height: 30px; padding: 0 8px; border-radius: 10px; background: rgba(191, 246, 255, .10); font-size: 13px; font-weight: 600; } .rail-guide svg { width: 17px; height: 17px; color: var(--bio); } .rail-guide b { font-size: 12px; color: var(--bio); } #hud:not(.wide):not(.compact) .rail-guide span { display: none; } .guiding .rail-guide { background: rgba(191, 246, 255, .22); }
+.rail-guide.fresh, .rail-pill.fresh { animation: fg-fresh 1.6s ease-in-out infinite; }
+
+.rail-list { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; } .rail-list::-webkit-scrollbar { display: none; } .rail-list ul { list-style: none; margin: 0; padding: 0 5px 0 12px; }
+.rail-track { position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: linear-gradient(to bottom, var(--sol) var(--y, 0px), rgba(247, 251, 249, .20) 0); }
+.rail-needle { position: absolute; left: 3.5px; top: -4.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--sol); box-shadow: 0 0 0 2px rgba(7, 30, 46, .6), 0 0 12px var(--sol); z-index: 1; pointer-events: none; }
+.rail li { position: relative; }
+.rail-item { display: flex; align-items: center; gap: 7px; width: 100%; height: 28px; padding: 0 6px 0 5px; border-radius: 9px; text-align: left; font-size: 13px; font-weight: 500; opacity: .76; touch-action: pan-y; transition: background .15s, opacity .15s; } .lived .rail-item { opacity: 1; font-weight: 600; }
+.rail-item > i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; } .rail-item svg { width: 18px; height: 18px; }
+.rail-item > div { flex: 1; min-width: 0; line-height: 1.12; } .rail-item em, .rail-item span { font-style: normal; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rail-item small { display: none; font-size: 11.5px; opacity: .8; white-space: nowrap; } .rail-item span { display: none; }
+.rail-item kbd { flex: none; background: none; color: inherit; padding: 0; font-size: 11px; font-weight: 600; opacity: .55; }
+.rail li:hover .rail-item { opacity: 1; background: rgba(247, 251, 249, .12); } .rang .rail-item { color: var(--bio); }
+/* A name gives way to its size while the pointer is on it. */
+.railed:not(.wide) .rail li:hover .rail-item:not([data-active="true"]) small { display: block; } .railed:not(.wide) .rail li:hover .rail-item:not([data-active="true"]) :is(em, kbd) { display: none; } .railed:not(.wide) .rail li:hover small { font-size: 12.5px; }
+.rail .rail-item[data-active="true"] { height: 42px; opacity: 1; background: rgba(255, 184, 77, .18); color: var(--sol); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255, 184, 77, .42); } .rail-item[data-active="true"] small { display: block; font-weight: 500; } .rail-item[data-active="true"] kbd { display: none; }
+.rail-info { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; display: none; place-items: center; border-radius: 9px; opacity: .7; touch-action: pan-y; } .rail-info svg { width: 17px; height: 17px; } .rail-info:hover { opacity: 1; background: rgba(247, 251, 249, .16); }
+.rail-item[data-active="true"] { padding-right: 32px; } .rail-item[data-active="true"] + .rail-info { display: grid; color: var(--sol); opacity: 1; }
+.new .rail-item { animation: rail-new 1.6s ease-out; } @keyframes rail-new { 20% { box-shadow: 0 0 0 2px var(--bio), 0 0 20px var(--bio); } }
+
+/* Wide: full names, every size, a guide button each. The drawer looks the same. */
+:is(.wide, .compact) .rail-item { padding-right: 34px; } :is(.wide, .compact) .rail-item > div { display: flex; align-items: baseline; gap: 6px; } :is(.wide, .compact) .rail-item em { display: none; } :is(.wide, .compact) .rail-item span { display: block; flex: 1; } :is(.wide, .compact) .rail-item small { display: block; flex: none; } :is(.wide, .compact) .rail-item kbd { display: none; } :is(.wide, .compact) .rail-info { display: grid; }
+.wide .rail .rail-item[data-active="true"] { height: 32px; }
+
+.rail-pill, .rail-shade { display: none; }
+.compact .rail-pill { display: flex; align-items: center; gap: 3px; height: 44px; padding: 0 9px 0 11px; border-radius: 22px; background: var(--glass); color: var(--sol); } .rail-pill i svg { width: 25px; height: 25px; } .rail-pill > svg { width: 16px; height: 16px; color: var(--foam); }
+.compact .rail { right: 0; top: 0; bottom: 0; height: 100%; max-height: none; width: min(292px, 82vw); padding: max(8px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 6px; border-radius: 20px 0 0 20px; border-width: 0 0 0 1px; background: rgba(5, 25, 39, .95); z-index: 9; transform: translateX(105%); visibility: hidden; transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility .24s; } .compact .rail.open { transform: none; visibility: visible; }
+.compact .rail-list { flex: 1; } .compact .rail-item, .compact .rail .rail-item[data-active="true"] { height: 42px; font-size: 15px; } .compact .rail-item small { font-size: 12.5px; } .compact .rail-info { width: 40px; height: 40px; } .compact .rail-item { padding-right: 42px; } .compact :is(.rail-step, .rail-guide, .rail-wide) { height: 44px; min-width: 54px; font-size: 15px; } .touch .rail kbd { display: none; }
+.browsing .rail-shade { display: block; position: absolute; inset: 0; background: rgba(4, 18, 30, .42); z-index: 8; pointer-events: auto; touch-action: none; }
+.browsing :is(.pad, .rest, .ret, .cf, .toast, .trick, .thint, .beacon, .fg) { opacity: 0; visibility: hidden; pointer-events: none; }
+.picking .rail { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (max-height: 640px) { .railed .rail-item { height: 25px; } }
+@media (prefers-reduced-motion: reduce) { .rail, .rail-wide svg { transition: none; } .new .rail-item, .rail-guide.fresh, .rail-pill.fresh { animation: none; } }

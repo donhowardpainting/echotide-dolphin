@@ -34,12 +34,12 @@ void main(){ vec3 p = position, n = normal; vUv = uv; vO = position; vPart = aPa
   M = modelMatrix * instanceMatrix;
 #endif
   { ${o.local ?? ''} }
-  vec4 w = M * vec4(p, 1.); vN = normalize(mat3(M) * n);
+  vec4 w = M * vec4(p, 1.); vN = mat3(M) * n; vN /= max(length(vN), 1e-5);
   { ${o.world ?? ''} }
   vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `${SEA} uniform float uLens; varying vec3 vW, vN, vO, vTint; varying vec2 vUv; varying vec4 vPart;
 ${o.fhead ?? ''}
-void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vW); ${(o.side ?? FrontSide) === DoubleSide ? 'if (!gl_FrontFacing) N = -N;' : ''}
+void main(){ vec3 N = vN / max(length(vN), 1e-5), V = normalize(cameraPosition - vW); ${(o.side ?? FrontSide) === DoubleSide ? 'if (!gl_FrontFacing) N = -N;' : ''}
   vec3 alb = vec3(.5), emis = vec3(0.); float gloss = .15, sss = 0., ao = 1., alpha = 1.;
   { ${o.frag ?? ''} }
   float sh = shadowAt(vW, N); vec3 c = light(alb, N, V, vW, gloss, sss, sh, ao) + emis;

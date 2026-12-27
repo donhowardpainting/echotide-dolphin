@@ -7,6 +7,7 @@ import type { GenomeInput } from '../core/genome';
 import type { Species } from '../eras/Beast';
 import type { TrickId } from '../creatures/Tricks';
 import { INK } from '../worlds/Effects';
+import type { Zoom } from '../ui/Feed';
 import { seek } from './checkpoints';
 import { EXPOSURE, type Game } from './Game';
 
@@ -32,7 +33,7 @@ export function expose(g: Game) {
     get wildlife() { return g.reef.creatures.map((c) => ({ id: c.id, form: c.form, state: c.mind.state, player: c.player, isCalf: c.isCalf, podId: c.podId, prey: c.mind.ball ? 'school' : c.mind.prey?.form ?? null, foe: c.mind.foe?.form ?? null, eaten: c.away > 0, position: c.pos.toArray() })); },
     get wildlifeStates() { const o: Record<string, number> = {}; for (const c of g.reef.creatures) o[c.mind.state] = (o[c.mind.state] ?? 0) + 1; return o; }, get wildlifeSeen() { return [...eco().seen]; }, get schoolState() { return g.reef.school.scattering ? 'scattering' : 'schooling'; },
     get wildlifeEvent() { return eco().event?.text ?? null; }, get wildlifeLog() { return [...eco().log]; }, get hunts() { return { ...eco().hunts }; },
-    get podDefense() { const p = g.reef.eco.pod; return { active: p.active, attacker: p.foe?.form ?? null, attackerIsPlayer: !!p.foe?.player, seconds: p.t, adults: p.adults.map((c) => c.mind.state), calf: p.calf?.mind.state ?? null }; },
+    get podDefense() { const p = g.reef.eco.pod; return { active: p.active, warning: p.warning, attacker: p.foe?.form ?? null, attackerIsPlayer: !!p.foe?.player, seconds: p.t, adults: p.adults.map((c) => c.mind.state), calf: p.calf?.mind.state ?? null }; },
     /** Stamina, 0..1, and the blows landed and taken. */ get vigor() { return g.me.vigor; }, get strikes() { return eco().strikes; }, get hitsTaken() { return eco().hits; }, get staggered() { return g.me.stun > 0; }, get knockback() { return g.me.jolt.length(); }, get biting() { return g.me.biting > 0; }, get predator() { return g.hunting; },
     get resonance() { return [...g.journal.chain]; }, get reefEnergy() { return G.uEnergy.value; }, get aurora() { return G.uAurora.value; }, get glow() { return g.me.glow; }, get audio() { return g.audio.ctx?.state ?? 'locked'; }, get muted() { return g.audio.muted; },
     get checkpoint() { return g.checkpoint || null; }, get transitioning() { return g.busy; }, get held() { return g.hold || g.frozen; }, get quality() { return g.tier; }, get fps() { return Math.round(g.fps); }, get frame() { return g.frames; }, get seed() { return g.seed; }, get draws() { return g.r.info.render.calls; },
@@ -44,10 +45,17 @@ export function expose(g: Game) {
     get echo() { const e = land(); return { pings: e?.pings ?? 0, active: e?.echo.active ?? false, radius: e?.echo.radius ?? 0, returns: e?.echoes ?? 0, mothsLit: e?.moths?.glowing ?? 0, mothsCaught: e?.moths?.caught ?? 0, nearestMoth: e?.moths?.nearest(e.body.pos).toArray() ?? null }; },
     get stalking() { return !!land()?.stealthy; }, get footfalls() { return land()?.steps ?? 0; }, get dusk() { return land()?.dusk ?? 0; }, get cameraShake() { return eye().shake; },
     /** What has been learned by doing: unlocked species:deed keys, how many, and how many there are. */ get fieldNotes() { return g.notes.summary; }, get fieldGuide() { return g.guide.open ? g.guide.species : null; }, get labOpen() { return g.lab.open; }, get labConfig() { return { ...g.lab.genome }; },
+    /** The rail on the right: what is on it, and whether it is folded into a drawer. */ get rail() { return { forms: [...document.querySelectorAll<HTMLElement>('.rail-item')].map((b) => b.dataset.form), open: g.hud.rail.open, compact: g.hud.rail.compact }; },
+    /** The wild feed: its size, channel, running counts and every line so far. `by` on a voice is the real animal behind it. */ get feed() { return { zoom: g.hud.feed.zoom, tab: g.hud.feed.tab, stats: { ...g.chronicle.tally }, entries: g.chronicle.entries.map((e) => ({ ...e })) }; }, get eaten() { return eco().eaten; }, get schoolCentre() { return g.reef.school.centre.toArray(); }, /** Fish alive in the bait ball. */ get schoolCount() { return g.reef.school.count; },
+    get podHunt() { const h = g.reef.eco.ring; return { active: h.active, stage: h.active ? h.stage : null, party: h.party.length, placed: h.placed, strikes: h.strikes, prey: h.ball ? 'school' : h.prey?.form ?? null }; },
     /** The engineered animal now alive, with its numbers. */ get customCreature() { return g.released ? { ...g.released.genome, name: FORMS.custom.name, era: eraOfWorld(FORMS.custom.world), ...g.released.profile, active: g.form === 'custom' } : null; },
 
     seekCheckpoint(n: string) { seek(g, n); g.hold = g.review; g.target = g.findTarget(); }, freeze() { g.frozen = true; }, resume() { g.frozen = g.hold = false; g.clock.reset(); },
     step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
+    /** Render the view and count NaN, infinite and negative pixels, before and after the safety pass. */ auditPixels() { return g.auditPixels(); },
+    /** Size of the wild feed: off, whisper or stream. */ setFeed(z: Zoom) { g.hud.feed.set(z); }, setFeedTab(t: 'all' | 'events' | 'voices') { g.hud.feed.channel(t); }, toggleRail(on?: boolean) { g.hud.rail.toggle(on); },
+    /** Put an animal somewhere exact: the player with id omitted, or anyone from `wildlife`. */ moveTo(x: number, y: number, z: number, yaw = 0, id?: number) { const c = id === undefined ? g.body : g.reef.creatures.find((k) => k.id === id); if (!sea() || !c) return false; c.place(x, y, z, yaw); if (c === g.body) g.snapCam(); else { c.anchor.set(x, 0, z); c.depth = y; } g.target = g.findTarget(); g.dirty = 3; return true; },
+    /** Tire the body you are in, or rest it: 0..1. */ setVigor(v: number) { g.me.vigor = Math.min(1, Math.max(0, v)); },
     /** Bite, as F or the Bite button would. */ strike() { return g.strike(); },
     /** Make the nearest idle hunter of a kind hungry now. */ startHunt(id: string) { const e = land(); if (e) return e.eco.provoke((ALIAS[id] ?? id) as Species); return g.reef.eco.provoke((ALIAS[id] ?? id) as OceanForm); },
     /** Swap country at once, keeping the current scale and body. */
