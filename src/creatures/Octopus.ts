@@ -17,8 +17,8 @@ export function grips(c: Creature, dt: number, w: Wish, boost: boolean, e: Env) 
 }
 
 /** Walking on eight arms: any direction, over anything, at the pace the slope allows. */
-export function creep(c: Creature, dt: number, w: Wish, boost: boolean, e: Env) {
-  const p = c.pos, v = c.vel, m = c.m, pace = 1.25 * w.go * (boost ? 1.5 : 1); c.steer(dt, w.yaw, w.go > 0.05 ? 1 : 0, 3.4, 5);
+export function creep(c: Creature, dt: number, w: Wish, boost: number, e: Env) {
+  const p = c.pos, v = c.vel, m = c.m, pace = 1.25 * w.go * (1 + 0.5 * boost); c.steer(dt, w.yaw, w.go > 0.05 ? 1 : 0, 3.4, 5);
   const steep = 1 - c.normal.y, k = 1 - Math.exp(-7 * dt), s = pace / (1 + steep * 1.6), dx = -Math.sin(w.yaw) * s, dz = -Math.cos(w.yaw) * s; v.x += (dx - v.x) * k; v.z += (dz - v.z) * k; v.y = 0;
   const ok = (x: number, z: number) => { const h = e.ground(x, z); return h < -0.7 && Math.hypot(x - REEF_C.x, z - REEF_C.z) < REEF_R; }, nx = p.x + v.x * dt, nz = p.z + v.z * dt;
   if (ok(nx, nz)) { p.x = nx; p.z = nz; } else if (ok(nx, p.z)) { p.x = nx; v.z = 0; } else if (ok(p.x, nz)) { p.z = nz; v.x = 0; } else v.set(0, 0, 0);

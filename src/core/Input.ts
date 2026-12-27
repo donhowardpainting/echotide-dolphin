@@ -1,7 +1,12 @@
 import { clamp } from './math';
+import { ORBIT, Pad } from './Pad';
 
 /** One stick, whatever it came from. x right, y up the screen; `lift` is an optional dive (-1) or rise (+1) for swimmers. */
-export interface Ctl { x: number; y: number; boost: boolean; lift?: number }
+export interface Ctl { x: number; y: number; boost: boolean; lift?: number; /** How hard an analog trigger asks for that boost, 0..1. A key asks for all of it, and leaves this out. */ thrust?: number }
+/** Boost as an amount, whatever asked for it. */
+export const boostOf = (c: Ctl) => (c.boost ? c.thrust ?? 1 : 0);
+/** What the body moves through, which decides what a held A or B means on a controller. */
+export type Medium = 'swim' | 'walk' | 'air' | 'cosmos';
 
 const DEAD = 0.08, RADIUS = 52, /** Radians of view per pixel dragged. */ TURN = { mouse: 0.0042, touch: 0.0072 };
 /** Round dead zone, then a soft curve: fine aim near the centre, full authority at the rim. */
@@ -13,6 +18,7 @@ function shape(dx: number, dy: number): [number, number] { const l = Math.hypot(
  * camera round the body; otherwise (flying, and the other worlds) a drag anywhere is the stick.
  */
 export class Input {
+  readonly pad = new Pad(); medium: Medium = 'swim';
   ctl: Ctl = { x: 0, y: 0, boost: false }; touchMode = matchMedia('(pointer: coarse)').matches; touched = false;
   stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 }; /** Unspent view drag, in half-screens. */ look = { on: false, x: 0, y: 0 };
   /** The camera orbits freely and the stick is read relative to it. */ orbit = true; /** Unspent orbit, radians. */ readonly turn = { x: 0, y: 0 };
@@ -51,7 +57,7 @@ export class Input {
     const up = (e: PointerEvent) => { const m = this.moved.get(e.pointerId); if (m === undefined) return; this.moved.delete(e.pointerId); if (m < 0.14 && e.type === 'pointerup') this.onTap(e.clientX, e.clientY); if (e.pointerId === this.stickId) this.dropStick(); if (e.pointerId === this.lookId) this.dropLook(); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('wheel', (e) => { // anywhere, including over the reticle; only the sheets keep their own scrolling
-      if ((e.target as Element | null)?.closest?.('.world, .book, .rail-list, .cf-log, #creature-lab, #field-guide')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
+      if ((e.target as Element | null)?.closest?.('.world, .book, .rail-list, .cf-log, #creature-lab, #field-guide, #controller-map')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
       if (this.wheel < -90) { this.wheel = -1e9; this.onDive(); } else if (this.wheel > 90) { this.wheel = 1e9; this.onRise(); } // one shift per flick
     }, { passive: false });
   }
@@ -63,7 +69,9 @@ export class Input {
   setBoost(on: boolean) { const twice = on && !this.held && this.tapBoost(); this.held = on; return twice; }
 
   /** Take this step's share of the orbit drag; the rest follows over the next few frames, which hides uneven pointer events. */
-  spendTurn(dt: number) { const k = 1 - Math.exp(-34 * dt), T = this.turn, x = T.x * k, y = T.y * k; T.x -= x; T.y -= y; return { x, y }; }
+  spendTurn(dt: number) { const k = 1 - Math.exp(-34 * dt), T = this.turn, x = T.x * k, y = T.y * k; T.x -= x; T.y -= y; const R = this.pad.right; return { x: x - R.x * ORBIT.yaw * dt, y: y + R.y * ORBIT.pitch * dt }; }
+  /** The view is being turned by hand, by a drag or by the right stick. */
+  get viewing() { return this.look.on || this.pad.looking; }
 
   /** Read the stick once per step. View drag is spent as steering, so a swipe turns you and then lets go. */
   poll(dt = 1 / 60) {
@@ -71,6 +79,13 @@ export class Input {
     c.x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); c.y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'); c.lift = Math.max(k('KeyT', 'PageUp'), this.hunter() ? 0 : k('KeyF', 'KeyF')) - (this.sly ? k('PageDown', 'PageDown') : k('KeyQ', 'PageDown'));
     if (this.stick.on) { const [x, y] = shape(this.stick.dx, this.stick.dy); if (x || y) { c.x = x; c.y = y; } }
     if (Math.abs(L.x) + Math.abs(L.y) > 0.004) { c.x = clamp(c.x + L.x * 5, -1, 1); c.y = clamp(c.y + L.y * 5, -1, 1); const f = Math.exp(-4.2 * dt); L.x *= f; L.y *= f; } else L.x = L.y = 0;
-    c.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.held; return c;
+    c.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.held; c.thrust = undefined; this.blend(c); return c;
   }
+  /** Add the controller to whatever else is being pressed. */
+  private blend(c: Ctl) {
+    const p = this.pad, M = this.medium, sky = M === 'cosmos'; let x = p.left.x, y = p.left.y; if (sky) { x += p.right.x; y += p.right.y; } if (sky || M === 'air') y += p.lift; // out there both sticks turn the same thing
+    if (x || y) { c.x = clamp(c.x + x, -1, 1); c.y = clamp(c.y + y, -1, 1); } if (M === 'swim' && p.lift) c.lift = clamp((c.lift ?? 0) + p.lift, -1, 1); if (!c.boost && p.thrust > 0) { c.boost = true; c.thrust = p.thrust; }
+  }
+  /** The right trigger pulled all the way: a dash, or a breach if it is the second in a row. */
+  surge() { if (!this.tapBoost()) this.onDash(); }
 }

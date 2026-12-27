@@ -1,5 +1,5 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedMesh, LineSegments, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, SphereGeometry, Vector3, type IUniform } from 'three';
-import type { Ctl } from '../core/Input';
+import { boostOf, type Ctl } from '../core/Input';
 import { G } from '../core/globals';
 import { clamp, damp, rng } from '../core/math';
 import { GLSL_PALETTE } from '../core/palette';
@@ -39,7 +39,7 @@ export class AtomWorld {
   ability() { this.uPulse.value[this.pi] = 0; this.pi = (this.pi + 1) % 3; this.uHot.value = 1; this.state = this.morph > 0.5 ? this.next : this.state; this.next = (this.state + 1) % 5; this.morph = 0; this.jumps++; return this.next; }
   step(dt: number, c: Ctl) {
     this.t += dt; this.orbit.step(dt, c); this.uPulse.value.forEach((v, i) => { if (v >= 0) this.uPulse.value[i] = v + dt > 5 ? -1 : v + dt; }); this.uHot.value = damp(this.uHot.value, 0, 1, dt); if (this.morph < 1) { this.morph = Math.min(1, this.morph + dt * 1.3); if (this.morph === 1) this.state = this.next; }
-    const shell = SHELLS[[0, 1, 2, 2, 2][this.next]]; this.R = damp(this.R, shell, 2.4, dt); this.ea += dt * (1.5 + c.x * 1.6) * (c.boost ? 1.8 : 1) * (4 / this.R); this.eb = clamp(damp(this.eb, 0.35 + c.y * 0.9, 1.6, dt), -1.2, 1.2);
+    const shell = SHELLS[[0, 1, 2, 2, 2][this.next]]; this.R = damp(this.R, shell, 2.4, dt); this.ea += dt * (1.5 + c.x * 1.6) * (1 + 0.8 * boostOf(c)) * (4 / this.R); this.eb = clamp(damp(this.eb, 0.35 + c.y * 0.9, 1.6, dt), -1.2, 1.2);
     const u = Math.cos(this.ea), v = Math.sin(this.ea), ci = Math.cos(this.eb), si = Math.sin(this.eb); this.electron.set(u * this.R, v * si * this.R + 0.12 * Math.sin(this.t * 13), v * ci * this.R); this.trail.unshift(this.electron.clone()); if (this.trail.length > TRAIL) this.trail.pop();
     const fr = this.uPulse.value; for (const m of this.mols) { const r = m.p.length(); for (const p of fr) if (p >= 0 && Math.abs(p * 13 - r) < 1.2) m.hot = 1; m.hot = damp(m.hot, 0, 0.7, dt); D.copy(m.w).multiplyScalar(dt * (1 + m.hot * 3)); m.q.premultiply(Q.set(D.x / 2, D.y / 2, D.z / 2, 1).normalize()); m.ph += dt * (7 + m.hot * 12); }
   }

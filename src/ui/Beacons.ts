@@ -19,7 +19,7 @@ export class Beacons {
   private el = new Map<CountryId, HTMLButtonElement>(); onPick = (_: CountryId) => {}; onGesture = () => {};
   constructor(parent: HTMLElement) {
     for (const id of COUNTRY_IDS) {
-      const b = document.createElement('button'), n = document.createElement('b'), k = document.createElement('kbd'); b.className = 'beacon'; b.dataset.beacon = id; n.textContent = COUNTRIES[id].name; k.textContent = 'Z'; b.append(k, n); b.setAttribute('aria-label', `Travel to ${COUNTRIES[id].name}`); parent.append(b); this.el.set(id, b);
+      const b = document.createElement('button'), n = document.createElement('b'), k = document.createElement('kbd'); b.className = 'beacon'; b.dataset.beacon = id; n.textContent = COUNTRIES[id].name; k.textContent = 'Z'; k.dataset.pad = 'down'; b.append(k, n); b.setAttribute('aria-label', `Travel to ${COUNTRIES[id].name}`); parent.append(b); this.el.set(id, b);
       b.addEventListener('click', () => { this.onGesture(); this.onPick(id); });
     }
   }

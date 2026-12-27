@@ -65,6 +65,29 @@ Touch: put a thumb anywhere on the left half to move, drag on the right to look 
 
 Scales affect each other. A solar flare lights the planet's aurora, a tidal pulse energises the reef, and an atomic harmonic makes the animal you dived out of glow. Use abilities at all seven scales, less than a minute apart, for the full resonance.
 
+## Xbox controller
+
+Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and press any button; browsers hide a controller until you do. There is nothing to set up. The prompts on screen turn into Xbox buttons at the first press and back into keys at the first key. `Menu`, or the controller button in the top row, shows the whole map and pauses.
+
+| Control | Does |
+| --- | --- |
+| Left stick | Move, relative to the camera. A lighter push is slower for swimmers and walkers; wings and the cosmic scales turn more gently |
+| Right stick | Turn and pitch the camera. Swimmers follow its slope. In the air it looks round the body and springs back. Press it (R3) to bring the camera behind you |
+| `RT` | Speed, by how far it is pulled; all the way dashes. Pull twice quickly to breach |
+| `LT` | Sonar, or the call of whatever you are: song, roar, ink, echo, flare |
+| `A` | Breach; in the air, the trick the left stick points at. Crab, lion and raptor jump, wings and the rest burst. Keep it held to rise or climb |
+| `B` | Dive or descend while held. On foot in the eras, stalk low. Closes whatever is open |
+| `X` | Bite, pounce or strike for hunters; dash plus ability for everyone else |
+| `Y` | Become the highlighted creature |
+| `LB` / `RB` | Up / down the rail. Press ahead of the journey and it goes to the last one you picked |
+| D-pad up / down | Rise to a larger scale / dive to a smaller one. With the field guide open, turn its pages |
+| D-pad left / right | Wild feed size / travel to an era or coast |
+| `View` / `Menu` | Field guide / controller map, which also leads to the Lab, the journal and sound |
+
+In the travel sheet, the map and the Lab: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
+
+Rumble is different for sonar, breach, splashdown, dash, strike, being hit, scale changes and possession, and is silent where the browser has no motor to drive. Any controller the browser reports with the standard mapping works. `src/core/Pad.ts` reads it, `src/core/Haptics.ts` is the rumble, and `src/game/Controls.ts` says what each button means for each body.
+
 ## Review mode
 
 `/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod|savanna-lion|savanna-bat|cretaceous-trex|cretaceous-raptor|cretaceous-pteranodon|cretaceous-mosasaurus`
@@ -79,6 +102,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `openFieldGuide(formId?)`, `closeFieldGuide()`; read `fieldNotes`
 - `openLab()`, `closeLab()`, `setLabConfig({ plan, limbs, coat, ability, color, size, name })`, `dropLabCreature(era?)`; read `customCreature`
 - `setFeed('off'|'whisper'|'stream')`, `setFeedTab(tab)`, `toggleRail(on?)`; read `feed`, `rail`
+- `toggleControllerMap(on?)`; read `gamepad`: `connected`, `device`, the sticks after their dead zones, `thrust`, `mapOpen`, `rumbles` and `lastRumble`
 - `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
 - `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`

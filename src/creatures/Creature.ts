@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import type { Ctl } from '../core/Input';
+import { boostOf, type Ctl } from '../core/Input';
 import type { Rig } from '../core/ChaseCamera';
 import { Spring } from '../core/ChaseCamera';
 import { isCephalopod, isFlyer, isInsect, type OceanForm } from '../core/forms';
@@ -134,18 +134,18 @@ export class Creature {
 
   // ------------------------------------------------------------ swimming
   private swim(dt: number, c: Ctl, e: Env, mine: boolean) {
-    const m = this.m, p = this.pos, surf = e.surf(p.x, p.z), k = this.scale; let y = c.y, boost = c.boost ? 1 : 0;
+    const m = this.m, p = this.pos, surf = e.surf(p.x, p.z), k = this.scale; let y = c.y, boost = boostOf(c);
     if (this.breachT > 0) { this.breachT -= dt; if (!this.air) { boost = 1; y = this.pitch < 0.98 ? 1 : 0; } }
     this.boostK = damp(this.boostK, boost, 4, dt); this.tricks.step(dt, this.air, mine ? c : null);
     if (this.air) { this.fly(dt, c, e, surf); return; }
     const w = mine ? this.wish(c, e) : null, D2 = this.burst;
-    if (this.form === 'octopus') { const o = w ?? { yaw: this.yaw - c.x, pitch: c.y, go: Math.min(1, Math.hypot(c.x, c.y)) }; if (grips(this, dt, o, boost > 0, e)) { creep(this, dt, o, boost > 0, e); this.stance = damp(this.stance, 1, 7, dt); return; } this.stance = damp(this.stance, 0, 6, dt); }
+    if (this.form === 'octopus') { const o = w ?? { yaw: this.yaw - c.x, pitch: c.y, go: Math.min(1, Math.hypot(c.x, c.y)) }; if (grips(this, dt, o, boost > 0.6, e)) { creep(this, dt, o, boost, e); this.stance = damp(this.stance, 1, 7, dt); return; } this.stance = damp(this.stance, 0, 6, dt); }
     this.wet = damp(this.wet, 0, 6, dt); let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
     if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
     const maxP = lerp(1.32, 0.98, m.mass);
     if (w) {
       if (far > REEF_R) w.yaw += wrapPi(Math.atan2(dx, dz) - w.yaw) * smooth(REEF_R, REEF_R + 22, far);
-      const deep = surf - p.y; if (m.leap && boost && !this.breachT && c.y > 0.5 && w.pitch > -0.12 && deep < 7) w.pitch = Math.max(w.pitch, deep < 4 * Math.sqrt(k) ? 0.85 : 0.42); // near the surface, a charge ahead becomes a porpoising leap
+      const deep = surf - p.y; if (m.leap && boost > 0.5 && !this.breachT && c.y > 0.5 && w.pitch > -0.12 && deep < 7) w.pitch = Math.max(w.pitch, deep < 4 * Math.sqrt(k) ? 0.85 : 0.42); // near the surface, a charge ahead becomes a porpoising leap
       if (this.breachT > 0) { w.pitch = 1; w.go = 1; } else if (this.soft && w.go < 0.05 && this.form === 'octopus') w.pitch = -0.5;
       if (this.wall > 0) w.pitch = Math.max(w.pitch, 0.06);
       this.steer(dt, w.yaw, far > REEF_R ? 1 : 0.45 + 0.55 * Math.min(1, w.go), m.turn * lerp(1.5, 1.15, m.mass) * (D2.active ? 1.5 : 1), lerp(4.6, 1.7, m.mass));
@@ -214,7 +214,7 @@ export class Creature {
    */
   private scurry(dt: number, c: Ctl, e: Env) {
     const m = this.m, v = this.vel, D2 = this.burst, w = this.wish(c, e); if (D2.active && w.go < 0.05) w.yaw = this.crabYaw;
-    const pace = D2.active ? D2.def.burst : Math.min(1, w.go) * (c.boost ? m.boost : m.cruise), hold = this.grounded || D2.active; this.boostK = damp(this.boostK, c.boost && w.go > 0 ? 1 : 0, 6, dt); if (w.go > 0.05) this.crabYaw = w.yaw;
+    const pace = D2.active ? D2.def.burst : Math.min(1, w.go) * lerp(m.cruise, m.boost, boostOf(c)), hold = this.grounded || D2.active; this.boostK = damp(this.boostK, w.go > 0 ? boostOf(c) : 0, 6, dt); if (w.go > 0.05) this.crabYaw = w.yaw;
     const vx = -Math.sin(w.yaw) * pace, vz = -Math.cos(w.yaw) * pace, k = 1 - Math.exp(-(D2.active ? 22 : !hold ? 2.5 : pace > this.speed ? 7.5 : 10) * dt); v.x += (vx - v.x) * k; v.z += (vz - v.z) * k;
     if (w.go > 0.05) { const L = w.yaw + 1.12, R = w.yaw - 1.12; this.steer(dt, Math.abs(wrapPi(L - this.yaw)) < Math.abs(wrapPi(R - this.yaw)) ? L : R, 1, 5.2, 7); } else this.steer(dt, this.yaw, 1, 5, 7);
     this.tread(dt, e);

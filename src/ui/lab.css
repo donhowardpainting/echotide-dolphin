@@ -1,7 +1,7 @@
 /* The Creature Lab: controls left, animal in the middle, consequences right. */
 .lab { position: absolute; inset: 0; z-index: 20; display: none; pointer-events: auto; text-shadow: none; padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)); gap: 12px 20px; grid-template: "head head head" auto "opts stage stats" auto "opts stage out" minmax(0, 1fr) "opts stage drop" auto / 396px minmax(0, 1fr) 336px; }
 .lab.on { display: grid; animation: lab-in .3s ease-out; } @keyframes lab-in { from { opacity: 0; } }
-.labbing > *:not(.lab) { visibility: hidden !important; pointer-events: none !important; } .labbing > *:not(.lab) * { visibility: hidden !important; pointer-events: none !important; } #hud.labbing::before { display: none; }
+.labbing > *:not(.lab, .xtoast) { visibility: hidden !important; pointer-events: none !important; } .labbing > *:not(.lab, .xtoast) * { visibility: hidden !important; pointer-events: none !important; } #hud.labbing::before { display: none; }
 .lab-scroll { display: contents; }
 .lab-head { grid-area: head; display: flex; align-items: center; gap: 12px; } .lab-head > div { flex: 1; } .lab h2 { font-size: 27px; font-weight: 600; letter-spacing: -.01em; line-height: 1.1; } .lab-head p { font-size: 14px; color: var(--sand); margin-top: 3px; }
 .lab-dice { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px 0 13px; border-radius: 22px; background: rgba(191, 246, 255, .12); font-weight: 600; font-size: 15px; touch-action: manipulation; } .lab-dice svg { width: 21px; height: 21px; color: var(--bio); } .lab-dice:hover, .lab .close:hover { background: rgba(191, 246, 255, .22); }

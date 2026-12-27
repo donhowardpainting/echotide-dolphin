@@ -50,6 +50,9 @@ export function expose(g: Game) {
     get podHunt() { const h = g.reef.eco.ring; return { active: h.active, stage: h.active ? h.stage : null, party: h.party.length, placed: h.placed, strikes: h.strikes, prey: h.ball ? 'school' : h.prey?.form ?? null }; },
     /** The engineered animal now alive, with its numbers. */ get customCreature() { return g.released ? { ...g.released.genome, name: FORMS.custom.name, era: eraOfWorld(FORMS.custom.world), ...g.released.profile, active: g.form === 'custom' } : null; },
 
+    /** The controller: who is connected, which device the prompts are for, the sticks after their dead zones, and what has been felt. */
+    get gamepad() { const p = g.input.pad; return { connected: p.connected, id: p.now?.id ?? null, index: p.now?.index ?? null, mapping: p.now?.mapping ?? null, name: p.name || null, device: p.device, move: { ...p.left }, look: { ...p.right }, thrust: p.thrust, lift: p.lift, pressed: p.down.flatMap((d, i) => (d ? [i] : [])), mapOpen: g.map.open, rumbles: g.haptics.log.map((r) => ({ ...r })), lastRumble: g.haptics.log.at(-1) ?? null }; },
+    toggleControllerMap(on?: boolean) { g.map.toggle(on); },
     seekCheckpoint(n: string) { seek(g, n); g.hold = g.review; g.target = g.findTarget(); }, freeze() { g.frozen = true; }, resume() { g.frozen = g.hold = false; g.clock.reset(); },
     step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
     /** Render the view and count NaN, infinite and negative pixels, before and after the safety pass. */ auditPixels() { return g.auditPixels(); },

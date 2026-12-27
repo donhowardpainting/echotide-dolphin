@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Rig } from '../core/ChaseCamera';
 import type { EraForm, EraWorldId } from '../core/forms';
 import type { Profile, Genome } from '../core/genome';
-import type { Ctl } from '../core/Input';
+import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import { Dash } from '../creatures/Dash';
 import type { AIState } from '../creatures/Mind';
@@ -64,6 +64,8 @@ export class Beast {
   facing(q: Vector3) { this.forward(D); S.copy(q).sub(this.pos); return S.dot(D) / Math.max(0.01, S.length()); }
   place(x: number, y: number, z: number, yaw: number, e: Place) { this.pos.set(x, this.m.gait === 'ground' ? e.ground(x, z) + this.m.stand : y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = this.vy = this.stretch = this.gallop = this.crouch = this.swoop = this.stun = this.bite = this.biting = this.aloft = this.dash = this.carry = 0; this.low = false; this.grounded = true; this.jolt.set(0, 0, 0); this.burst.clear(); this.speed = this.m.gait === 'ground' ? 0 : this.m.walk; this.forward(this.vel).multiplyScalar(this.speed); return this; }
 
+  /** Straight up and on, if the feet are on the ground and built for it. */
+  jump() { if (!this.m.hop || !this.grounded || this.stun > 0) return false; this.grounded = false; this.aloft = 0; this.vy = this.m.hop * 0.85; this.low = false; return true; }
   /** Spring at something, claws or jaws first. */
   pounce(at: Beast | null) { this.quarry = at; this.biting = 0.55; this.bite = 1; if (this.m.hop && this.grounded) { const d = at ? at.pos.distanceTo(this.pos) : 5; this.grounded = false; this.aloft = 0; this.vy = this.m.hop * clamp(0.62 + d * 0.045, 0.65, 1); this.speed = Math.max(this.speed, clamp(d * 1.5 + (at ? at.speed * 0.9 : 0), 6, this.m.burst * 1.05)); this.biting = 0.8; const h = at ? Math.atan2(this.pos.x - at.pos.x, this.pos.z - at.pos.z) : this.yaw; this.vel.x = -Math.sin(h) * this.speed; this.vel.z = -Math.cos(h) * this.speed; /* all the push happens before the feet leave the ground */ } else { this.dash = Math.max(this.dash, 0.8); this.speed = Math.max(this.speed, this.m.run * 0.9); } this.low = false; }
 
@@ -77,7 +79,7 @@ export class Beast {
   }
   /** Which way, how steeply and how hard: from the stick in the camera's frame, or from the animal's own wits. */
   private intent(dt: number, c: Ctl | null, e: Place) {
-    if (c) { const m = Math.min(1, Math.hypot(c.x, c.y)), lift = c.lift ?? 0; let yaw = this.yaw, pitch = lift * 0.8, go = Math.max(m, this.m.gait === 'swim' ? Math.abs(lift) * 0.7 : 0); if (m > 0.06) { yaw = e.view.yaw - Math.atan2(c.x, c.y); pitch += e.view.pitch * (c.y / Math.hypot(c.x, c.y)); } if (c.boost && !go) go = 1; return { yaw, pitch: clamp(pitch, -1.1, 1.1), go, run: c.boost ? 1 : 0 }; }
+    if (c) { const m = Math.min(1, Math.hypot(c.x, c.y)), lift = c.lift ?? 0; let yaw = this.yaw, pitch = lift * 0.8, go = Math.max(m, this.m.gait === 'swim' ? Math.abs(lift) * 0.7 : 0); if (m > 0.06) { yaw = e.view.yaw - Math.atan2(c.x, c.y); pitch += e.view.pitch * (c.y / Math.hypot(c.x, c.y)); } if (c.boost && !go) go = 1; return { yaw, pitch: clamp(pitch, -1.1, 1.1), go, run: boostOf(c) }; }
     const w = this.wits, p = this.pos; if (!w.urge) { this.whim -= dt; if (this.whim < 0) { this.whim = 2 + e.rnd() * 5; this.wx = e.rnd(); } const dir = this.id % 2 ? 1 : -1, an = Math.atan2(p.z - this.home.z, p.x - this.home.x) + dir * 0.7; w.goal.set(this.home.x + Math.cos(an) * this.orbit, this.depth, this.home.z + Math.sin(an) * this.orbit); w.go = this.m.gait === 'ground' && this.wx < 0.62 ? 0 : 1; w.pace = 0; }
     const g = w.goal, flat = Math.hypot(g.x - p.x, g.z - p.z), stop = this.m.gait === 'ground' && flat < Math.max(0.5, this.size * 0.25) ? 0 : 1; return { yaw: Math.atan2(p.x - g.x, p.z - g.z), pitch: clamp(Math.atan2(g.y - p.y, flat + this.size * 0.4), -0.9, 0.8), go: w.go * stop, run: w.pace };
   }
@@ -99,7 +101,7 @@ export class Beast {
 
   /** Wings: the stick turns and climbs. Height becomes speed and speed becomes height; warm air is free. */
   private fly(dt: number, c: Ctl | null, e: Place) {
-    const m = this.m, p = this.pos, D2 = this.burst; let x: number, y: number, run: number; if (c) { x = c.x; y = clamp(c.y + (c.lift ?? 0), -1, 1); run = c.boost ? 1 : 0; } else { const w = this.intent(dt, null, e); x = clamp(wrapPi(w.yaw - this.yaw) * -1.8, -1, 1); y = clamp((w.pitch - this.pitch) * 2.2, -1, 1); run = w.run; } this.boostK = damp(this.boostK, run, 4, dt);
+    const m = this.m, p = this.pos, D2 = this.burst; let x: number, y: number, run: number; if (c) { x = c.x; y = clamp(c.y + (c.lift ?? 0), -1, 1); run = boostOf(c); } else { const w = this.intent(dt, null, e); x = clamp(wrapPi(w.yaw - this.yaw) * -1.8, -1, 1); y = clamp((w.pitch - this.pitch) * 2.2, -1, 1); run = w.run; } this.boostK = damp(this.boostK, run, 4, dt);
     const hx = p.x - HOME.x, hz = p.z - HOME.z, far = Math.hypot(hx, hz); if (far > HOME.r - 14) x = lerp(x, clamp(wrapPi(Math.atan2(hx, hz) - this.yaw) * -1.4, -1, 1), smooth(HOME.r - 14, HOME.r + 6, far));
     this.turnV = damp(this.turnV, -x * m.turn * (D2.active ? 1.3 : 1), lerp(8, 4, m.mass), dt); this.yaw = wrapPi(this.yaw + this.turnV * dt); this.pitV = damp(this.pitV, y * (this.size < 1 ? 2.2 : 1.25) * (y * this.pitch < 0 ? 1.7 : 1), 10, dt); this.pitch = clamp(this.pitch + this.pitV * dt, -1.15, 0.95); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0.02, 1.6, dt); this.roll = damp(this.roll, clamp(this.turnV / m.turn, -1, 1) * 0.95, 5, dt);
     if (this.swoop > 0) { const low = p.y - Math.max(e.ground(p.x + this.vel.x * 0.5, p.z + this.vel.z * 0.5), e.surf(p.x, p.z)) < 5 + this.speed * 0.12; this.swoop = low || (y > 0.6 && this.swoop < 2.2) ? 0 : this.swoop - dt; if (this.swoop > 0) this.pitch = damp(this.pitch, -0.80, 6, dt); } // level out just above whatever is below

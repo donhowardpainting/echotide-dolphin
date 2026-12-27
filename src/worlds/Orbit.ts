@@ -1,12 +1,12 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import type { Ctl } from '../core/Input';
+import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp } from '../core/math';
 
 /** Weighty orbit rig shared by the star, the planet and the atom. */
 export class Orbit {
   yaw = 0; pitch = 0; vy = 0; vp = 0; zoom = 1; fov = 45;
   constructor(readonly cam: PerspectiveCamera, public dist: number, private drift: number, private maxP = 1.1, private gain = 1.3) {}
-  step(dt: number, c: Ctl) { const k = this.gain * (c.boost ? 1.9 : 1); this.vy = damp(this.vy, c.x * k + this.drift, 2.6, dt); this.vp = damp(this.vp, c.y * k * 0.8, 2.6, dt); this.yaw += this.vy * dt; this.pitch = clamp(this.pitch + this.vp * dt, -this.maxP, this.maxP); this.zoom = damp(this.zoom, c.boost ? 0.86 : 1, 2, dt); }
+  step(dt: number, c: Ctl) { const k = this.gain * (1 + 0.9 * boostOf(c)); this.vy = damp(this.vy, c.x * k + this.drift, 2.6, dt); this.vp = damp(this.vp, c.y * k * 0.8, 2.6, dt); this.yaw += this.vy * dt; this.pitch = clamp(this.pitch + this.vp * dt, -this.maxP, this.maxP); this.zoom = damp(this.zoom, 1 - 0.14 * boostOf(c), 2, dt); }
   dir(o = new Vector3()) { const c = Math.cos(this.pitch); return o.set(Math.sin(this.yaw) * c, Math.sin(this.pitch), Math.cos(this.yaw) * c); }
   apply(aspect: number, shift = 0) { const fit = aspect < 1 ? 1 + (1 / aspect - 1) * 0.62 : 1; this.dir(this.cam.position).multiplyScalar(this.dist * this.zoom * fit); this.cam.up.set(0, 1, 0); this.cam.lookAt(0, 0, 0); this.cam.fov = this.fov; this.cam.aspect = aspect; this.cam.updateProjectionMatrix(); this.cam.setViewOffset(aspect * 1000, 1000, shift * 1000 * Math.min(1, aspect), 0, aspect * 1000, 1000); this.cam.updateMatrixWorld(); }
 }
