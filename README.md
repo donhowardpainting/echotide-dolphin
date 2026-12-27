@@ -11,7 +11,8 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | --- | --- |
 | `WASD` / arrows | Move the way the key points on the screen: `W` is away from the camera, `D` is screen right |
 | Mouse drag | Turn the camera. Swimmers follow its slope, so looking down and pressing `W` dives |
-| `Q` / `F` | Dive / rise (swimmers) |
+| `Q` / `T` | Dive / rise (swimmers). `F` also rises for anything that does not hunt |
+| `F` | Bite (shark, orca) or lash (giant squid). Dashing into prey strikes too |
 | `Shift` | Dash. Hold for speed (crab: run). Tap twice to breach |
 | `Space` | Dash plus the ability of the current form. In the air: flip |
 | `E` / click the reticle | Become the highlighted creature |
@@ -19,6 +20,10 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | `1`-`7` / click the ladder | Star, planet, whale, dolphin, crab, plankton, atom |
 | `C` / Globe button | Travel to another country (`1`-`5` picks one) |
 | `J` `M` `R` | Journal, mute, reset |
+
+**Creature history**: the panel on the right lists every form you have been, marks the one you are, and counts them. Click one to be it again. On a phone it is a pill under the score; tap to open.
+
+**Wildlife**: the reef has a food web (`src/creatures/Ecosystem.ts`). Now and then a shark stalks the reef fish, a gull dives, an octopus inks and flees; the rest of the time they cruise, feed and school. Animals you attack answer in their own way: sharks turn, giant squid lash, and an orca pod closes round its calf, calls the alarm, flanks and rams (`src/creatures/PodDefense.ts`). Hits cost stamina; run out and you are driven off. `?checkpoint=shark-pod` starts you behind the calf.
 
 **Tricks** (dolphin, orca, whale, manta): hold a direction as you press `Space` in the air. Up is a backflip, down a frontflip, sideways a barrel roll then a 360, diagonal a corkscrew; no direction cycles through them. Press again to chain.
 
@@ -30,28 +35,29 @@ Winged forms fly like a glider instead: `W` climbs, `S` dives, `A` and `D` bank,
 
 **Octopus, squid, giant squid**: the octopus walks on its arms over anything on the seabed, lets go to jet when you boost, dash or rise, and settles again when you slow down; its ability is a lingering ink cloud. The squid flashes its colours. The giant squid patrols the canyon and has a jet burst.
 
-Touch: put a thumb anywhere on the left half to move, drag on the right to look (and aim up or down). Dash, Boost (hold for speed, tap twice to breach), Ability / Flip and Become are bottom right; the ladder and Globe are above.
+Touch: put a thumb anywhere on the left half to move, drag on the right to look (and aim up or down). Dash, Boost (hold for speed, tap twice to breach), Ability / Flip, Become and, for hunters, Bite are bottom right; the ladder and Globe are above.
 
 Scales affect each other. A solar flare lights the planet's aurora, a tidal pulse energises the reef, and an atomic harmonic makes the animal you dived out of glow. Use abilities at all seven scales, less than a minute apart, for the full resonance.
 
 ## Review mode
 
-`/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid`
+`/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod`
 
 The checkpoint is simulated to the same state every time, then held in near-stillness until the first input. Add `&freeze=1` to stop it completely, `&country=bahamas|japan|norway|brazil|australia` to set the coast, `&quality=high|mobile|low` to force a tier. `window.__GAME_READY__` turns true after the first frames.
 
-`window.__GAME_DEBUG__` has live state (`snapshot()` copies it) plus:
+`window.__GAME_DEBUG__` (also `window.__ECHOTIDE__`) has live state (`snapshot()` copies it) plus:
 
 - `setCountry(id)`, `becomeForm(formId)`, `triggerFlip(kind?)`
 - `step(frames, ctl)` (the player's `x`, `y` are read relative to the camera), `seekCheckpoint(name)`, `freeze()`, `resume()`
+- `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
 ## Layout
 
 - `src/game` loop, possession, travel, journal, checkpoints, debug API
 - `src/core` countries, forms, scale director, chase camera, post and lens transitions, shared materials, input
-- `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school
+- `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod defence
 - `src/worlds` reef, island and landmarks, star, planet, plankton, atom
-- `src/ui` HUD, country sheet, planet beacons
+- `src/ui` HUD, creature history, wildlife banner, country sheet, planet beacons
 - `src/shaders` sky, water optics, caustics, light shafts, lens, grade
 
 Tests look for `CHROMIUM_PATH`, then Playwright's browser, then any other installed Chromium. Screenshots land in `shots/`. `tools/shoot.mjs` captures checkpoints from a running preview.

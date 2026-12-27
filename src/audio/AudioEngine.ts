@@ -96,6 +96,12 @@ export class AudioEngine {
     if (form === 'crab') for (let i = 0; i < 7; i++) this.hiss(rand(2400, 4600), 1500, 0.02, 0.4, { at: i * 0.032, q: 3, dry: true });
     else if (form === 'octopus' || form === 'squid' || form === 'giant-squid') for (let i = 0; i < 5; i++) { const f = rand(180, 420) / big; this.tone(f, f * 2.1, 0.09, 0.14, { at: 0.05 + i * 0.05, dry: true }); }
   }
+  /** Jaws, or a whip of arms: a snap with a rush of water behind it. */
+  bite(form: FormId) { const big = form === 'shark' ? 1 : 1.5; this.hiss(700 / big, 2800 / big, 0.12, 0.7, { atk: 0.02, q: 0.8, dry: true }); this.tone(190 / big, 52 / big, 0.16, 0.6, { at: 0.07, dry: true, atk: 0.004 }); this.hiss(3800, 900, 0.045, 0.7, { at: 0.09, q: 1.2, dry: true }); }
+  /** Something heavy arriving. `near` is 0..1. */
+  thud(size: number, near = 1) { const b = Math.max(0.7, Math.min(2.4, Math.sqrt(size / 2.5))); this.tone(120 / b, 30, 0.5, 0.95 * near, { dry: true, atk: 0.004 }); this.hiss(900 / b, 120, 0.4, 0.8 * near, { type: 'lowpass', dry: true }); for (let i = 0; i < 7; i++) { const f = rand(180, 620); this.tone(f, f * 1.7, 0.08, 0.12 * near, { at: 0.08 + Math.random() * 0.5, dry: true }); } }
+  /** The whole pod calling at once: overlapping, urgent and rising. */
+  alarm(first: boolean, near = 1) { const g = (first ? 0.17 : 0.08) * near; this.clicks(first ? 20 : 10, 0.3 * near); for (let i = 0; i < (first ? 3 : 1); i++) this.orca(g * (1 - i * 0.2), 0.05 + i * 0.32); if (first) this.tone(92, 150, 1.1, 0.3 * near, { type: 'sawtooth', cut: 420, atk: 0.08, wet: 0.9 }); }
   /** Not recharged yet. */
   spent() { this.tone(150, 118, 0.09, 0.10, { type: 'triangle', dry: true }); }
   splash(v: number, out: boolean, size: number) { const g = Math.min(1, 0.25 + v / 16); this.hiss(out ? 900 : 3200, out ? 5200 : 240, 0.5 + size * 0.03, g, { dry: true, q: 0.4 }); this.hiss(4200, 1800, 1.2, g * 0.4, { at: 0.06, dry: true, q: 0.5 }); this.tone(150 / Math.sqrt(size), 42, 0.45, g * (out ? 0.25 : 0.7), { dry: true }); if (!out) for (let i = 0; i < 9; i++) { const f = rand(260, 900); this.tone(f, f * 1.6, 0.08, 0.12, { at: 0.12 + Math.random() * 0.8 }); } }

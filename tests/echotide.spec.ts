@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 type Snap = Record<string, any>;
 const DESK = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 640, height: 400 };
-const CHECKPOINTS = { dolphin: 'dolphin', breach: 'dolphin', crab: 'crab', whale: 'whale', micro: 'micro', atom: 'atom', planet: 'planet', star: 'star', 'dolphin-flip': 'dolphin', orca: 'orca', bird: 'bird', insect: 'butterfly', octopus: 'octopus', squid: 'squid', 'giant-squid': 'giant-squid' } as const;
+const CHECKPOINTS = { dolphin: 'dolphin', breach: 'dolphin', crab: 'crab', whale: 'whale', micro: 'micro', atom: 'atom', planet: 'planet', star: 'star', 'dolphin-flip': 'dolphin', orca: 'orca', bird: 'bird', insect: 'butterfly', octopus: 'octopus', squid: 'squid', 'giant-squid': 'giant-squid', 'shark-pod': 'shark' } as const;
 const COUNTRIES = ['bahamas', 'japan', 'norway', 'brazil', 'australia'] as const, IN_AIR = ['breach', 'dolphin-flip', 'bird', 'insect'];
 const snap = (p: Page) => p.evaluate(() => (window as any).__GAME_DEBUG__.snapshot()) as Promise<Snap>;
 const step = (p: Page, n: number, ctl = {}) => p.evaluate(([n, c]) => (window as any).__GAME_DEBUG__.step(n, c), [n, ctl] as const);
@@ -282,4 +282,83 @@ test('mobile Dash button: labelled, apart from everything, dashes, recharges, an
   const y0 = (await snap(p)).cameraYaw; await touch('touchStart', [300, 560, 3]); await touch('touchMove', [240, 560, 3]); await step(p, 15); expect(wrap((await snap(p)).cameraYaw - y0)).toBeGreaterThan(0.25); await touch('touchEnd');
   for (const f of ['crab', 'octopus', 'squid', 'giant-squid']) { await api(p, 'becomeForm', f); await step(p, 2); await apart(p, all); for (const q of ['.act', '.dsh', '.bec']) { const o = await p.locator(q).evaluate((e) => e.scrollWidth - e.clientWidth); expect(o, `${f} ${q} label fits`).toBeLessThanOrEqual(1); } }
   await p.setViewportSize({ width: 844, height: 390 }); await step(p, 2); await apart(p, [...all, '[data-k=thL]', '[data-k=thR]']); await frozen(p, 'planet', 'mobile'); await expect(p.locator('.dsh')).toBeHidden(); await c.close();
+});
+
+// ------------------------------------------------------------ v4: creature history and living wildlife
+/** The panel, the snapshot and the header must tell the same story. */
+async function historyIs(p: Page, forms: string[], active: string) {
+  const s = await snap(p); expect(s.creatureHistory).toEqual(forms); expect(s.historyCount).toBe(forms.length); const h = p.locator('#creature-history');
+  await expect(h.locator('.ch-item')).toHaveCount(forms.length); expect((await h.locator('.ch-item').evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.form))).sort()).toEqual([...forms].sort());
+  await expect(h.locator('.ch-item[data-active="true"]')).toHaveCount(1); await expect(h.locator('.ch-item[data-active="true"]')).toHaveAttribute('data-form', active);
+  await expect(h.locator('[data-history-count]')).toHaveAttribute('data-history-count', String(forms.length)); await expect(h.locator('[data-history-count]')).toContainText(new RegExp(`^\\s*${forms.length}\\s*/\\s*\\d+`));
+}
+const DESK_HUD = ['#creature-history', '.id', '.globe', '.score', '.ic', '.lad', '.hint'];
+
+test('creature history: updates live for every way of becoming, marks the active form, and a click goes back', async ({ page }) => {
+  await page.setViewportSize(DESK); await frozen(page, 'dolphin'); const h = page.locator('#creature-history'); await expect(h).toBeVisible(); await expect(h).toContainText('Creature history'); await historyIs(page, ['dolphin'], 'dolphin'); await apart(page, DESK_HUD);
+  await api(page, 'becomeForm', 'shark'); await expect(h.locator('.ch-item[data-form=shark]')).toHaveClass(/new/); await historyIs(page, ['dolphin', 'shark'], 'shark');
+  await api(page, 'becomeForm', 'octopus'); await historyIs(page, ['dolphin', 'shark', 'octopus'], 'octopus'); await api(page, 'becomeForm', 'orca'); await historyIs(page, ['dolphin', 'shark', 'octopus', 'orca'], 'orca');
+  // A number key, and a form already known: listed once, only the highlight moves.
+  await page.keyboard.press('5'); await settle(page); await historyIs(page, ['dolphin', 'shark', 'octopus', 'orca', 'crab'], 'crab'); await api(page, 'becomeForm', 'shark'); await historyIs(page, ['dolphin', 'shark', 'octopus', 'orca', 'crab'], 'shark');
+  await h.locator('.ch-item[data-form=octopus]').click(); expect((await settle(page)).form).toBe('octopus'); await historyIs(page, ['dolphin', 'shark', 'octopus', 'orca', 'crab'], 'octopus');
+  await step(page, 2); await expect(page.locator('.hint')).toHaveCount(1); await apart(page, DESK_HUD.slice(0, -1));
+});
+
+test('creature history: E adds what the reticle caught, and the reticle and its label never run under the panel', async ({ page }) => {
+  await page.setViewportSize(DESK); await frozen(page, 'dolphin'); const t = (await snap(page)).nearbyTarget; await page.keyboard.press('e'); await settle(page); await historyIs(page, ['dolphin', t], t);
+  for (const f of ['manta', 'whale', 'bird', 'jellyfish', 'squid', 'giant-squid', 'orca', 'fish']) await api(page, 'becomeForm', f);
+  for (let i = 0; i < 24; i++) { await step(page, 15, { x: i % 6 < 3 ? 0.8 : -0.4, y: 0.5 }); if (await page.locator('.ret.on').count()) { await page.waitForTimeout(40); await apart(page, ['#creature-history', '.ret .tag', '.lad']); } }
+});
+
+test('creature history fits every window size, and long lists scroll inside it', async ({ page }) => {
+  await page.setViewportSize(DESK); await frozen(page, 'dolphin'); for (const f of ['shark', 'octopus', 'orca', 'whale', 'crab', 'manta', 'turtle', 'fish', 'bird', 'butterfly', 'squid', 'giant-squid', 'jellyfish']) await api(page, 'becomeForm', f); await api(page, 'becomeForm', 'dolphin');
+  for (const [width, height] of [[1440, 900], [1024, 640], [720, 450], [640, 400]]) { await page.setViewportSize({ width, height }); await step(page, 2); await page.waitForTimeout(150); await apart(page, ['#creature-history', '.id', '.globe', '.score', '.ic', '.lad']); }
+});
+
+test('mobile 390x844: history is a pill that opens, clear of the stick and every button, with a Bite button for hunters', async ({ browser }) => {
+  const c = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, baseURL: 'http://localhost:4173' }), p = await c.newPage(); watch(p); await frozen(p, 'dolphin', 'mobile'); const h = p.locator('#creature-history'), all = ['#creature-history', '.id', '.globe', '.score', '.ic', '.lad', '.act', '.bst', '.dsh', '.bec', '.rest'];
+  await expect(h).toBeVisible(); await expect(h).toContainText('Dolphin'); await apart(p, all); await expect(h.locator('.ch-item').first()).toBeHidden(); await expect(p.locator('.stk')).toBeHidden();
+  for (const f of ['shark', 'octopus', 'orca']) await api(p, 'becomeForm', f); await step(p, 2); await expect(h.locator('[data-history-count]')).toContainText('4'); await expect(p.locator('.stk')).toBeVisible(); await apart(p, [...all, '.stk']); const s = (await p.locator('.stk').boundingBox())!; expect(Math.min(s.width, s.height)).toBeGreaterThanOrEqual(48);
+  await h.locator('.ch-head').tap(); await expect(h.locator('.ch-item').first()).toBeVisible(); await apart(p, ['#creature-history', '.act', '.bst', '.dsh', '.bec', '.stk', '.rest', '.globe', '.score', '.ic']); await historyIs(p, ['dolphin', 'shark', 'octopus', 'orca'], 'orca');
+  await h.locator('.ch-item[data-form=shark]').tap(); expect((await settle(p)).form).toBe('shark'); await historyIs(p, ['dolphin', 'shark', 'octopus', 'orca'], 'shark'); await expect(h.locator('.ch-item').first()).toBeHidden(); await p.locator('.stk').tap(); await step(p, 1); expect((await snap(p)).biting).toBe(true);
+  await p.setViewportSize({ width: 844, height: 390 }); await step(p, 2); await p.waitForTimeout(150); await apart(p, [...all, '.stk']); await c.close();
+});
+
+const STATES = ['cruising', 'foraging', 'schooling', 'stalking', 'hunting', 'scattering', 'fleeing', 'defending', 'counter-attacking'];
+test('wildlife lives its own life: hunts come and go, prey runs, and nothing breaks', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); const seen = new Set<string>(); let busy = 0, calm = 0, most = 0;
+  for (let i = 0; i < 180; i++) { await step(page, 30); const w = (await snap(page)).wildlife as { form: string; state: string; position: number[] }[]; for (const c of w) { expect(STATES).toContain(c.state); expect(c.position.every(Number.isFinite), c.form).toBe(true); seen.add(c.state); } const n = w.filter((c) => c.state === 'hunting' || c.state === 'stalking').length; most = Math.max(most, n); if (n) busy++; else calm++; }
+  const s = await snap(page); expect(s.hunts.started).toBeGreaterThan(0); expect(s.hunts.started).toBeLessThan(12); expect(busy, 'they do hunt').toBeGreaterThan(5); expect(calm, 'but not all the time').toBeGreaterThan(20); expect(most).toBeLessThanOrEqual(4);
+  expect([...seen]).toEqual(expect.arrayContaining(['stalking', 'hunting'])); expect(['fleeing', 'scattering'].some((k) => seen.has(k)) || s.wildlifeSeen.some((k: string) => /fleeing|scattering/.test(k))).toBe(true);
+});
+
+test('a hungry shark stalks, then commits, then goes back to cruising', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); expect(await api(page, 'startHunt', 'shark')).toBe(true); const sharks = (s: Snap) => s.wildlife.filter((c: any) => c.form === 'shark').map((c: any) => c.state) as string[];
+  let s = await snap(page); expect(sharks(s)).toContain('stalking'); await until(page, 'a charge', (s) => sharks(s).includes('hunting'), {}, 10, 200); s = await until(page, 'the end of the hunt', (s) => s.hunts.caught + s.hunts.escaped > 0, {}, 20, 200); await until(page, 'calm', (s) => sharks(s).every((k) => k === 'cruising' || k === 'foraging'), {}, 30, 100); expect(s.wildlifeLog.length).toBeGreaterThan(0);
+});
+
+test('the food web itself is seeded: the same reef has the same day twice', async ({ page }) => {
+  await page.setViewportSize(SMALL); const day = async () => { await frozen(page, 'dolphin'); await step(page, 1500); const s = await snap(page); return { l: s.wildlifeLog, h: s.hunts, w: s.wildlife }; }; const a = await day(); expect(await day()).toEqual(a);
+});
+
+test('shark-pod: biting the calf brings the whole pod down on you', async ({ page }) => {
+  await page.setViewportSize(DESK); await frozen(page, 'shark-pod'); let s = await snap(page); const pod = s.wildlife.filter((c: any) => c.form === 'orca'), calf = pod.find((c: any) => c.isCalf); expect(calf).toBeTruthy(); expect(pod.filter((c: any) => !c.isCalf).length).toBeGreaterThanOrEqual(2); expect(new Set(pod.map((c: any) => c.podId)).size).toBe(1); expect(calf.podId).toBeTruthy(); expect(s.podDefense.active).toBe(false); await expect(page.locator('.hint')).toContainText(/bite/i);
+  for (let i = 0; i < 40 && !(s = await snap(page)).strikes; i++) { if (i % 8 === 0) await page.keyboard.press('f'); await step(page, 6, { x: 0, y: 1 }); } expect(s.strikes, 'the bite lands').toBeGreaterThan(0);
+  expect(s.podDefense).toMatchObject({ active: true, attacker: 'shark', attackerIsPlayer: true, calf: 'fleeing' }); expect(s.wildlifeEvent).toBe('Orca pod defending calf!'); await expect(page.locator('#wildlife-event')).toBeVisible(); await expect(page.locator('#wildlife-event')).toContainText('Orca pod defending calf!'); for (const a of s.podDefense.adults) expect(['defending', 'counter-attacking']).toContain(a);
+  await apart(page, ['#wildlife-event', '#creature-history', '.id', '.globe', '.score', '.ic', '.lad', '.hint']);
+  // They charge, connect, and it costs you.
+  let angry = false, shove = 0, stunned = false; for (let i = 0; i < 300 && !(s.hitsTaken > 0 && angry); i++) { await step(page, 3); s = await snap(page); angry ||= s.podDefense.adults.includes('counter-attacking'); shove = Math.max(shove, s.knockback); stunned ||= s.staggered; }
+  expect(angry, 'an adult counter-attacks').toBe(true); expect(s.hitsTaken).toBeGreaterThan(0); expect(shove, 'knocked back').toBeGreaterThan(2); expect(stunned).toBe(true); expect(s.vigor).toBeLessThan(1); await expect(page.locator('#stamina')).toBeVisible(); await page.screenshot({ path: 'shots/desktop-pod-defense.png', timeout: 120_000 });
+  // It ends, and the family settles.
+  s = await until(page, 'the pod to stand down', (s) => !s.podDefense.active, {}, 60, 60); s = await until(page, 'peace', (s) => s.wildlife.filter((c: any) => c.form === 'orca').every((c: any) => c.state !== 'defending' && c.state !== 'counter-attacking'), {}, 30, 60);
+});
+
+test('a dash carries the bite too, and only hunters have one', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, 'shark-pod'); let s = await snap(page); expect(s.predator).toBe(true); for (let i = 0; i < 40 && !(s = await snap(page)).strikes; i++) { if (i % 16 === 0) { await page.waitForTimeout(450); await page.keyboard.press('Shift'); } await step(page, 6, { x: 0, y: 1 }); } expect(s.strikes, 'the dash connects').toBeGreaterThan(0); expect(s.podDefense.active).toBe(true);
+  await frozen(page, 'dolphin'); expect((await snap(page)).predator).toBe(false); expect(await api(page, 'strike')).toBe(false);
+  for (const f of ['orca', 'giant-squid', 'shark']) { await api(page, 'becomeForm', f); expect((await snap(page)).predator, f).toBe(true); }
+});
+
+test('the window.__ECHOTIDE__ handle is the same live state', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); const s = await page.evaluate(() => (window as any).__ECHOTIDE__.snapshot()); for (const k of ['creatureHistory', 'historyCount', 'wildlife', 'wildlifeStates', 'podDefense', 'wildlifeEvent', 'schoolState']) expect(s, k).toHaveProperty(k);
 });

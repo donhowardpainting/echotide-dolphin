@@ -1,6 +1,6 @@
 import { Game } from './game/Game';
 
-declare global { interface Window { __GAME_READY__?: boolean; __GAME_DEBUG__?: Record<string, unknown> } }
+declare global { interface Window { __GAME_READY__?: boolean; __GAME_DEBUG__?: Record<string, unknown>; __ECHOTIDE__?: Record<string, unknown> } }
 
 window.__GAME_READY__ = false;
 try {

@@ -6,7 +6,7 @@ import { waveHeight } from './Waves';
 const N = 3800; export const BUBBLE = 0, SPRAY = 1, SAND = 2, SPARK = 3, MIST = 4, INK = 5;
 /** One ring-buffered pool for bubbles, spray, sand plumes and sparks, in metres so it works for crab and whale alike. */
 export class Particles {
-  readonly points: Points; private p = new Float32Array(N * 3); private d = new Float32Array(N * 4); private v = new Float32Array(N * 3); private life = new Float32Array(N); private max = new Float32Array(N); private i = 0; private g = new BufferGeometry();
+  readonly points: Points; private p = new Float32Array(N * 3); private d = new Float32Array(N * 4); private v = new Float32Array(N * 3); private life = new Float32Array(N); private max = new Float32Array(N); private wild = new Uint8Array(N); private i = 0; private g = new BufferGeometry();
   constructor(scene: Scene) {
     this.g.setAttribute('position', new BufferAttribute(this.p, 3)); this.g.setAttribute('aD', new BufferAttribute(this.d, 4));
     this.points = new Points(this.g, new ShaderMaterial({ uniforms: seaUniforms({ uPx: G.uPx }), transparent: true, depthWrite: false, blending: NormalBlending,
@@ -19,15 +19,15 @@ export class Particles {
         else if (k > 3.5) { float n = texture(uNoise, q * .22 + vD.w).g; c = vec3(.94, .98, .99); a = smoothstep(1., 0., r) * smoothstep(.25, .8, n + .3 * (1. - r)) * .30 * vD.z; } else { c = mix(BIO, SOLAR, vD.w) * 2.4; a = pow(1. - r, 2.2) * min(1., vD.z * 2.); }
         gl_FragColor = vec4(k > 2.5 && k < 3.5 ? c : submerge(c, vW), a); }` })); this.points.frustumCulled = false; this.points.renderOrder = 20; scene.add(this.points);
   }
-  emit(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, tint = Math.random()) { const i = this.i; this.i = (i + 1) % N; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.d.set([size, kind, 1, tint], i * 4); this.life[i] = this.max[i] = life; }
+  emit(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, tint = Math.random(), wild = false) { const i = this.i; this.i = (i + 1) % N; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.d.set([size, kind, 1, tint], i * 4); this.life[i] = this.max[i] = life; this.wild[i] = wild ? 1 : 0; }
   step(dt: number, t: number) {
     for (let i = 0; i < N; i++) { if (this.life[i] <= 0) continue; this.life[i] -= dt; const j = i * 3, k = this.d[i * 4 + 1]; let dr = 1.6;
       if (k === BUBBLE) { this.v[j + 1] += (0.55 + this.d[i * 4] * 6 - this.v[j + 1]) * 2 * dt; this.p[j] += Math.sin(t * 7 + i) * 0.12 * dt; if (this.p[j + 1] > waveHeight(this.p[j], this.p[j + 2], t) - 0.02) this.life[i] = 0; } else if (k === SPRAY || k === MIST) { this.v[j + 1] -= 9.8 * dt; dr = k === MIST ? 1.5 : 0.35; if (k === MIST) { this.v[j + 1] += 5 * dt; this.d[i * 4] += dt * 0.7; } if (this.p[j + 1] < -0.5) this.life[i] = 0; } else if (k === SAND) { this.v[j + 1] -= 0.03 * dt; dr = 2.4; this.d[i * 4] += dt * 0.35 * this.d[i * 4]; } else if (k === INK) { dr = 1.5; this.v[j + 1] += 0.035 * dt; this.d[i * 4] += dt * 0.55 * this.d[i * 4] * (this.life[i] / this.max[i]) ** 3; } else dr = 1.2;
       const f = Math.exp(-dr * dt); this.v[j] *= f; this.v[j + 1] *= k === BUBBLE || k === SPRAY || k === MIST ? 1 : f; this.v[j + 2] *= f; for (let a = 0; a < 3; a++) this.p[j + a] += this.v[j + a] * dt; this.d[i * 4 + 2] = Math.max(0, this.life[i] / this.max[i]); }
     this.g.attributes.position.needsUpdate = true; this.g.attributes.aD.needsUpdate = true;
   }
-  /** How many of a kind are still drifting. */
-  count(kind: number) { let n = 0; for (let i = 0; i < N; i++) if (this.life[i] > 0 && this.d[i * 4 + 1] === kind) n++; return n; }
+  /** How many of a kind are still drifting, not counting those other animals left. */
+  count(kind: number) { let n = 0; for (let i = 0; i < N; i++) if (this.life[i] > 0 && this.d[i * 4 + 1] === kind && !this.wild[i]) n++; return n; }
   clear() { this.life.fill(0); for (let i = 0; i < N; i++) this.d[i * 4 + 2] = 0; }
 }
 

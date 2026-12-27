@@ -26,6 +26,9 @@ export const G = {
   /** Climate of the current country. Water: surface, open sea, abyss. Sky: zenith, horizon, haze, sunlight. Land: sand, rock, leaf. */
   uWater: { value: [new Vector3(), new Vector3(), new Vector3()] }, uAbsorb: { value: new Vector3() }, uSky: { value: [new Vector3(), new Vector3(), new Vector3(), new Vector3()] }, uCloud: { value: 0 },
   uLand: { value: [new Vector3(), new Vector3(), new Vector3()] }, /** snowline, horizon stack width, stack height, unused */ uLandK: { value: new Vector4(999, 1, 1, 0) },
+  /** Light under this country's water: strength of the sunbeams, of the caustics, how thick the drift of plankton is, and how far down daylight carries. */
+  /** Metres kept clear round the lens: weed parts and coral dissolves inside it. Follows the size of the body being played. */ uLens: { value: 2 },
+  uMood: { value: new Vector4(1, 1, 1, 1) }, /** Colour of a sunbeam. */ uBeam: { value: new Vector3(0.62, 0.95, 0.92) },
   /** Seabed and island height in metres; lets the water know where the shore is. */
   uHeight: { value: null as Texture | null },
 };
@@ -35,7 +38,7 @@ export function setClimate(c: Country) {
   const hex = (v: Vector3, h: string) => { const k = new Color(h); v.set(k.r, k.g, k.b); }, W = G.uWater.value, S = G.uSky.value, L = G.uLand.value;
   hex(W[0], c.water.surf); hex(W[1], c.water.pelagic); hex(W[2], c.water.abyss); G.uAbsorb.value.set(...c.water.absorb);
   S[0].set(...c.sky.zenith); S[1].set(...c.sky.horizon); S[2].set(...c.sky.haze); S[3].set(...c.sky.light); G.uCloud.value = c.sky.cloud;
-  L[0].set(...c.land.sand); L[1].set(...c.land.rock); L[2].set(...c.land.veg); G.uLandK.value.set(c.land.snowline, c.land.stackWide, c.land.stackTall, 0);
+  G.uMood.value.set(...c.light.mood); G.uBeam.value.set(...c.light.beam); L[0].set(...c.land.sand); L[1].set(...c.land.rock); L[2].set(...c.land.veg); G.uLandK.value.set(c.land.snowline, c.land.stackWide, c.land.stackTall, 0);
   sun.set(...c.sky.sun).normalize(); refractSun();
 }
 

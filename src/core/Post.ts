@@ -19,9 +19,9 @@ export class Post {
   constructor(private r: WebGLRenderer, msaa: number, steps: number) {
     const mk = (samples: number, depth: boolean) => { const t = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples, depthBuffer: depth }); if (depth) t.depthTexture = new DepthTexture(4, 4, UnsignedIntType); return t; };
     this.rtA = mk(msaa, true); this.rtB = mk(msaa, true); this.rtC = mk(0, false); this.rtS = mk(0, false); this.rtS2 = mk(0, false); for (let i = 0; i < 6; i++) this.mips.push(mk(0, false));
-    this.uj = { tA: { value: null as unknown }, tB: { value: null as unknown }, tShaft: { value: this.rtS2.texture }, uNoise: G.uNoise, uC: { value: new Vector2(0.5, 0.5) }, uR: { value: 0 }, uP: { value: 0 }, uAsp: { value: 1 }, uOn: { value: 0 }, uTime: G.uTime, uShA: { value: 0 }, uShB: { value: 0 }, uRim: { value: new Color() } };
+    this.uj = { tA: { value: null as unknown }, tB: { value: null as unknown }, tShaft: { value: this.rtS2.texture }, uNoise: G.uNoise, uC: { value: new Vector2(0.5, 0.5) }, uR: { value: 0 }, uP: { value: 0 }, uAsp: { value: 1 }, uOn: { value: 0 }, uTime: G.uTime, uShA: { value: 0 }, uShB: { value: 0 }, uShTint: G.uBeam, uRim: { value: new Color() } };
     this.sJ.add(fsQuad({ uniforms: this.uj, fragmentShader: joint, blending: NoBlending }));
-    this.us = { tDepth: { value: null as unknown }, uCaustic: G.uCaustic, uInv: { value: new Matrix4() }, uCam: { value: new Vector3() }, uSunW: G.uSunW, uTime: G.uTime, uSteps: { value: steps } };
+    this.us = { tDepth: { value: null as unknown }, uCaustic: G.uCaustic, uNoise: G.uNoise, uBeam: { value: 1 }, uInv: { value: new Matrix4() }, uCam: { value: new Vector3() }, uSunW: G.uSunW, uTime: G.uTime, uSteps: { value: steps } };
     this.sS.add(fsQuad({ uniforms: this.us, fragmentShader: shaft, blending: NoBlending }));
     /* 4x4 box exactly cancels the interleaved-gradient dither */
     this.ub = { t: { value: this.rtS.texture }, uPx: { value: new Vector2() } }; this.sB.add(fsQuad({ uniforms: this.ub, blending: NoBlending, fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; void main(){ float s = 0.; for (float x = -2.; x < 2.; x++) for (float y = -2.; y < 2.; y++) s += texture(t, vUv + vec2(x + .5, y + .5) * uPx * 1.25).r; gl_FragColor = vec4(vec3(s / 16.), 1.); }` }));
@@ -40,7 +40,7 @@ export class Post {
   /** Shafts for whichever target holds the ocean this frame. */
   shafts(src: WebGLRenderTarget, cam: PerspectiveCamera, strength: number) {
     this.uj.uShA.value = src === this.rtA ? strength : 0; this.uj.uShB.value = src === this.rtB ? strength : 0; if (strength <= 0) return;
-    this.us.tDepth.value = src.depthTexture; this.us.uCam.value.copy(cam.position); this.us.uInv.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); this.r.setRenderTarget(this.rtS); this.r.render(this.sS, flatCam); this.r.setRenderTarget(this.rtS2); this.r.render(this.sB, flatCam);
+    this.us.tDepth.value = src.depthTexture; this.us.uBeam.value = G.uMood.value.x; this.us.uCam.value.copy(cam.position); this.us.uInv.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); this.r.setRenderTarget(this.rtS); this.r.render(this.sS, flatCam); this.r.setRenderTarget(this.rtS2); this.r.render(this.sB, flatCam);
   }
   noShafts() { this.uj.uShA.value = this.uj.uShB.value = 0; }
   compose(l: Lens, g: Grade) {

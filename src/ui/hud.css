@@ -76,8 +76,9 @@ kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: v
 @keyframes breathe { 50% { transform: scale(1.07); } }
 .ret:hover > svg { stroke: var(--sol); }
 .tag i { font-style: normal; font-weight: 500; font-size: 13px; color: var(--sand); } .tag i:empty { display: none; }
-.tag { position: absolute; left: 50%; top: calc(100% + 12px); transform: translateX(calc(-50% + var(--nudge, 0px))); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 15px; font-weight: 600; background: rgba(7, 30, 46, .66); padding: 6px 12px 6px 7px; border-radius: 7px; text-shadow: none; }
+.tag { position: absolute; left: 50%; top: calc(100% + 12px); transform: translate(calc(-50% + var(--nudge, 0px)), var(--lift, 0px)); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 15px; font-weight: 600; background: rgba(7, 30, 46, .66); padding: 6px 12px 6px 7px; border-radius: 7px; text-shadow: none; }
 .toast { position: absolute; left: 50%; top: 15%; transform: translate(-50%, 10px); text-align: center; opacity: 0; transition: opacity .35s, transform .35s; max-width: min(560px, calc(100vw - 260px)); }
+.railed .toast { max-width: min(560px, calc(100vw - 720px)); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .toast b { display: block; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
 .toast span { display: block; font-size: 16px; margin-top: 3px; color: var(--sand); }
@@ -125,10 +126,10 @@ kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: v
   :root { --l: 16px; --r: 16px; --t: max(14px, env(safe-area-inset-top)); --b: max(20px, env(safe-area-inset-bottom)); }
   .id h1 { font-size: 23px; } .id p { font-size: 13px; gap: 10px; }
   .score { font-size: 16px; padding: 0 10px 0 13px; } .tr { gap: 8px; }
-  .globe { position: fixed; left: var(--l); top: calc(var(--t) + 56px); height: 44px; border-radius: 22px; } #hud:not(.touch) .globe { top: calc(var(--t) + 74px); } #hud:not(.touch) .toast { top: 140px; }
+  .globe { position: fixed; left: var(--l); top: calc(var(--t) + 56px); height: 44px; border-radius: 22px; } #hud:not(.touch) .globe { top: calc(var(--t) + 74px); } #hud:not(.touch) .toast { top: 188px; }
   .lad { top: calc(var(--t) + 54px); bottom: auto; height: 420px; width: 88px; gap: 14px; } .step { width: 56px; height: 46px; border-radius: 23px; } .step svg { width: 22px; height: 22px; } .rung { width: 88px; font-size: 13px; padding-right: 19px; } .rung em { display: none; } .rung.on { font-size: 14px; }
-  .toast { left: 16px; right: 116px; top: 132px; max-width: none; transform: translate(0, 10px); text-align: left; } .toast.on { transform: none; } .toast b { font-size: 19px; } .toast span { font-size: 14px; } .toast.big b { font-size: 25px; }
-  .trick { left: 16px; right: 112px; top: 200px; transform: none; } .trick b { font-size: 33px; } @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.7); } }
+  .toast { left: 16px; right: 116px; top: 172px; max-width: none; transform: translate(0, 10px); text-align: left; } .toast.on { transform: none; } .toast b { font-size: 19px; } .toast span { font-size: 14px; } .toast.big b { font-size: 25px; }
+  .trick { left: 16px; right: 112px; top: 244px; transform: none; } .trick b { font-size: 33px; } @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.7); } }
   .world { left: 12px; right: 12px; width: auto; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); }
   .beacon { font-size: 14px; padding: 0 11px; } .touch .beacon.focus { padding-left: 11px; }
   .book { right: 16px; left: 16px; width: auto; top: calc(var(--t) + 50px); z-index: 5; background: rgba(7, 30, 46, .94); }

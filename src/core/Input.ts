@@ -16,7 +16,7 @@ export class Input {
   ctl: Ctl = { x: 0, y: 0, boost: false }; touchMode = matchMedia('(pointer: coarse)').matches; touched = false;
   stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 }; /** Unspent view drag, in half-screens. */ look = { on: false, x: 0, y: 0 };
   /** The camera orbits freely and the stick is read relative to it. */ orbit = true; /** Unspent orbit, radians. */ readonly turn = { x: 0, y: 0 };
-  onGesture = () => {}; onAbility = () => {}; onBecome = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onWorld = () => {}; onEscape = () => {}; onBreach = () => {}; onDash = () => {}; onTap = (_x: number, _y: number) => {};
+  onGesture = () => {}; onAbility = () => {}; onBecome = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onWorld = () => {}; onEscape = () => {}; onBreach = () => {}; onDash = () => {}; onStrike = () => {}; /** Playing something with a bite: F strikes, and only T and Page Up rise. */ hunter = () => false; onTap = (_x: number, _y: number) => {};
   private keys = new Set<string>(); private stickId = -1; private lookId = -1; private lastX = 0; private lastY = 0; private moved = new Map<number, number>(); private wheel = 0; private wheelAt = 0; private held = false; private boostAt = 0;
 
   constructor(el: HTMLElement) {
@@ -26,7 +26,7 @@ export class Input {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) return;
       this.touched = true; this.keys.add(e.code); if (e.code.startsWith('Shift') && !this.tapBoost()) this.onDash();
-      const act: Record<string, (() => void) | undefined> = { Space: this.onAbility, KeyE: this.onBecome, KeyZ: this.onDive, KeyX: this.onRise, KeyR: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, KeyC: this.onWorld, KeyG: this.onWorld, Escape: this.onEscape };
+      const act: Record<string, (() => void) | undefined> = { Space: this.onAbility, KeyE: this.onBecome, KeyZ: this.onDive, KeyX: this.onRise, KeyR: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, KeyC: this.onWorld, KeyG: this.onWorld, KeyF: this.hunter() ? this.onStrike : undefined, Escape: this.onEscape };
       if (act[e.code]) act[e.code]!(); else { const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (m) this.onRung(+m[1] - 1); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -50,7 +50,7 @@ export class Input {
     const up = (e: PointerEvent) => { const m = this.moved.get(e.pointerId); if (m === undefined) return; this.moved.delete(e.pointerId); if (m < 0.14 && e.type === 'pointerup') this.onTap(e.clientX, e.clientY); if (e.pointerId === this.stickId) this.dropStick(); if (e.pointerId === this.lookId) this.dropLook(); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('wheel', (e) => { // anywhere, including over the reticle; only the sheets keep their own scrolling
-      if ((e.target as Element | null)?.closest?.('.world, .book')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
+      if ((e.target as Element | null)?.closest?.('.world, .book, .ch-list')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
       if (this.wheel < -90) { this.wheel = -1e9; this.onDive(); } else if (this.wheel > 90) { this.wheel = 1e9; this.onRise(); } // one shift per flick
     }, { passive: false });
   }
@@ -66,7 +66,7 @@ export class Input {
   /** Read the stick once per step. View drag is spent as steering, so a swipe turns you and then lets go. */
   poll(dt = 1 / 60) {
     const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0), c = this.ctl, L = this.look;
-    c.x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); c.y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'); c.lift = k('KeyF', 'PageUp') - k('KeyQ', 'PageDown');
+    c.x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); c.y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'); c.lift = Math.max(k('KeyT', 'PageUp'), this.hunter() ? 0 : k('KeyF', 'KeyF')) - k('KeyQ', 'PageDown');
     if (this.stick.on) { const [x, y] = shape(this.stick.dx, this.stick.dy); if (x || y) { c.x = x; c.y = y; } }
     if (Math.abs(L.x) + Math.abs(L.y) > 0.004) { c.x = clamp(c.x + L.x * 5, -1, 1); c.y = clamp(c.y + L.y * 5, -1, 1); const f = Math.exp(-4.2 * dt); L.x *= f; L.y *= f; } else L.x = L.y = 0;
     c.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.held; return c;

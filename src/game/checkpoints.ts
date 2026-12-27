@@ -6,7 +6,7 @@ import { RIGS, type Creature } from '../creatures/Creature';
 import { channelX } from '../worlds/Terrain';
 import { IDLE, type Game } from './Game';
 
-export const CHECKPOINTS = ['dolphin', 'dolphin-flip', 'breach', 'orca', 'bird', 'insect', 'crab', 'whale', 'micro', 'atom', 'planet', 'star', 'octopus', 'squid', 'giant-squid'] as const;
+export const CHECKPOINTS = ['dolphin', 'dolphin-flip', 'breach', 'orca', 'bird', 'insect', 'crab', 'whale', 'micro', 'atom', 'planet', 'star', 'octopus', 'squid', 'giant-squid', 'shark-pod'] as const;
 /** The coast that shows each scene at its best, unless one was asked for. */
 const STAGE: Record<string, CountryId> = { insect: 'brazil', bird: 'brazil' };
 
@@ -28,6 +28,10 @@ export function seek(g: Game, name: string) {
     case 'orca': {
       const [lead, ...pod] = all('orca'); be(lead); lead.place(16, -5.2, 10, 0.5); for (const c of pod) R.fallIn(c); g.snapCam(); g.chase.cine = 0.85; R.school.centre.set(-6, -5, -24); const [s1, s2] = all('shark'); sim(1.6);
       const p = lead.pos; to(s1, p.x - 3.2, p.y + 2.3, p.z + 6.2, 0.3, 9); to(s2, p.x - 15, p.y + 0.6, p.z - 12, 0.2, 9); to(d, p.x - 22, p.y + 2, p.z - 9, 0.2, 8); g.chase.cine = 0.85; sim(0.5); break;
+    }
+    case 'shark-pod': { // a shark closing on the calf from behind, with its family strung out just beyond
+      const [lead, ...pod] = all('orca'), [s] = all('shark'); lead.place(9, -5.4, 2, 0.35); lead.anchor.set(4, 0, -6); lead.orbit = 11; lead.depth = -5.4; for (const c of pod) R.fallIn(c); const calf = pod.find((c) => c.isCalf)!; be(s); s.place(calf.pos.x + 1.4, calf.pos.y + 0.3, calf.pos.z + 7, 0.24); g.snapCam();
+      to(d, 24, -3.4, -14, 0.6, 9); sim(0.55, { x: 0, y: 1, boost: false }); break;
     }
     case 'bird': {
       const b = all('bird')[0]; be(b); const m = R.island.meadow; b.place(m.x + 34, 12.5, m.z + 20, 1.05); g.snapCam(); const flock = all('bird').slice(1); flock.forEach((c, i) => to(c, m.x + 14 - i * 7, 12 + (i % 2) * 3.5 + i, m.z + 2 - i * 6, 1.3 - i * 0.2, 16)); g.chase.cine = 0.42; sim(1.05, { x: 0.12, y: 0, boost: false }); g.chase.cine = 0.42; sim(0.1); g.wet = 0; break;

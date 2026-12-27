@@ -34,6 +34,9 @@ export class School {
     }
   }
   draw() { for (let i = 0; i < this.n; i++) { const j = i * 3; D.set(this.vel[j], this.vel[j + 1] * 0.8, this.vel[j + 2]).normalize(); const yaw = Math.atan2(-D.x, -D.z), pit = Math.asin(clamp(D.y, -1, 1)); Q.set(Math.sin(pit / 2) * Math.cos(yaw / 2), Math.cos(pit / 2) * Math.sin(yaw / 2), -Math.sin(pit / 2) * Math.sin(yaw / 2), Math.cos(pit / 2) * Math.cos(yaw / 2)); const s = 1.05 + ((i * 0.77) % 1) * 0.5; M.compose(P.set(this.pos[j], this.pos[j + 1], this.pos[j + 2]), Q, S.set(s, s * 1.1, s)); this.mesh.setMatrixAt(i, M); } this.mesh.instanceMatrix.needsUpdate = true; this.ph.needsUpdate = true; }
+  /** Break outward as one body, then close up again. */
+  scatter() { this.burst = Math.max(this.burst, 1); }
+  get scattering() { return this.burst > 0.1; }
   /** Share of the school within r of a point. */
   within(q: Vector3, r: number) { let k = 0; for (let i = 0; i < this.n; i++) { const j = i * 3; if ((this.pos[j] - q.x) ** 2 + (this.pos[j + 1] - q.y) ** 2 + (this.pos[j + 2] - q.z) ** 2 < r * r) k++; } return k; }
 }

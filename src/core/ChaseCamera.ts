@@ -22,9 +22,10 @@ export class ChaseCamera {
   fov = 60; cine = 0; private cv = 0; portrait = 0; shake = 0; private t = 0; private e = new Euler(0, 0, 0, 'YXZ'); private arm = new Euler(0, 0, 0, 'YXZ');
   /** Pitch the player has chosen to look, and so to swim, along. */ aim = 0; private swingV = 0; private lookT = 9;
   /** Extra glance while a finger drags the view, radians. */ lookX = 0; lookY = 0;
+  /** 0..1: room to see a fight all the way round. */ brawl = 0;
   readonly offset = new Vector3(); readonly quat = new Quaternion();
 
-  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.back.set(r.back * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; this.shake = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = 0; this.lookT = 9; this.pose(r); }
+  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.back.set(r.back * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; this.shake = this.brawl = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = 0; this.lookT = 9; this.pose(r); }
   /** Swing toward an angle; fast when you take the reins, slow when you let go. */
   swing(dt: number, target: number, rate: number) { this.cv = damp(this.cv, rate, 3, dt); this.cine = damp(this.cine, target, this.cv, dt); }
   /** Make the cinematic angle the real one, so taking the stick never swings the picture. */
@@ -47,7 +48,7 @@ export class ChaseCamera {
   }
   private rig(dt: number, r: Rig, pitch: number, stiff: number, roll: number, boost: number, wide: number) {
     this.t += dt; this.pitch.step(pitch, stiff, dt); this.roll.step(roll * 0.16, 4, dt); this.side.step(roll * r.back * 0.09, 3.4, dt);
-    this.back.step(r.back * (1 + boost * 0.16 + wide + this.portrait * 0.45), wide ? 5 : 3.6, dt); this.up.step(r.up, 4, dt); this.tilt.step(r.tilt, 4, dt);
+    this.back.step(r.back * (1 + boost * 0.16 + wide + this.brawl * 0.75 + this.portrait * 0.45), wide ? 5 : 3.6, dt); this.up.step(r.up * (1 + this.brawl * 0.8), 4, dt); this.tilt.step(r.tilt, 4, dt);
     this.fov = damp(this.fov, r.fov + boost * 11 + this.portrait * 12, 4, dt); this.shake = damp(this.shake, 0, 4.5, dt); this.pose(r);
   }
   private pose(r: Rig) {

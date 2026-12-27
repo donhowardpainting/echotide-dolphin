@@ -1,8 +1,8 @@
 /* Two scales at once: the smaller world opens as a lens inside the larger one. */
-varying vec2 vUv; uniform sampler2D tA, tB, tShaft, uNoise; uniform vec2 uC; uniform float uR, uP, uAsp, uOn, uTime, uShA, uShB; uniform vec3 uRim;
+varying vec2 vUv; uniform sampler2D tA, tB, tShaft, uNoise; uniform vec2 uC; uniform float uR, uP, uAsp, uOn, uTime, uShA, uShB; uniform vec3 uRim, uShTint;
 vec2 mir(vec2 u){ return 1. - abs(1. - mod(u, 2.)); }
-vec3 A(vec2 u){ return texture(tA, u).rgb + texture(tShaft, u).rgb * uShA * vec3(.62, .95, .92); }
-vec3 B(vec2 u){ return texture(tB, u).rgb + texture(tShaft, u).rgb * uShB * vec3(.62, .95, .92); }
+vec3 A(vec2 u){ return texture(tA, u).rgb + texture(tShaft, u).rgb * uShA * uShTint; }
+vec3 B(vec2 u){ return texture(tB, u).rgb + texture(tShaft, u).rgb * uShB * uShTint; }
 void main(){
   if (uOn < .5) { gl_FragColor = vec4(A(vUv), 1.); return; }
   vec2 p = (vUv - uC) * vec2(uAsp, 1.); float r = length(p), an = atan(p.y, p.x); vec2 dir = p / max(r, 1e-4);

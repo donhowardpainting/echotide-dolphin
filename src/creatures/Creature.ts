@@ -7,7 +7,8 @@ import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
 import { REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
 import { Dash, DASHES } from './Dash';
-import { flyBird, flyerInstinct, flyInsect } from './Flight';
+import { flyBird, flyerInstinct, flyInsect, flyTo } from './Flight';
+import { Mind } from './Mind';
 import { makeSkin, type Skin } from './models';
 import { creep, grips, octopusInstinct } from './Octopus';
 import { Tricks, type TrickId } from './Tricks';
@@ -74,23 +75,44 @@ export class Creature {
   private whim = 0; private wx = 0; private wy = 0; private vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
   readonly skin: Skin; readonly m: Motion; readonly flyer: boolean;
 
+  /** Attention: what this animal is doing about its neighbours. */ readonly mind: Mind; /** Family: the whole pod shares an id; the calf is its smallest body. */ podId: string | null = null; isCalf = false;
+  /** A blow still being absorbed, m/s, and seconds of being too shaken to steer. */ readonly jolt = new Vector3(); stun = 0; /** Jaw or arms, 0 closed..1 snapped open, and seconds left in which a bite can land. */ bite = 0; biting = 0;
+  /** Stamina, 0..1. */ vigor = 1; /** Eaten: seconds until another of its kind turns up in its place. */ away = 0;
+
   constructor(readonly form: OceanForm, readonly id: number, rnd: Rng) {
+    this.mind = new Mind(form);
     this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.soft = isCephalopod(form); this.burst = new Dash(DASHES[form]); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3;
   }
   get size() { return this.m.size * this.scale; }
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   place(x: number, y: number, z: number, yaw: number) {
-    this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear(); this.burst.clear(); this.crabYaw = yaw; this.gripping = false; this.stance = 0; this.loose = 9; this.normal.set(0, 1, 0);
+    this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear(); this.burst.clear(); this.crabYaw = yaw; this.gripping = false; this.stance = 0; this.jolt.set(0, 0, 0); this.stun = this.bite = this.biting = 0; this.loose = 9; this.normal.set(0, 1, 0);
     this.speed = this.form === 'crab' || this.form === 'octopus' ? 0 : this.m.cruise; this.forward(this.vel).multiplyScalar(this.speed); this.gy.set(y); this.vy = 0; this.grounded = true; return this;
   }
 
   step(dt: number, ctl: Ctl | null, e: Env) {
-    const c = ctl ?? this.instinct(dt, e); if (ctl) { this.pace = 1; this.sit = 0; this.perch = null; }
-    this.act = damp(this.act, 0, 2.2, dt); this.snapK = damp(this.snapK, 0, 9, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.glow = Math.max(0, this.glow - dt / 28);
+    const c = !ctl ? this.instinct(dt, e) : this.stun > 0 ? { ...ctl, x: ctl.x * 0.2, y: ctl.y * 0.2, boost: false } : ctl; if (ctl) { this.pace = 1; this.sit = 0; this.perch = null; }
+    this.act = damp(this.act, 0, 2.2, dt); this.snapK = damp(this.snapK, 0, 9, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.bite = damp(this.bite, 0, 5, dt); this.glow = Math.max(0, this.glow - dt / 28);
     if (this.burst.step(dt, !this.air)) { if (this.form === 'crab') this.hop(0.5); if (this.flyer) this.dash = Math.max(this.dash, 1); e.dashed(this); }
     if (this.flyer && this.burst.active) this.speed = damp(this.speed, this.burst.def.burst, 9, dt);
     if (this.form === 'crab') { if (ctl) this.scurry(dt, c, e); else this.crawl(dt, c, e); } else if (this.form === 'bird') flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else this.swim(dt, c, e, !!ctl);
+    this.home(dt); if (this.jolt.lengthSq() > 1e-3) { this.pos.addScaledVector(this.jolt, dt); this.jolt.multiplyScalar(Math.exp(-3.6 * dt)); }
     this.pose(dt);
+  }
+  /** Where the bite is. */
+  mouth(o: Vector3) { this.forward(o); return o.multiplyScalar(this.size * 0.42).add(this.pos); }
+  /** 1 = dead ahead, 0 = abeam, -1 = behind. */
+  facing(q: Vector3) { this.forward(D); G2.copy(q).sub(this.pos); return G2.dot(D) / Math.max(0.01, G2.length()); }
+  /** Throw the body forward, mouth first, toward `at` if there is something there. */
+  lunge(at: Creature | null) {
+    this.quarry = at; this.biting = 0.5; this.bite = 1; this.dash = Math.max(this.dash, 0.7); this.speed = Math.max(this.speed, this.m.boost * 0.95); }
+  private quarry: Creature | null = null; private drawn = false; /** Seconds a dash still carries its weight after the kick is spent. */ carry = 0;
+  /** A hunter's dash leans, gently, toward prey that is nearly in line with it. */
+  lean(at: Creature | null) { this.drawn = !!at && this.facing(at.pos) > 0.8; if (this.drawn) this.quarry = at; }
+  /** While a bite is open the body bends toward what it is biting. */
+  private home(dt: number) {
+    const q = this.quarry; const open = this.biting > 0, lean = this.drawn; this.drawn = false; if (!(open || lean) || !q || q.away > 0 || this.air || this.facing(q.pos) < 0.1) return; const p = this.pos, a = q.pos, k = 1 - Math.exp(-(open ? 9 : 3.5) * dt);
+    this.yaw = wrapPi(this.yaw + wrapPi(Math.atan2(p.x - a.x, p.z - a.z) - this.yaw) * k); this.pitch += (clamp(Math.atan2(a.y - p.y, Math.hypot(a.x - p.x, a.z - p.z) + 0.1), -1, 0.9) - this.pitch) * k;
   }
 
   /** Which way the player means, in the frame of the picture they are looking at. */
@@ -126,8 +148,8 @@ export class Creature {
       this.steer(dt, w.yaw, far > REEF_R ? 1 : 0.45 + 0.55 * Math.min(1, w.go), m.turn * lerp(1.5, 1.15, m.mass) * (D2.active ? 1.5 : 1), lerp(4.6, 1.7, m.mass));
       this.pitV = damp(this.pitV, clamp((clamp(w.pitch, -maxP, maxP) - this.pitch) * lerp(4, 1.9, m.mass), -1, 1) * m.pitch * 1.15, lerp(10, 3, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP);
     } else {
-      this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15), lerp(6, 1.6, m.mass), dt); this.yaw += this.turnV * dt;
-      this.pitV = damp(this.pitV, y * m.pitch, lerp(9, 2.4, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0, lerp(0.95, 0.4, m.mass), dt);
+      const keen = this.mind.keen; this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15) * keen, lerp(6, 1.6, m.mass) * keen, dt); this.yaw += this.turnV * dt;
+      this.pitV = damp(this.pitV, y * m.pitch * keen, lerp(9, 2.4, m.mass) * keen, dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0, lerp(0.95, 0.4, m.mass), dt);
     }
     if (this.soft) this.squeeze(dt, boost, w ? w.go : 1);
     const gait = (w ? lerp(this.soft ? HANG : GLIDE, 1, w.go) : 1) * (this.soft ? 0.82 + 0.45 * this.pulse : 1), push = this.dash * m.boost * 1.1, cap = Math.max(D2.def.burst, m.boost) * 1.25;
@@ -145,7 +167,7 @@ export class Creature {
   /** Fill the mantle slowly, then snap it shut: one stroke of the jet. */
   private squeeze(dt: number, boost: number, go: number) {
     this.phase += dt * this.m.beat * (2 + 2.6 * go + 2.6 * boost + 6 * this.burst.surge); const u = (this.phase / TAU) % 1, jet = u < 0.28 ? smooth(0, 0.28, u) : 1 - smooth(0.28, 1, u);
-    this.pulse = damp(this.pulse, Math.max(jet * (0.35 + 0.65 * go), this.burst.active ? 1 : 0, this.dash * 0.8), 16, dt);
+    this.pulse = damp(this.pulse, Math.max(jet * (0.35 + 0.65 * go), this.burst.active ? 1 : 0, this.dash * 0.8, this.bite), 16, dt);
   }
   /** Leaving the water always feels like a leap: a committed climb is topped up to a full-height launch. */
   private takeOff(e: Env, c: Ctl) {
@@ -215,7 +237,7 @@ export class Creature {
   private ai: Ctl = { x: 0, y: 0, boost: false };
   /** Circle an anchor, explore, keep formation, and now and then leap for no reason at all. */
   private instinct(dt: number, e: Env): Ctl {
-    const a = this.ai, p = this.pos; if (this.flyer) return flyerInstinct(this, dt, e, a);
+    const a = this.ai, p = this.pos; if (this.mind.urge && !this.air) return this.pursue(dt, a, e); if (this.flyer) return flyerInstinct(this, dt, e, a);
     this.whim -= dt; if (this.whim < 0) { this.whim = 1.5 + e.rnd() * 3.5; this.wx = (e.rnd() - 0.5) * 0.5; this.wy = (e.rnd() - 0.5) * 0.24; }
     if (this.form === 'crab') { this.follow = null; return this.scuttle(a, e.t); }
     if (this.form === 'octopus') { this.follow = null; return octopusInstinct(this, e, a); }
@@ -228,6 +250,14 @@ export class Creature {
     const dir = this.id % 2 ? 1 : -1, an = Math.atan2(p.z - this.anchor.z, p.x - this.anchor.x) + dir * 0.75, tx = this.anchor.x + Math.cos(an) * this.orbit, tz = this.anchor.z + Math.sin(an) * this.orbit; let ty = this.depth + Math.sin(e.t * 0.23 + this.id) * this.orbit * 0.12; const jumper = LEAPERS.includes(this.form);
     a.boost = false; if (jumper) { this.leapT -= dt; if (this.leapT < 0) ty = 3; if (this.leapT < -3 || this.air) this.leapT = (this.form === 'orca' ? 22 : 13) + e.rnd() * 18; a.boost = this.leapT < 0; }
     const wp = clamp((ty - p.y) / (this.orbit * 0.7 + 1), -0.8, 0.85), leaping = this.leapT < 0 && jumper; a.x = clamp(wrapPi(Math.atan2(p.x - tx, p.z - tz) - this.yaw) * -1.5, -1, 1) + this.wx * 0.3; a.y = leaping ? 1 : clamp((wp - this.pitch) * 2.2 + this.wy, -1, 1); if (leaping && this.pitch > 0.95) a.y = 0; return this.avoidShore(a, e);
+  }
+  /** Go where the mind wants to be, as fast as it wants to get there. */
+  private pursue(dt: number, a: Ctl, e: Env): Ctl {
+    const U = this.mind, p = this.pos, g = U.goal, flat = Math.hypot(g.x - p.x, g.z - p.z); a.boost = U.boost && this.stun <= 0; a.lift = 0; this.sit = 0;
+    if (this.flyer) return flyTo(this, a, g, 2.4);
+    if (this.form === 'crab') { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), d = Math.max(flat, 0.01), vx = (g.x - p.x) / d, vz = (g.z - p.z) / d; a.x = vx * k - vz * s; a.y = -vx * s - vz * k; return a; }
+    const off = wrapPi(Math.atan2(p.x - g.x, p.z - g.z) - this.yaw); this.pace = damp(this.pace, U.pace, 4, dt); if (Math.abs(off) > 1.5 && flat < this.size * 3) a.boost = false; // swing wide rather than circling the goal
+    a.x = clamp(off * -2.4, -1, 1); a.y = this.form === 'octopus' ? clamp((g.y - p.y) * 0.5, -1, 1) : clamp((clamp(Math.atan2(g.y - p.y, flat + this.size * 0.3), -0.85, 0.7) - this.pitch) * 2.6, -1, 1); return this.avoidShore(a, e);
   }
   private scuttle(a: Ctl, t: number) {
     const p = this.pos, d = Math.hypot(this.anchor.x - p.x, this.anchor.z - p.z); a.boost = false; if (Math.sin(t * 0.5 + this.id * 2.1) > 0.25) { a.x = a.y = 0; return a; } a.x = this.wx > 0 ? 0.8 : -0.8; a.y = this.wy * 3;
@@ -254,8 +284,8 @@ export class Creature {
       o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll); if (this.stance > 0.001) { QU.setFromUnitVectors(UP, this.normal).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(XX, Math.PI / 2)); o.quaternion.slerp(QU, smooth(0, 1, this.stance)); }
       s.swim.set(this.phase, this.pulse, damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.3, 1.3), 4, dt), this.roll); s.act.set(this.act, this.stance, this.glow, damp(s.act.w, clamp(this.speed * 1.4, 0, 1), 8, dt)); s.dir.x = damp(s.dir.x, clamp(this.speed / this.m.cruise, 0, 1.6), 4, dt); return;
     }
-    o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const flex = damp(s.swim.z, this.turnV / this.m.turn, 4, dt);
+    o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const wild = this.player ? this.bite : Math.max(this.bite, this.mind.roused * 0.45), flex = damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.6, 1.6) + Math.sin(this.phase * 2.3) * this.bite * 0.7, 4 + 14 * this.bite, dt);
     if (this.flyer) { s.swim.set(this.phase, this.beat, flex, this.roll); s.act.set(this.act, this.tuck, this.glow, 0); return; }
-    const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k), flex, this.roll); s.act.set(this.act, 0, this.glow, this.wet);
+    const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); const creeping = this.mind.state === 'stalking' && !this.player ? 0.55 : 1; s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k) * creeping * (1 + 0.4 * wild), flex, this.roll); s.act.set(this.act, this.bite, this.glow, this.wet); s.dir.z = this.isCalf ? 1 : 0;
   }
 }

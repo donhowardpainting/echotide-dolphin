@@ -20,10 +20,11 @@ export function boulder(det: number, rough: number, seed: number): BufferGeometr
 export function grass(R: Rng) { const g = new Geo(); for (let i = 0; i < 13; i++) { const a = R() * 6.28, r = R() * 0.13, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.16 + R() * 0.26, l = R() * 6.28, w = 0.0055, b = g.n; for (let k = 0; k <= 4; k++) { const t = k / 4, bx = Math.cos(l) * 0.09 * t * t, bz = Math.sin(l) * 0.09 * t * t; for (const e of [-1, 1]) g.v(x + bx + Math.sin(l) * w * e * (1 - t * 0.8), h * t, z + bz - Math.cos(l) * w * e * (1 - t * 0.8), e * 0.5 + 0.5, t, [0, t, 0, 0]); } for (let k = 0; k < 4; k++) { const q = b + k * 2; g.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } return g.build(); }
 export function starfish() { const g = new Geo(); for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28, c = Math.cos(a), s = Math.sin(a); g.tube([[0, 0.02, 0], [c * 0.5, 0.05, s * 0.5], [c, 0.0, s]], [0.26, 0.17, 0.04], 8, [0, 0, 0, 0], 3); } return g.build(); }
 
-export interface Scatter { cols: Color[]; R: Rng; lean?: number; /** Hides instances without disturbing the random sequence. */ hide?: (x: number, z: number) => boolean }
+export interface Scatter { cols: Color[]; R: Rng; lean?: number; /** Hides instances without disturbing the random sequence. */ hide?: (x: number, z: number) => boolean; /** Dissolves, grain by grain, when the lens is about to swim through it. */ yields?: boolean }
+const YIELD = 'float near = length(vW - cameraPosition) / uLens; if (near < 1. && near < .62 + .38 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;\n';
 /** One instanced mesh of `g` at many places. */
-export function scatter(root: Group, g: BufferGeometry, mat: SeaMat, at: Vector3[], scale: (p: Vector3, i: number) => [number, number, number], { cols, R, lean = 0, hide }: Scatter) {
-  if (!at.length) return null; const m = seaMaterial(mat) as ShaderMaterial; if (g.getAttribute('aPart')) usePart(m); const im = new InstancedMesh(g, m, at.length), c = new Color();
+export function scatter(root: Group, g: BufferGeometry, mat: SeaMat, at: Vector3[], scale: (p: Vector3, i: number) => [number, number, number], { cols, R, lean = 0, hide, yields }: Scatter) {
+  if (!at.length) return null; const m = seaMaterial(yields ? { ...mat, frag: YIELD + (mat.frag ?? '') } : mat) as ShaderMaterial; if (g.getAttribute('aPart')) usePart(m); const im = new InstancedMesh(g, m, at.length), c = new Color();
   at.forEach((p, i) => { P.copy(p); const s = scale(p, i); T.set((R() - 0.5) * lean * 2, 1, (R() - 0.5) * lean * 2).normalize(); Q.setFromUnitVectors(UP, T).multiply(Y.setFromAxisAngle(UP, R() * 6.283)); if (hide?.(P.x, P.z)) S.setScalar(0); else S.set(...s); M.compose(P, Q, S); im.setMatrixAt(i, M); c.copy(cols[Math.floor(R() * cols.length)]).multiplyScalar(0.85 + R() * 0.3); im.setColorAt(i, c); });
   im.frustumCulled = false; root.add(im); return im;
 }

@@ -54,6 +54,8 @@ export function flyerInstinct(c: Creature, dt: number, e: Env, a: Ctl): Ctl {
   c.leapT -= dt; if (c.leapT < -4) c.leapT = 12 + e.rnd() * 14; const swoop = c.leapT < 0, dir = c.id % 2 ? 1 : -1, an = Math.atan2(p.z - c.anchor.z, p.x - c.anchor.x) + dir * 0.7; D.set(c.anchor.x + Math.cos(an) * c.orbit, 0, c.anchor.z + Math.sin(an) * c.orbit);
   const low = Math.max(e.ground(D.x, D.z), 0); D.y = swoop ? low + 1.6 : Math.max(c.depth + 3 * Math.sin(e.t * 0.2 + c.id * 2), low + 5); return aim(c, a, D, 1.5);
 }
+/** Steer a winged body toward a point; the ecosystem uses it for hunting dives. */
+export function flyTo(c: Creature, a: Ctl, q: Vector3, gain: number) { return aim(c, a, q, gain); }
 function aim(c: Creature, a: Ctl, q: Vector3, gain: number) {
   const p = c.pos, flat = Math.hypot(q.x - p.x, q.z - p.z); a.x = clamp(wrapPi(Math.atan2(p.x - q.x, p.z - q.z) - c.yaw) * -gain, -1, 1); a.y = clamp((Math.atan2(q.y - p.y, flat + 0.05) - c.pitch) * 2, -1, 1); return a;
 }

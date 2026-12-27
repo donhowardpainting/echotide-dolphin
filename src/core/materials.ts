@@ -5,7 +5,7 @@ import { GROUND_GLSL } from '../worlds/grid';
 import sea from '../shaders/sea.glsl?raw';
 
 export const SEA = GLSL_SEA_PALETTE + GROUND_GLSL + sea;
-export const seaUniforms = (extra: Record<string, IUniform> = {}) => ({ uTime: G.uTime, uEnergy: G.uEnergy, uSun: G.uSun, uSunW: G.uSunW, uNoise: G.uNoise, uCaustic: G.uCaustic, uShadow: G.uShadow, uShadowM: G.uShadowM, uPulse: G.uPulse, uPulseC: G.uPulseC, uBlob: G.uBlob, uWater: G.uWater, uAbsorb: G.uAbsorb, uSky: G.uSky, uCloud: G.uCloud, uLand: G.uLand, uLandK: G.uLandK, uHeight: G.uHeight, ...extra });
+export const seaUniforms = (extra: Record<string, IUniform> = {}) => ({ uTime: G.uTime, uEnergy: G.uEnergy, uSun: G.uSun, uSunW: G.uSunW, uNoise: G.uNoise, uCaustic: G.uCaustic, uShadow: G.uShadow, uShadowM: G.uShadowM, uPulse: G.uPulse, uPulseC: G.uPulseC, uBlob: G.uBlob, uWater: G.uWater, uAbsorb: G.uAbsorb, uSky: G.uSky, uCloud: G.uCloud, uLand: G.uLand, uLandK: G.uLandK, uHeight: G.uHeight, uMood: G.uMood, uLens: G.uLens, ...extra });
 
 export interface SeaMat {
   /** GLSL before main() in each stage. */ vhead?: string; fhead?: string;
@@ -18,7 +18,7 @@ export interface SeaMat {
 export function seaMaterial(o: SeaMat) {
   return new ShaderMaterial({
     uniforms: seaUniforms(o.uniforms), side: o.side ?? FrontSide, transparent: !!o.transparent, depthWrite: !o.transparent, blending: o.additive ? AdditiveBlending : NormalBlending, defines: o.noShadow ? { NO_SHADOW: '' } : {},
-    vertexShader: `uniform float uTime; varying vec3 vW, vN, vO, vTint; varying vec2 vUv; varying vec4 vPart;
+    vertexShader: `uniform float uTime, uLens; varying vec3 vW, vN, vO, vTint; varying vec2 vUv; varying vec4 vPart;
 #ifdef HAS_PART
 attribute vec4 aPart;
 #else
@@ -37,7 +37,7 @@ void main(){ vec3 p = position, n = normal; vUv = uv; vO = position; vPart = aPa
   vec4 w = M * vec4(p, 1.); vN = normalize(mat3(M) * n);
   { ${o.world ?? ''} }
   vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `${SEA} varying vec3 vW, vN, vO, vTint; varying vec2 vUv; varying vec4 vPart;
+    fragmentShader: `${SEA} uniform float uLens; varying vec3 vW, vN, vO, vTint; varying vec2 vUv; varying vec4 vPart;
 ${o.fhead ?? ''}
 void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vW); ${(o.side ?? FrontSide) === DoubleSide ? 'if (!gl_FrontFacing) N = -N;' : ''}
   vec3 alb = vec3(.5), emis = vec3(0.); float gloss = .15, sss = 0., ao = 1., alpha = 1.;
