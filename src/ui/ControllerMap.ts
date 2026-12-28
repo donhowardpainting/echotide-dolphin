@@ -1,4 +1,6 @@
 import { B } from '../core/Pad';
+import { world } from '../core/WorldState';
+import { GOD_ICON } from './Deck';
 import { svg } from './glyphs';
 import { glyph, navHint, type Glyph, type PadVerbs } from './xbox';
 
@@ -7,7 +9,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const ROWS: [Row[], Row[]] = [[
   { g: ['LT'], on: [B.LT], title: 'Sonar and signature call', note: (v) => cap(v.lt) },
   { g: ['LB'], on: [B.LB], title: 'Previous creature', note: () => 'Up the rail, to the next larger' },
-  { g: ['LS'], on: [-1], title: 'Move', note: (v) => `${cap(v.move)}; a lighter push is slower` },
+  { g: ['LS'], on: [-1, B.L3], title: 'Move, press for God mode', note: (v) => (world.god ? 'D-pad picks, press to use' : cap(v.move)) },
   { g: ['updown'], on: [B.Up, B.Down], title: 'Change scale', note: () => 'Up is larger, down is smaller' },
   { g: ['left'], on: [B.Left], title: 'Wild feed', note: () => 'Whisper, Stream, Off' },
   { g: ['right'], on: [B.Right], title: 'Travel', note: () => 'Eras and coasts' },
@@ -16,12 +18,12 @@ const ROWS: [Row[], Row[]] = [[
 ], [
   { g: ['RT'], on: [B.RT], title: 'Speed and dash', note: () => 'Full pull dashes, twice breaches' },
   { g: ['RB'], on: [B.RB], title: 'Next creature', note: () => 'Down the rail, to the next smaller' },
-  { g: ['Y'], on: [B.Y], title: 'Become', note: () => 'Hop into the highlighted creature' },
+  { g: ['Y'], on: [B.Y], title: 'Become', note: () => 'Hop into it. In the atom, forge' },
   { g: ['X'], on: [B.X], title: 'Main action', note: (v) => cap(v.x) },
   { g: ['B'], on: [B.B], title: 'Dive, or close', note: (v) => (v.b ? `${cap(v.b)}; closes anything open` : 'Closes anything open') },
   { g: ['A'], on: [B.A], title: 'Leap and tricks', note: (v) => cap(v.a) },
   { g: ['RS'], on: [-2], title: 'Camera', note: () => 'Orbit and pitch' },
-  { g: ['R3'], on: [B.R3], title: 'Centre camera', note: () => 'Press the right stick' },
+  { g: ['R3'], on: [B.R3], title: 'Centre camera', note: () => 'Atom, planet, star: next power' },
 ]];
 /** The controller itself, in the game's line style. Parts light up as they are pressed. */
 const ART = `<svg class="xmap-art" viewBox="0 0 300 208" aria-hidden="true">
@@ -33,18 +35,18 @@ const ART = `<svg class="xmap-art" viewBox="0 0 300 208" aria-hidden="true">
   <circle data-on="${B.View}" cx="134" cy="86" r="6"/><circle data-on="${B.Menu}" cx="166" cy="86" r="6"/><circle class="guide" cx="150" cy="65" r="9"/><path class="guide" d="m146 61 8 8M154 61l-8 8"/>
   <circle class="fy" data-on="${B.Y}" cx="214" cy="68" r="9"/><circle class="fx" data-on="${B.X}" cx="196" cy="86" r="9"/><circle class="fb" data-on="${B.B}" cx="232" cy="86" r="9"/><circle class="fa" data-on="${B.A}" cx="214" cy="104" r="9"/>
 </svg>`;
-const ICON = { lab: svg('<path d="M9.500 3v6L4.500 18a2 2 0 0 0 1.800 3h11.400a2 2 0 0 0 1.800-3l-5-9V3M8 3h8M7 15h10"/>'), book: svg('<path d="M5 4.500h9.500a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h9.500M8.500 8h5"/>'), sound: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), play: svg('<path d="M8 5.500v13l10-6.500z"/>') };
+const ICON = { dark: svg('<path d="M3 12c4-6 14-6 18 0-4 6-14 6-18 0z"/><circle cx="12" cy="12" r="2.500"/><path d="m4 20 16-16"/>'), lab: svg('<path d="M9.500 3v6L4.500 18a2 2 0 0 0 1.800 3h11.400a2 2 0 0 0 1.800-3l-5-9V3M8 3h8M7 15h10"/>'), book: svg('<path d="M5 4.500h9.500a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h9.500M8.500 8h5"/>'), sound: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), play: svg('<path d="M8 5.500v13l10-6.500z"/>') };
 
 /** Every binding at a glance, and a way to the few things that have no button of their own. The game waits while it is open. */
 export class ControllerMap {
-  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onLab = () => {}; onJournal = () => {}; onMute = () => {}; onGesture = () => {};
+  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onLab = () => {}; onJournal = () => {}; onMute = () => {}; onGod = () => {}; onDark = () => {}; onGesture = () => {};
   private readonly notes: [HTMLElement, Row][] = []; private readonly lights: [Element, number[]][] = []; private readonly state: HTMLElement; private lit = '';
   constructor(root: HTMLElement) {
     const e = this.el; e.id = 'controller-map'; e.className = 'xmap'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Controller map');
     const row = (r: Row, i: number, side: number) => `<li data-on="${r.on.join(' ')}" data-row="${side * 8 + i}"><span class="xmap-g">${r.g.map(glyph).join('')}</span><div><b>${r.title}</b><small></small></div></li>`;
-    e.innerHTML = `<div class="xmap-card"><header><h2>Controller map</h2><p class="xmap-state"></p><button class="close" aria-label="Close the controller map">×</button></header><div class="xmap-body"><ul>${ROWS[0].map((r, i) => row(r, i, 0)).join('')}</ul>${ART}<ul>${ROWS[1].map((r, i) => row(r, i, 1)).join('')}</ul></div><footer><div class="xmap-go"><button data-go="play" data-nav-first>${ICON.play}Resume</button><button data-go="lab">${ICON.lab}Creature Lab</button><button data-go="journal">${ICON.book}Journal</button><button data-go="mute">${ICON.sound}<span>Sound on</span></button></div></footer></div>`;
+    e.innerHTML = `<div class="xmap-card"><header><h2>Controller map</h2><p class="xmap-state"></p><button class="close" aria-label="Close the controller map">×</button></header><div class="xmap-body"><ul>${ROWS[0].map((r, i) => row(r, i, 0)).join('')}</ul>${ART}<ul>${ROWS[1].map((r, i) => row(r, i, 1)).join('')}</ul></div><footer><div class="xmap-go"><button data-go="play" data-nav-first>${ICON.play}Resume</button><button data-go="lab">${ICON.lab}Creature Lab</button><button data-go="journal">${ICON.book}Journal</button><button data-go="god">${GOD_ICON}<span>God mode</span></button><button data-go="dark">${ICON.dark}<span>Abyss</span></button><button data-go="mute">${ICON.sound}<span>Sound on</span></button></div></footer></div>`;
     e.querySelector('footer')!.append(navHint()); this.state = e.querySelector('.xmap-state')!; e.querySelectorAll<HTMLElement>('[data-row]').forEach((li) => this.notes.push([li.querySelector('small')!, ROWS.flat()[Number(li.dataset.row)]])); e.querySelectorAll('[data-on]').forEach((n) => this.lights.push([n, n.getAttribute('data-on')!.split(' ').map(Number)]));
-    const press = (q: string, f: () => void) => e.querySelector(q)!.addEventListener('click', () => { this.onGesture(); f(); }); press('.close', () => this.toggle(false)); press('[data-go=play]', () => this.toggle(false)); press('[data-go=lab]', () => { this.toggle(false); this.onLab(); }); press('[data-go=journal]', () => { this.toggle(false); this.onJournal(); }); press('[data-go=mute]', () => this.onMute());
+    const press = (q: string, f: () => void) => e.querySelector(q)!.addEventListener('click', () => { this.onGesture(); f(); }); press('.close', () => this.toggle(false)); press('[data-go=play]', () => this.toggle(false)); press('[data-go=lab]', () => { this.toggle(false); this.onLab(); }); press('[data-go=journal]', () => { this.toggle(false); this.onJournal(); }); press('[data-go=mute]', () => this.onMute()); press('[data-go=god]', () => { this.toggle(false); this.onGod(); }); press('[data-go=dark]', () => { this.toggle(false); this.onDark(); });
     e.addEventListener('pointerdown', (ev) => { if (ev.target === e) this.toggle(false); }); root.append(e);
   }
   toggle(on = !this.open) { if (on === this.open) return; this.open = on; this.el.classList.toggle('on', on); if (on) this.el.querySelector('.xmap-card')!.scrollTop = 0; this.onToggle(on); }

@@ -58,7 +58,7 @@ export class Beast {
     const M = model ?? modelOf(species as ModelId); this.skin = beastSkin(M.geo, M.bones, M.unit, M.look, 'era'); this.scale = scale; this.skin.mesh.scale.setScalar(scale); this.burst = new Dash({ burst: m.burst, time: m.hold, cool: m.cool, tint: '#FFE2B0' }); this.phase = rnd() * TAU; this.whim = rnd() * 3;
   }
   get form(): EraForm | 'custom' | null { return this.species === 'lioness' ? 'lion' : this.species === 'custom' || this.species in PLAYABLE ? (this.species as EraForm | 'custom') : null; }
-  get size() { return this.m.size; } get air() { return false; } get flyer() { return this.m.gait === 'air'; }
+  get size() { return this.m.size * this.grown; } /** What carbon has added to it. */ grown = 1; get air() { return false; } get flyer() { return this.m.gait === 'air'; }
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   mouth(o: Vector3) { this.forward(o); return o.multiplyScalar(this.size * (this.flyer ? 0.2 : 0.40)).add(this.pos); }
   facing(q: Vector3) { this.forward(D); S.copy(q).sub(this.pos); return S.dot(D) / Math.max(0.01, S.length()); }
@@ -123,7 +123,7 @@ export class Beast {
   get course() { return Math.hypot(this.vel.x, this.vel.z) > 0.05 ? Math.atan2(-this.vel.x, -this.vel.z) : this.yaw; }
 
   pose(dt: number) {
-    const o = this.skin.mesh, s = this.skin, m = this.m, water = m.gait === 'swim'; o.visible = this.away <= 0; o.position.copy(this.pos); o.position.y -= this.crouch * m.stand * 0.20; o.rotation.set(this.pitch, this.yaw, this.roll); this.step2 = damp(this.step2, clamp(this.turnV / m.turn, -1.3, 1.3), 5, dt); const k = clamp((this.speed - m.walk) / (m.run - m.walk), 0, 1.4);
+    const o = this.skin.mesh, s = this.skin, m = this.m, water = m.gait === 'swim'; o.visible = this.away <= 0; o.position.copy(this.pos); o.position.y -= this.crouch * m.stand * 0.20; if (this.grown !== 1 || o.scale.x !== this.scale) { o.scale.setScalar(this.scale * this.grown); if (m.gait === 'ground') o.position.y += m.stand * this.scale * (this.grown - 1); } o.rotation.set(this.pitch, this.yaw, this.roll); this.step2 = damp(this.step2, clamp(this.turnV / m.turn, -1.3, 1.3), 5, dt); const k = clamp((this.speed - m.walk) / (m.run - m.walk), 0, 1.4);
     s.swim.set(this.phase, water ? 0.048 + 0.045 * k + 0.02 * this.bite : 0, this.step2 + Math.sin(this.phase * 2.3) * this.bite * 0.35 * Number(water), m.gait === 'air' ? this.beat : water ? 0.16 : this.flyer ? 0.3 : 0.05); const breath = 0.05 + 0.04 * Math.sin(this.phase * 0.3 + this.id); s.act.set(this.act, clamp(Math.max(this.act * 1.15, this.biting > 0 ? 0.45 + 0.75 * Math.abs(Math.sin(this.biting * 9)) : 0, this.bite * 0.9) + breath, 0, 1.2), this.glow, this.crouch);
     const gait = m.gait === 'ground' ? clamp(this.speed / Math.max(0.6, m.walk), 0, 1) : water ? 0.35 : 0; s.dir.set(damp(s.dir.x, this.grounded ? gait : gait * 0.3, 8, dt), this.stretch, this.gallop, m.gait === 'air' ? this.tuck : m.gait === 'ground' ? 1.15 : water ? 0.35 : 0);
   }

@@ -36,6 +36,8 @@ import { Eras, ERA_STRIKE } from './Eras';
 import { FieldNotes } from './FieldNotes';
 import { Journal } from './Journal';
 import { listen } from './listen';
+import { Sandbox, type GodAct } from './Sandbox';
+import { world } from '../core/WorldState';
 import { Voices } from './Voices';
 
 type Tier = 'high' | 'mobile' | 'low';
@@ -58,7 +60,7 @@ export class Game {
   readonly reef: Reef; readonly star: StarWorld; readonly planet: PlanetWorld; readonly micro: MicroWorld; readonly atom: AtomWorld; readonly dir = new ScaleDirector(); readonly chase = new ChaseCamera(); readonly hud = new HUD(); readonly audio = new AudioEngine(); readonly journal = new Journal(); readonly input: Input; readonly clock = new FixedClock(60);
   readonly r: WebGLRenderer; readonly tier: Tier; private q; private bakes: Bakes; private post: Post;
   readonly map: ControllerMap; readonly haptics: Haptics; private readonly controls: Controls;
-  readonly eras: Eras; readonly guide: FieldGuide; readonly lab: Lab; /** The last design let loose, and what the numbers said. */ released: { genome: Genome; profile: Profile } | null = null; readonly notes = new FieldNotes(); /** What has happened near you, and what the animals make of it. */ readonly chronicle = new Chronicle(); readonly voices: Voices;
+  readonly sandbox: Sandbox; readonly eras: Eras; readonly guide: FieldGuide; readonly lab: Lab; /** The last design let loose, and what the numbers said. */ released: { genome: Genome; profile: Profile } | null = null; readonly notes = new FieldNotes(); /** What has happened near you, and what the animals make of it. */ readonly chronicle = new Chronicle(); readonly voices: Voices;
   // Who you are, who you were, and who you could be.
   form: FormId = 'dolphin'; body: Creature; prev: Creature | null = null; prevForm: FormId | null = null; target: Creature | Beast | null = null; /** The era you dived or rose out of, so you can go back. */ private camp: { w: EraWorldId; f: FormId } | null = null; private podWatch = false; private targetT = 0; private flight: Flight | null = null; private queued: (() => void) | null = null;
   // Travel between countries: out to the planet, round, and down.
@@ -82,8 +84,8 @@ export class Game {
       alarm: (at, first) => { if (this.dir.world === 'ocean') this.audio.alarm(first, this.near(at, 70)); },
       impact: (at, size) => { if (this.dir.world !== 'ocean') return; const k = this.near(at, 40); if (k > 0.05) { this.audio.thud(size, k); this.chase.shake = Math.max(this.chase.shake, k * 0.5); } },
     } });
-    this.eras = new Eras(this, q); this.star = new StarWorld(this.seed); this.planet = new PlanetWorld(); this.micro = new MicroWorld(this.seed, q.detail); this.atom = new AtomWorld(this.seed, q.orbital); this.body = this.reef.creatures[0];
-    this.star.onHit = () => { G.uAurora.value = 1; if (this.form === 'star') this.hud.toast('Golden aurora', 'Your flare reached the ocean planet'); }; this.micro.onLit = (n) => { this.audio.chime(n % 11); this.journal.add(4); if (n === 6 || n === 14 || n === 24) this.hud.toast(`${n} cells linked`, 'The light is passing itself on'); };
+    this.eras = new Eras(this, q); this.star = new StarWorld(this.seed); this.planet = new PlanetWorld(); this.micro = new MicroWorld(this.seed, q.detail); this.atom = new AtomWorld(this.seed, q.orbital); this.body = this.reef.creatures[0]; this.sandbox = new Sandbox(this);
+    this.star.onHit = () => { G.uAurora.value = 1; world.flare(); this.sandbox.freeze(0.06, 0.25); this.star.orbit.punch = 0.9; this.feel('tide', 1.4); if (this.form === 'star') this.hud.toast('Aurora ignited', 'Your flare reached the planet. Every creature there is supercharged'); }; this.micro.onLit = (n) => { this.audio.chime(n % 11); this.journal.add(4); if (n === 6 || n === 14 || n === 24) this.hud.toast(`${n} cells linked`, 'The light is passing itself on'); };
     const labbed = (on: boolean) => { this.hud.root.classList.toggle('labbing', on); if (on) this.map.toggle(false); this.input.blocked = on; if (on) { this.hud.world.toggle(false); this.hud.toggleBook(false); this.guide.hide(); this.eras.expect(); } this.dirty = 3; this.clock.reset(); };
     this.guide = new FieldGuide(this.hud.root, this.notes, (f) => this.nameOf(f)); this.lab = new Lab(this.hud.root); this.map = new ControllerMap(this.hud.root); this.lab.onToggle = labbed; this.lab.onDrop = (g, b) => this.release(g, b);
     this.dir.onStart = (h) => this.hopStart(h); this.dir.onSwap = (h) => this.hopSwap(h); this.dir.onArrive = (h) => { this.skyK = 0; if (this.arriving && h.to === 'ocean') { this.arriving = false; this.welcome(); } if (isEraWorld(h.to)) this.landIn(h.to); };
@@ -91,8 +93,8 @@ export class Game {
 
     this.journal.onInhabit = (f) => this.deed('be', f); this.notes.onUnlock = (f, n) => { if (!this.staging) this.chronicle.note(); if (!this.staging && n.on !== 'be' && n.on !== 'ability' && (this.eras.here || n.on === 'feed') && f === this.form) this.hud.toast('Field note unlocked', n.title); };
     const a = this.audio, i = (this.input = new Input(canvas)), H = this.hud, wake = () => { a.unlock(); this.input.touched = true; if (this.hold) { this.hold = false; this.clock.reset(); } }; i.onGesture = H.onGesture = wake;
-    i.onAbility = () => this.lunge(); H.onAbility = () => this.ability(); i.onDash = () => this.dash(); i.onRail = () => H.rail.toggle(); i.onFeed = () => H.feed.cycle(); this.chronicle.onAdd = (e) => H.feed.add(e); this.reef.eco.onSay = (e) => { if (!this.staging) this.chronicle.event(e); }; this.reef.eco.onHunt = () => { if (!this.staging) this.chronicle.hunt(); }; i.onStrike = H.onStrike = () => this.strike(); i.hunter = () => this.hunting || !!this.eras.here; i.onSly = () => this.sly(); i.onLab = H.onLab = () => this.lab.toggle(); i.onGuide = () => this.guide.toggle(); this.guide.onGesture = this.lab.onGesture = wake; H.rail.onGuide = (f) => { if (f) this.guide.show(f); else this.guide.toggle(); }; this.guide.onOpen = () => { H.toggleBook(false); H.rail.shut(); if (innerWidth < 1000) H.world.toggle(false); }; H.world.onEra = (id) => this.goEra(id); H.rail.onPick = (f) => this.goForm(f); i.onBecome = H.onBecome = () => this.become(); i.onDive = H.onDive = () => this.shift(1); i.onRise = H.onRise = () => this.shift(-1); i.onRung = (n) => { if (H.world.open) { if (n > 4) { H.world.toggle(false); this.goEra(n === 5 ? 'savanna' : 'cretaceous'); } else if (COUNTRY_IDS[n]) { H.world.toggle(false); this.goCountry(COUNTRY_IDS[n]); } } else this.goRung(RUNGS[n]); }; i.onWorld = () => H.world.toggle(); i.onEscape = () => { if (this.lab.open) { this.lab.toggle(false); return; } if (this.map.open) { this.map.toggle(false); return; } this.guide.hide(); H.rail.shut(); H.tray(false); H.world.toggle(false); H.toggleBook(false); }; H.world.onPick = H.beacons.onPick = (id) => this.goCountry(id); i.onBreach = () => this.breach(); i.onReset = () => this.reset(); i.onMute = H.onMute = () => { a.setMuted(!a.muted); H.muted(a.muted); this.map.muted(a.muted); }; i.onJournal = () => H.toggleBook(); H.onBoost = (b) => { if (i.setBoost(b)) { if (this.form === 'crab') this.body.hop(); } else if (b) this.dash(); };
-    i.onTap = (x, y) => this.tap(x, y); const M = this.map; M.onGesture = wake; H.onPadMap = () => M.toggle(); M.onLab = () => this.lab.toggle(true); M.onJournal = () => H.toggleBook(true); M.onMute = () => H.onMute();
+    i.onAbility = () => this.lunge(); H.onAbility = () => this.ability(); i.onDash = () => this.dash(); i.onRail = () => H.rail.toggle(); i.onFeed = () => H.feed.cycle(); this.chronicle.onAdd = (e) => H.feed.add(e); this.reef.eco.onSay = (e) => { if (!this.staging) this.chronicle.event(e); }; this.reef.eco.onHunt = () => { if (!this.staging) this.chronicle.hunt(); }; i.onStrike = H.onStrike = () => this.strike(); i.hunter = () => this.hunting || !!this.eras.here || !!this.sandbox.scale || world.abyss; const X = this.sandbox; i.onWhistle = H.onWhistle = () => X.combat.whistle(); i.onGod = H.onGod = () => X.god(); i.onAbyss = () => X.dark(); i.onPossess = () => this.become(); i.onDeck = (d) => X.cycle(d); i.onBar = (d) => { if (world.god) X.aim(d); }; i.onFire = () => { if (world.god) X.do(); }; H.deck.onPick = (id) => { X.cast(id); }; H.deck.onGod = (id) => { X.do(id as GodAct); }; i.onSly = () => this.sly(); i.onLab = H.onLab = () => this.lab.toggle(); i.onGuide = () => this.guide.toggle(); this.guide.onGesture = this.lab.onGesture = wake; H.rail.onGuide = (f) => { if (f) this.guide.show(f); else this.guide.toggle(); }; this.guide.onOpen = () => { H.toggleBook(false); H.rail.shut(); if (innerWidth < 1000) H.world.toggle(false); }; H.world.onEra = (id) => this.goEra(id); H.rail.onPick = (f) => this.goForm(f); i.onBecome = H.onBecome = () => this.become(); i.onDive = H.onDive = () => this.shift(1); i.onRise = H.onRise = () => this.shift(-1); i.onRung = (n) => { if (H.world.open) { if (n > 4) { H.world.toggle(false); this.goEra(n === 5 ? 'savanna' : 'cretaceous'); } else if (COUNTRY_IDS[n]) { H.world.toggle(false); this.goCountry(COUNTRY_IDS[n]); } } else this.goRung(RUNGS[n]); }; i.onWorld = () => H.world.toggle(); i.onEscape = () => { if (this.lab.open) { this.lab.toggle(false); return; } if (this.map.open) { this.map.toggle(false); return; } this.guide.hide(); H.rail.shut(); H.tray(false); H.world.toggle(false); H.toggleBook(false); }; H.world.onPick = H.beacons.onPick = (id) => this.goCountry(id); i.onBreach = () => this.breach(); i.onReset = () => this.reset(); i.onMute = H.onMute = () => { a.setMuted(!a.muted); H.muted(a.muted); this.map.muted(a.muted); }; i.onJournal = () => H.toggleBook(); H.onBoost = (b) => { if (i.setBoost(b)) { if (this.form === 'crab') this.body.hop(); } else if (b) this.dash(); };
+    i.onTap = (x, y) => this.tap(x, y); const M = this.map; M.onGesture = wake; H.onPadMap = () => M.toggle(); M.onGod = () => X.god(); M.onDark = () => X.dark(); M.onLab = () => this.lab.toggle(true); M.onJournal = () => H.toggleBook(true); M.onMute = () => H.onMute();
     M.onToggle = (on) => { H.root.classList.toggle('mapping', on); i.blocked = on || this.lab.open; if (on) { H.world.toggle(false); H.toggleBook(false); H.tray(false); H.rail.shut(); this.guide.hide(); } this.dirty = 3; this.clock.reset(); };
     this.haptics = new Haptics(() => (i.pad.active ? i.pad.now : null)); this.controls = new Controls(this);
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 150)); document.addEventListener('visibilitychange', () => { this.clock.reset(); if (document.hidden) this.sound(0); });
@@ -124,7 +126,7 @@ export class Game {
   // ------------------------------------------------------------ lifecycle
   start() {
     this.chronicle.wipe(); this.hud.feed.clear(); this.voices.reset();
-    this.camp = null; this.podWatch = false; this.eras.reset(); this.reef.dismiss();
+    this.sandbox.reset(); this.camp = null; this.podWatch = false; this.eras.reset(); this.reef.dismiss();
     G.uTime.value = 0; G.uAurora.value = 0; this.reef.reset(); this.star.tall = innerHeight > innerWidth; this.star.reset(); this.planet.reset(); this.micro.reset(this.seed); this.atom.reset(); this.flight = null; this.prev = null; this.prevForm = null; this.target = null; this.queued = null; this.voyage = null; this.arriving = false; this.tempo = 1; this.aim.id = -1; this.skyK = this.wet = this.rush = 0; this.cool = this.jaw = 0; this.exposure = EXPOSURE.ocean; this.form = 'dolphin'; this.dir.set('ocean', 'dolphin');
     this.inhabit(this.reef.creatures[0]); this.spawn(this.body); this.body.speed = 6; this.snapCam();
   }
@@ -158,7 +160,7 @@ export class Game {
   }
   /** Re-aim, forgiving a target that has only just slipped out of view. */
   private track(dt: number) { const t = this.findTarget(); if (t) { this.target = t; this.targetT = 0.45; return; } this.targetT -= dt; if (this.targetT < 0 || this.eras.here || this.dir.world !== 'ocean' || this.busy || (this.target && this.target.pos.distanceTo(this.body.pos) > this.reach(this.target as Creature) * 1.25)) this.target = null; }
-  private become() { if (this.busy) { this.queued ??= () => this.become(); return; } if (this.form === 'star' || this.form === 'planet') { this.shift(1); return; } if (this.dir.world !== 'ocean' && !this.eras.here) return; const t = this.target ?? this.findTarget(); if (t) this.embody(t); else this.hud.toast('No one close enough', 'Move nearer to a creature, then become it'); }
+  private become() { if (!this.busy) { const o = this.sandbox.combat.take(); if (o) { this.embody(o); return; } if (this.sandbox.scale === 'atom') { this.sandbox.forge(); return; } } if (this.busy) { this.queued ??= () => this.become(); return; } if (this.form === 'star' || this.form === 'planet') { this.shift(1); return; } if (this.dir.world !== 'ocean' && !this.eras.here) return; const t = this.target ?? this.findTarget(); if (t) this.embody(t); else this.hud.toast('No one close enough', 'Move nearer to a creature, then become it'); }
   private embody(t: Creature | Beast) { if (this.eras.here) this.take(t as Beast); else this.possess(t as Creature); }
   /** The same, on land or in an old sea. */
   private take(b: Beast) {
@@ -175,7 +177,7 @@ export class Game {
   private snapRig() { const r = rigOf(this.body), p = this.chase; p.back.set(r.back * (1 + p.portrait * 0.45)); p.up.set(r.up); p.tilt.set(r.tilt); p.fov = r.fov + p.portrait * 12; }
 
   private tap(x: number, y: number) {
-    this.canvas.focus({ preventScroll: true }); if (this.hud.world.open) { this.hud.world.toggle(false); return; } const land = this.eras.here; if ((this.dir.world !== 'ocean' && !land) || this.busy) return; const cam = this.eye, v = new Vector3(), me = this.me; let best: Creature | Beast | null = null, bd = 1e9;
+    this.canvas.focus({ preventScroll: true }); if (this.hud.world.open) { this.hud.world.toggle(false); return; } const land = this.eras.here; if (this.busy) return; if (this.sandbox.scale) { this.sandbox.tap(x, y); return; } if (this.dir.world !== 'ocean' && !land) return; if (this.sandbox.combat.counter()) return; const cam = this.eye, v = new Vector3(), me = this.me; let best: Creature | Beast | null = null, bd = 1e9;
     for (const c of land ? land.beasts : this.reef.creatures) { if (c === me || !c.form || c.away > 0 || c.pos.distanceTo(me.pos) > (land ? 30 + c.size * 4 : this.reach(c as Creature) * 1.4)) continue; v.copy(c.pos).project(cam); if (v.z > 1) continue; const px = (v.x * 0.5 + 0.5) * innerWidth, py = (0.5 - v.y * 0.5) * innerHeight, d = Math.hypot(px - x, py - y), r = this.pxRadius(c) + 26; if (d < r && d < bd) { bd = d; best = c; } } if (best) this.embody(best);
   }
   private pxRadius(c: Creature | Beast) { const cam = this.eye, d = Math.max(0.05, cam.position.distanceTo(c.pos)); return clamp((c.size * 0.46 / d / Math.tan((cam.fov * Math.PI) / 360)) * innerHeight * 0.5, 17, innerHeight * 0.24); }
@@ -249,24 +251,25 @@ export class Game {
   /** Double-tap boost: the body drives itself up and out. */
   breach() { const b = this.body; if (this.eras.here) { this.dash(); return; } if (this.dir.world !== 'ocean' || this.busy) return; if (!b.m.leap) this.dash(); else if (!b.air) b.breachT = 3.2; }
   /** A burst of speed the way the stick points. In the air it waits, briefly, for the water. */
-  dash() { const b = this.body, e = this.eras.here; if (e) { if (!this.busy) e.dash(); return; } if (this.dir.world !== 'ocean' || this.busy) return; if (!b.burst.ready && b.burst.wait > 0.3) this.audio.spent(); b.burst.ask(); }
+  dash() { this.sandbox.combat.dodge(); const b = this.body, e = this.eras.here; if (e) { if (!this.busy) e.dash(); return; } if (this.dir.world !== 'ocean' || this.busy) return; if (!b.burst.ready && b.burst.wait > 0.3) this.audio.spent(); b.burst.ask(); }
   /** A: out of the water and into the air, and in the air a trick. Bodies that cannot leap hop, or put on a burst. */
   leap() {
     const e = this.eras.here; if (e) { if (!this.busy && e.body.jump()) this.feel('dash', 0.7); else this.dash(); return; } if (this.dir.world !== 'ocean') { this.ability(); return; } if (this.busy) return;
     if (this.body.air) this.flip(); else if (this.form === 'crab') { if (this.body.hop()) this.feel('dash', 0.7); } else this.breach();
   }
   /** B: down. A breach on its way up is called off; on foot, get low. */
-  sink() { this.body.breachT = 0; const e = this.eras.here; if (e && !this.busy) e.crouch(); }
+  sink() { this.sandbox.combat.dodge(); this.body.breachT = 0; const e = this.eras.here; if (e && !this.busy) e.crouch(); }
   /** X: the bite if this body has one, or its ability at full stretch, as Space. */
-  act() { if (this.dir.world === 'ocean' && this.body.air) this.flip(); else if (this.input.hunter()) this.strike(); else this.lunge(); }
+  act() { if (this.sandbox.combat.counter()) return; if (this.dir.world === 'ocean' && this.body.air) this.flip(); else if (this.input.hunter()) this.strike(); else this.lunge(); }
   /** The left trigger: the voice of this body, without the dash. */
   ping() { if (this.dir.world !== 'ocean' || !this.body.air) this.ability(); }
   /** Bring the camera round behind the body. */
   centre() { (this.eras.here?.chase ?? this.chase).centre(); }
   /** Space: a flip in the air; anywhere else a dash with this body's own ability in it. */
-  private lunge() { if (this.eras.here) { this.ability(); return; } if (this.dir.world === 'ocean' && this.body.air) { this.flip(); return; } this.dash(); this.ability(); }
+  private lunge() { if (this.eras.here) { this.sandbox.combat.dodge(); this.ability(); return; } if (this.dir.world === 'ocean' && this.body.air) { this.flip(); return; } this.dash(); this.ability(); }
   /** Open the jaws and lunge at whatever is just ahead. A dash strikes too, with only a hint of aim. */
   strike() {
+    if (this.sandbox.scale) return this.sandbox.use(); if (this.sandbox.combat.counter()) return true; if (world.abyss && !this.hunting) { this.ability(); return true; }
     const e = this.eras.here; if (e) { if (this.busy) return false; if (!this.hunting) { this.ability(); return true; } return e.strike(); }
     const b = this.body; if (!this.hunting || this.busy || b.air || b.stun > 0 || this.jaw > 0) return false; this.jaw = 0.75; b.lunge(this.reef.eco.aim(b)); this.audio.bite(b.form); this.feel('strike'); this.chase.shake = Math.max(this.chase.shake, 0.18); return true;
   }
@@ -274,9 +277,9 @@ export class Game {
   flip(c: Ctl = this.input.poll(0)) { return this.dir.world === 'ocean' && this.body.air && this.body.flip(c.x, c.y, this.reef.env); }
   /** Space, without the dash. */ useAbility() { this.cool = 0; this.ability(); }
   private ability() {
-    const land = this.eras.here; if (land) { if (this.cool > 0 || this.busy) return; this.cool = land.body.size > 6 ? 2.2 : this.form === 'bat' ? 0.9 : 1.2; const sub = land.ability(), k = this.journal.resonate(FORMS[this.form].rung); this.journal.add(8); this.hud.toast(k > 1 ? `${k} scales in resonance` : FORMS[this.form].ability, sub); return; }
+    const land = this.eras.here; if (land) { if (this.cool > 0 || this.busy) return; this.cool = land.body.size > 6 ? 2.2 : this.form === 'bat' ? 0.9 : 1.2; this.sandbox.ping(); const sub = land.ability(), k = this.journal.resonate(FORMS[this.form].rung); this.journal.add(8); this.hud.toast(k > 1 ? `${k} scales in resonance` : FORMS[this.form].ability, sub); return; }
     if (this.dir.world === 'ocean' && this.body.air) { this.flip(); return; }
-    if (this.cool > 0 || (this.dir.busy && this.dir.p > 0.05 && this.dir.p < 0.95)) return; const f = this.form, J = this.journal; this.cool = f === 'whale' || f === 'star' || f === 'orca' || f === 'giant-squid' ? 1.4 : f === 'crab' || f === 'fish' ? 0.32 : 0.7; this.audio.ability(f); this.feel(ABILITY_FEEL[f] ?? 'pulse'); this.deed('ability', f); let sub = '';
+    if (this.cool > 0 || (this.dir.busy && this.dir.p > 0.05 && this.dir.p < 0.95)) return; const f = this.form, J = this.journal; this.cool = f === 'whale' || f === 'star' || f === 'orca' || f === 'giant-squid' ? 1.4 : f === 'crab' || f === 'fish' ? 0.32 : 0.7; this.sandbox.ping(); this.audio.ability(f); this.feel(ABILITY_FEEL[f] ?? 'pulse'); this.deed('ability', f); let sub = '';
     if (f === 'star') { this.star.ability(); sub = 'Mass ejection under way'; } else if (f === 'planet') { this.planet.ability(); this.reef.energyT = 26; sub = 'The reef below will feel this'; } else if (f === 'micro') this.micro.ability();
     else if (f === 'atom') { this.atom.ability(); this.body.glow = 1; sub = `Energy rises to your ${this.nameOf(this.body.form, this.body).toLowerCase()}`; }
     else { const n = this.reef.ability(this.body); J.add(4 * n); if (f === 'whale') { sub = 'The school gathers to your song'; this.chase.shake = 0.5; } else if (f === 'orca') sub = this.reef.eco.ring.start(this.body, 44) ? 'The pod fans out to hunt with you' : 'The pod turns to you'; else if (f === 'shark') this.chase.shake = 0.35; else if (f === 'giant-squid') this.chase.shake = 0.6; else if (f === 'custom') sub = `${n} ${n === 1 ? 'animal' : 'animals'} within reach`; else if (f === 'dolphin' && n) sub = `${n} ${n === 1 ? 'echo' : 'echoes'} came back`; }
@@ -293,9 +296,10 @@ export class Game {
 
   // ------------------------------------------------------------ simulation
   stepSim(dt: number, ctl: Ctl, ts = 1) {
+    const real = dt; dt = this.sandbox.warp(dt); this.sandbox.steer(real, ctl.lift ?? 0);
     // Time leans back a little at the top of a leap, then lets go.
     const fly = this.body.air && this.dir.world === 'ocean' && this.body.peak > 1; this.tempo = damp(this.tempo, fly ? 1 - 0.40 * Math.exp(-((this.body.vel.y / 3.4) ** 2)) : 1, 9, dt);
-    G.uTime.value += dt * this.tempo; const s = dt * ts * this.tempo, D = this.dir, h = D.hop, w = D.world; this.cool -= s; this.jaw -= s; G.uAurora.value *= Math.exp(-s / 45); this.journal.step(s); if (!this.staging) { this.chronicle.forms(this.journal.forms.size); this.chronicle.step(s); if (!this.busy) this.voices.step(s, () => listen(this)); } D.step(s, this.form); this.sail(s); const live = (id: WorldId) => id === w || h?.from === id || h?.to === id, c = (id: WorldId) => (id === D.world && !this.flight ? ctl : IDLE);
+    G.uTime.value += dt * this.tempo; const s = dt * ts * this.tempo, D = this.dir, h = D.hop, w = D.world; this.cool -= s; this.jaw -= s; this.sandbox.step(s, real); G.uAurora.value *= Math.exp(-s / 45); this.journal.step(s); if (!this.staging) { this.chronicle.forms(this.journal.forms.size); this.chronicle.step(s); if (!this.busy) this.voices.step(s, () => listen(this)); } D.step(s, this.form); this.sail(s); const live = (id: WorldId) => id === w || h?.from === id || h?.to === id, c = (id: WorldId) => (id === D.world && !this.flight ? ctl : IDLE);
     if (live('star')) this.star.step(s, c('star')); if (live('planet')) this.planet.step(s, c('planet')); if (live('micro')) this.micro.step(s, c('micro')); if (live('atom')) this.atom.step(s, c('atom'));
     for (const id of ['savanna', 'cretaceous'] as const) if (live(id)) { const e = this.eras.world(id), R = this.input.pad.right, D0 = this.input.look, L = e.body.flyer && this.input.pad.looking ? { on: D0.on, x: D0.x + R.x * 2.9, y: D0.y + R.y * 1.8 } : D0; if (id !== D.world || D.busy) { e.step(s, null); continue; } const steer = Math.hypot(ctl.x, ctl.y) + Math.abs(ctl.lift ?? 0) > 0.1; if (steer) this.hintT = Math.min(this.hintT, 4.5); e.step(s, { ctl, steer, held: this.input.viewing && !e.body.flyer, touch: this.input.touchMode && this.input.stick.on, turn: this.input.spendTurn(s), look: L }); e.chase.portrait = this.portrait; }
     if (live('ocean')) {
@@ -328,29 +332,30 @@ export class Game {
   // ------------------------------------------------------------ frame
   private loop(now: number) {
     const real = clamp((now - this.last) / 1000, 0, 0.25); this.last = now; if (this.lost) return; this.fps = damp(this.fps, 1 / Math.max(real, 0.001), 2, Math.min(real, 0.1));
-    const land = this.eras.here; this.input.orbit = (this.dir.world === 'ocean' || !!land) && !this.me.flyer; this.input.sly = !!land && (land.body.m.gait === 'ground' || land.body.species === 'bat'); this.input.medium = this.controls.medium(); this.input.pad.frame(real); this.controls.frame(real); const c = this.input.poll(real), paused = this.lab.open || this.map.open; this.lab.frame(real); if (!this.frozen && !paused) this.clock.advance(real, (dt) => this.stepSim(dt, c, this.hold ? 0.045 : 1)); this.adapt(real); if (this.frozen) this.dirty--; if (this.lab.open) this.renderLab(); else if (!this.frozen || this.dirty > 0) this.render(); this.ui(real); this.sound(real); if (++this.frames >= 2) window.__GAME_READY__ = true;
+    const land = this.eras.here; this.input.orbit = (this.dir.world === 'ocean' || !!land) && !this.me.flyer; this.input.sly = !!land && (land.body.m.gait === 'ground' || land.body.species === 'bat'); this.input.medium = this.controls.medium(); this.input.pad.frame(real); this.input.frame(real); this.controls.frame(real); const c = this.input.poll(real), paused = this.lab.open || this.map.open; this.lab.frame(real); if (!this.frozen && !paused) this.clock.advance(real, (dt) => this.stepSim(dt, c, this.hold ? 0.045 : 1)); this.adapt(real); if (this.frozen) this.dirty--; if (this.lab.open) this.renderLab(); else if (!this.frozen || this.dirty > 0) this.render(); this.ui(real); this.sound(real); if (++this.frames >= 2) window.__GAME_READY__ = true;
   }
   /** Trade resolution for frame rate before anyone notices either. */
   private adapt(real: number) { if (this.review || this.soft || this.frames < 60 || document.hidden) return; this.slow = clamp(this.slow + (real > 0.0215 ? real : real < 0.0175 ? -real * 0.5 : 0), 0, 2.4); if (this.slow > 1.7 && this.rs > 0.5) { this.rs *= 0.85; this.slow = 0; this.resize(); } }
 
   private draw(id: WorldId, rt: WebGLRenderTarget, aspect: number) {
-    if (isEraWorld(id)) { const e = this.eras.world(id); e.prepare(aspect); this.r.setRenderTarget(rt); this.r.render(e.scene, e.cam); if (!e.above) this.post.shafts(rt, e.cam, 1.05); return; } this.reef.bind();
+    if (isEraWorld(id)) { const e = this.eras.world(id); e.prepare(aspect); this.r.setRenderTarget(rt); this.r.render(e.scene, e.cam); if (!e.above) this.post.shafts(rt, e.cam, 1.05 * (1 - world.fx.abyss)); return; } this.reef.bind(); world.bind(id === 'ocean' ? 'ocean' : 'none');
     const w = { star: this.star, planet: this.planet, micro: this.micro, atom: this.atom, ocean: null }[id]; if (w) { w.prepare(aspect); this.r.setRenderTarget(rt); this.r.render(w.scene, w.cam); return; }
-    this.r.setRenderTarget(rt); this.r.render(this.reef.scene, this.reef.cam); this.post.shafts(rt, this.reef.cam, this.reef.above ? 0 : 1.15 + G.uEnergy.value * 0.5);
+    this.r.setRenderTarget(rt); this.r.render(this.reef.scene, this.reef.cam); this.post.shafts(rt, this.reef.cam, this.reef.above ? 0 : (1.15 + G.uEnergy.value * 0.5) * (1 - Math.max(world.fx.bio * 0.85, world.fx.abyss, world.fx.storm * 0.5)));
   }
   private lensCentre(outer: WorldId, cam: PerspectiveCamera) {
     const v = new Vector3(); if (outer === 'star') v.copy(this.star.planetPos); else if (outer === 'planet') v.copy(this.planet.reef); else if (outer === 'ocean') v.copy(this.body.pos); else if (outer === 'micro') v.copy(this.micro.pos); else if (isEraWorld(outer)) v.copy(this.eras.world(outer).body.pos); v.project(cam); return { cx: clamp(v.x * 0.5 + 0.5, 0.12, 0.88), cy: clamp(v.y * 0.5 + 0.5, 0.12, 0.88) };
   }
   private render() {
-    const asp = innerWidth / innerHeight, h = this.dir.hop, P = this.post; this.post.noShafts(); const need = (w: WorldId) => !h ? this.dir.world === w : h.from === w || h.to === w; if (need('ocean') || need('cretaceous')) this.bakes.caustics(); let lens = { on: false, cx: 0.5, cy: 0.5, p: 0, inner: 'ocean' as WorldId };
+    this.sandbox.combat.prepare();
+    const asp = innerWidth / innerHeight, h = this.dir.hop, P = this.post; this.post.noShafts(); const need = (w: WorldId) => !h ? this.dir.world === w : h.from === w || h.to === w; if (need('ocean') || need('cretaceous')) this.bakes.caustics(); const living = !!this.eras.here || this.dir.world === 'ocean', glow = living ? Math.max(world.fx.bio * Number(this.dir.world === 'ocean'), world.fx.abyss) * 0.16 : 0; let lens = { on: false, cx: 0.5, cy: 0.5, p: 0, inner: 'ocean' as WorldId };
     if (h) { const outer = h.inward ? h.from : h.to, inner = h.inward ? h.to : h.from, p = this.dir.p; if (p < 0.985) this.draw(outer, P.rtA, asp); if (p > 0.01) this.draw(inner, P.rtB, asp); const cam = isEraWorld(outer) ? this.eras.world(outer).cam : { star: this.star, planet: this.planet, micro: this.micro, atom: this.atom, ocean: this.reef }[outer].cam; lens = { on: true, ...this.lensCentre(outer, cam), p, inner }; }
     else this.draw(this.dir.world, P.rtA, asp);
-    P.compose(lens, { exposure: this.exposure, bloom: this.dir.world === 'star' ? 0.30 : this.dir.world === 'ocean' ? 0.24 : 0.32, wet: this.dir.world === 'ocean' ? this.wet : 0, rush: this.rush });
+    P.compose(lens, { exposure: this.exposure * (1 + this.sandbox.glare * 1.1), bloom: this.dir.world === 'star' ? 0.30 : (this.dir.world === 'ocean' ? 0.24 : 0.32) + glow, wet: this.dir.world === 'ocean' ? this.wet : 0, rush: this.rush });
   }
 
   /** Draw the current view now and count any pixel a shader got wrong. */
   auditPixels() { this.render(); this.dirty = 2; return this.post.audit(); }
-  private renderLab() { const P = this.post; P.noShafts(); this.lab.studio.render(this.r, P.rtA, innerWidth, innerHeight); P.compose({ on: false, cx: 0.5, cy: 0.5, p: 0, inner: 'ocean' }, { exposure: 1.05, bloom: 0.34, wet: 0, rush: 0 }); }
+  private renderLab() { world.bind('none'); const P = this.post; P.noShafts(); this.lab.studio.render(this.r, P.rtA, innerWidth, innerHeight); P.compose({ on: false, cx: 0.5, cy: 0.5, p: 0, inner: 'ocean' }, { exposure: 1.05, bloom: 0.34, wet: 0, rush: 0 }); }
 
   private reticle(dt: number): Reticle | null {
     if (this.busy) return null; const W = innerWidth, H = innerHeight, v = new Vector3(), sc = (p: Vector3, cam: PerspectiveCamera) => { v.copy(p).project(cam); return v.z < 1 ? { x: (v.x * 0.5 + 0.5) * W, y: (0.5 - v.y * 0.5) * H } : null; };
@@ -365,14 +370,14 @@ export class Game {
     return { x: a.x, y: a.y, r: a.r, label: touch ? n : `Become ${n}`, key: 'E', touch: `Become ${n}`, kind: 'become', edge, dist: `${d.toFixed(d < 3 ? 1 : 0)} m` };
   }
   private beacons(): BeaconPoint[] | null {
-    if (this.dir.world !== 'planet' || this.dir.busy) return null; const W = innerWidth, H = innerHeight, touch = this.touch, cam = this.planet.cam, at = this.voyage?.id ?? this.planet.focus(), v = new Vector3(), low = H <= 480 && touch, side = this.hud.rail.box ? W - this.hud.rail.box.left + 8 : low ? 250 : 12, half = W < 641 ? 50 : 68, top = 70, bottom = H - (low ? 52 : touch ? 180 : 70);
+    if (this.dir.world !== 'planet' || this.dir.busy) return null; const W = innerWidth, H = innerHeight, touch = this.touch, cam = this.planet.cam, at = this.voyage?.id ?? this.planet.focus(), v = new Vector3(), low = H <= 480 && touch, side = this.hud.rail.box ? W - this.hud.rail.box.left + 8 : low ? 250 : 12, half = W < 641 ? 50 : 68, room = this.hud.deck.room, short = H <= 480, /* under the feed, and under a line of news */ top = short ? Math.max(70, room[0] + 8) : room[0] ? room[0] + (touch ? 128 : 92) : touch ? 206 : 156, bottom = (room[1] || H - 20) - (touch ? 50 : 42);
     return spread(BEACONS.map((b) => { const facing = b.dir.dot(cam.position) > 1.1; v.copy(b.dir).project(cam); return { id: b.id, x: clamp((v.x * 0.5 + 0.5) * W, half + 8, W - side - half), y: clamp((0.5 - v.y * 0.5) * H + 20, top, bottom), show: facing && (!this.voyage || b.id === at), focus: b.id === at }; }), half * 2 - 8, touch ? 50 : 42, top, bottom);
   }
   private ui(dt: number) {
-    if (this.lab.open) return; this.hud.place(eraOfWorld(this.dir.world), this.country.name); this.hud.guide(this.notes.count(this.form), this.notes.unread(this.form) && !this.staging); this.guide.frame(this.form);
+    if (this.lab.open) return; this.hud.god(world.god); this.hud.deck.frame(this.sandbox.deck, this.sandbox.godBar, world.effects, this.input.pad.active); this.hud.place(eraOfWorld(this.dir.world), this.country.name); this.hud.guide(this.notes.count(this.form), this.notes.unread(this.form) && !this.staging); this.guide.frame(this.form);
     this.track(dt); if (!this.target) this.aim.id = -1; if (this.eras.here) { this.landUi(dt); return; } const b = this.body, sea = this.dir.world === 'ocean', touch = this.touch; this.hintT -= dt; const guard = sea && this.reef.eco.pod.active && this.form === 'orca'; if (guard && !this.podWatch) this.deed('pod', 'orca'); this.podWatch = guard; const y = b.pos.y, above = y > 0.3, h = y - Math.max(0, this.reef.groundAt(b.pos.x, b.pos.z)); const depth = !sea ? (this.dir.world === 'atom' ? `${this.atom.orbital} orbital` : '') : b.flyer ? `${h.toFixed(h < 10 ? 1 : 0)} m up` : b.form === 'crab' && y > -0.2 ? 'On the beach' : above ? `${y.toFixed(1)} m above the sea` : `${Math.max(0, -y).toFixed(0)} m deep`;
     const bite = this.hunting ? STRIKE_NAME[this.form]! : null; this.hud.hint(this.form, touch, this.hintT > 0 && !this.dir.busy, sea, bite); const F = FORMS[this.form].world === 'ocean';
-    this.hud.frame({ form: this.form, name: F ? this.nameOf(this.form, b) : FORMS[this.form].name, log: this.dir.log, ret: this.reticle(dt), journal: this.journal, touch, busy: this.dir.busy, depth, size: F && b.isCalf ? `${b.size.toFixed(1)} m` : undefined, flip: sea && b.air && F, leaper: F && MOTION[b.form].leap > 0, dash: sea ? { charge: b.burst.charge, on: b.burst.active } : null, beacons: this.beacons(), strike: bite ? { label: bite, ready: this.jaw <= 0 } : null, vigor: sea ? b.vigor : null, event: sea ? this.reef.eco.event : null, era: eraOfWorld(this.dir.world), chronicle: this.chronicle, nameOf: (f) => this.nameOf(f) }, dt); const s = this.input.stick; this.hud.stick(s.x, s.y, s.dx, s.dy, s.on);
+    this.hud.frame({ form: this.form, name: F ? this.nameOf(this.form, b) : FORMS[this.form].name, log: this.dir.log, ret: this.reticle(dt), journal: this.journal, touch, busy: this.dir.busy, depth, size: F && b.isCalf ? `${b.size.toFixed(1)} m` : undefined, flip: sea && b.air && F, leaper: F && MOTION[b.form].leap > 0, dash: sea ? { charge: b.burst.charge, on: b.burst.active } : null, beacons: this.beacons(), strike: this.sandbox.scale === 'atom' ? { label: 'Smash', ready: true } : bite ? { label: bite, ready: this.jaw <= 0 } : null, vigor: sea ? b.vigor : null, event: sea ? this.reef.eco.event : null, era: eraOfWorld(this.dir.world), chronicle: this.chronicle, nameOf: (f) => this.nameOf(f) }, dt); const s = this.input.stick; this.hud.stick(s.x, s.y, s.dx, s.dy, s.on);
   }
   /** The same readouts for a body on land, in dusk air or in an old sea. */
   private landUi(dt: number) {

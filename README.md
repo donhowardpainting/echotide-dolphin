@@ -18,12 +18,16 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | `E` / click the reticle | Become the highlighted creature |
 | `Z` / `X` / wheel | Dive to a smaller scale / rise to a larger one |
 | `1`-`7` / click the rail | Star, planet, whale, dolphin, crab, plankton, atom |
-| `C` / Globe button | Travel to another era or country (`1`-`5` a country, `6` savanna, `7` Cretaceous) |
+| `C` / Globe button | Tap to travel to another era or country (`1`-`5` a country, `6` savanna, `7` Cretaceous). Hold `C` to whistle for your pod or pack |
 | `H` / chevron | Widen the rail: full names, every size, a guide button each |
 | `V` / feed button | Wild feed: Whisper, Stream, Off |
 | `I` / book or `i` on the rail | Field guide for the animal you are |
 | `L` / Lab button | Creature Lab |
 | `J` `M` `R` | Journal, mute, reset |
+| `G` | God mode. `,` and `.` choose on its bar, `Enter` uses |
+| `B` | Abyssal dark, on and off |
+| `P` | Possess; right after a perfect dodge, the animal that missed you |
+| Atom, planet, star | `F` or click uses the chosen power (atom: smash), `[` and `]` choose one, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
 
 **Savanna and Cretaceous**: `Space` is the ability alone (roar, echolocation, ground roar, pack call, dive-swoop, ambush surge), `Shift` dashes and then sprints, and `F` pounces, bites, leaps or snatches.
 
@@ -63,7 +67,21 @@ Winged forms fly like a glider instead: `W` climbs, `S` dives, `A` and `D` bank,
 
 Touch: put a thumb anywhere on the left half to move, drag on the right to look (and aim up or down). Bottom right, the big button is Bite for hunters and the ability for everyone else; Dash is beside it (tap to dash, hold for speed, tap twice to breach) and Become appears above. Along the top: travel, the rail, and a menu with the Lab, journal and sound.
 
-Scales affect each other. A solar flare lights the planet's aurora, a tidal pulse energises the reef, and an atomic harmonic makes the animal you dived out of glow. Use abilities at all seven scales, less than a minute apart, for the full resonance.
+**Scales affect each other** (`src/core/WorldState.ts`). What you do at one is there at all the others until you undo it or reset, and the badge by your name says what is at work.
+
+| Scale | Do this | And below |
+| --- | --- | --- |
+| Atom | Steer the electron, `Space` pulls particles in, `F` smashes them for charge, then forge | **P**: a neon night reef and longer sonar. **Fe**: seafloor vents that lift you and recharge the dash. **C**: bigger hunters in every era. **Au** (3 pieces of cosmic gold): a relic that strengthens everything |
+| Planet | Haul the Moon, spin a hurricane, drop a meteor, crack the plates, ice age or tropical bloom | Rogue waves and higher leaps, storm light and rain, burning sky, vents and tremors, new weather and colour everywhere |
+| Star | Slingshot its worlds, whip a flare at the planet, build pressure to a supernova | Auroras and supercharged animals; the supernova rains the gold into the atom |
+
+**Fights** (`src/game/Combat.ts`): a hunter at the top coils before it strikes, with a ring closing on it. Dash (`Shift`, `Space` or `B` on the controller) as it lands and time stops: click to counter, or `P` to become it. Lose, and it takes your Echo Mark and a name; hit your Nemesis three times to get it back. Hold `C` to call bonded animals and your own kind in to help. *Mutations* come from all of this, and God mode lends you every one.
+
+**Abyssal dark**: the light goes out and each ping draws the world in contours.
+
+**Sound** (`src/audio/voices.ts`): voices are modelled as a source (vocal folds, clicks, song) sent through the resonances of a throat. Everything is heard through a hydrophone that is muffled and warm under water and opens as you surface.
+
+Use abilities at all seven scales, less than a minute apart, for the full resonance.
 
 ## Xbox controller
 
@@ -78,7 +96,10 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 | `A` | Breach; in the air, the trick the left stick points at. Crab, lion and raptor jump, wings and the rest burst. Keep it held to rise or climb |
 | `B` | Dive or descend while held. On foot in the eras, stalk low. Closes whatever is open |
 | `X` | Bite, pounce or strike for hunters; dash plus ability for everyone else |
-| `Y` | Become the highlighted creature |
+| `Y` | Become the highlighted creature. In the atom, forge |
+| Hold `LT` | Whistle for your pod or pack |
+| `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right |
+| Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
 | `LB` / `RB` | Up / down the rail. Press ahead of the journey and it goes to the last one you picked |
 | D-pad up / down | Rise to a larger scale / dive to a smaller one. With the field guide open, turn its pages |
 | D-pad left / right | Wild feed size / travel to an era or coast |
@@ -103,6 +124,9 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `openLab()`, `closeLab()`, `setLabConfig({ plan, limbs, coat, ability, color, size, name })`, `dropLabCreature(era?)`; read `customCreature`
 - `setFeed('off'|'whisper'|'stream')`, `setFeedTab(tab)`, `toggleRail(on?)`; read `feed`, `rail`
 - `toggleControllerMap(on?)`; read `gamepad`: `connected`, `device`, the sticks after their dead zones, `thrust`, `mapOpen`, `rumbles` and `lastRumble`
+- `forge(element, free?)`, `smash()`, `cast(power)`, `setMoon(0..1)`, `setGod(on)`, `god(act)`, `setAbyss(on)`, `settleWorld()`; read `worldState`, `atomForge`, `planetForge`, `starForge`, `mutations`, `godMode`, `abyssal`, `vents`, `apexSizes`
+- `spawnApex()`, `dodge()`, `counter()`, `whistle()`; read `combat`, `echoBond`
+- `voice(name)`; read `hydrophone`
 - `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
 - `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`

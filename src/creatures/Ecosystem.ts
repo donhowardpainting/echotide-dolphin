@@ -4,6 +4,7 @@ import { clamp, rng, type Rng } from '../core/math';
 import type { Terrain } from '../worlds/Terrain';
 import type { Creature, Env } from './Creature';
 import type { AIState } from './Mind';
+import { OPEN, type Guard } from './Guard';
 import { PodDefense } from './PodDefense';
 import { PodHunt } from './PodHunt';
 import type { School } from './School';
@@ -64,7 +65,7 @@ const D = new Vector3(), M = new Vector3(), Q = new Vector3(), W = new Vector3()
  */
 export class Ecosystem {
   readonly pod: PodDefense; readonly ring: PodHunt; event: WildEvent | null = null; readonly log: string[] = []; /** Every state change this session, as form:state. */ readonly seen = new Set<string>();
-  hunts = { started: 0, caught: 0, escaped: 0 }; /** Blows the player has landed and taken, and prey it has eaten. */ strikes = 0; hits = 0; eaten = 0; /** Every line, banner or not. */ onSay = (_: WildEvent) => {}; /** A hunt near the player has ended. */ onHunt = (_: boolean) => {};
+  guard: Guard<Creature> = OPEN; hunts = { started: 0, caught: 0, escaped: 0 }; /** Blows the player has landed and taken, and prey it has eaten. */ strikes = 0; hits = 0; eaten = 0; /** Every line, banner or not. */ onSay = (_: WildEvent) => {}; /** A hunt near the player has ended. */ onHunt = (_: boolean) => {};
   private rnd: Rng; private gap = 0; private tick = 0; private spooked = 0; private readonly told = new Map<string, number>(); private now = 0; private readonly hit = new Set<Creature>(); private player: Creature | null = null; private ballHit = false; /** How long the player has been crowding the pod, and seconds until the pod minds again. */ private crowd = 0; private truce = 0; private readonly homes = new Map<Creature, Vector3>();
 
   constructor(readonly home: Habitat, private seed: number, readonly on: WildHooks) { this.rnd = rng(seed ^ 0xec0); this.pod = new PodDefense(this); this.ring = new PodHunt(this); }
@@ -239,7 +240,7 @@ export class Ecosystem {
   }
   private land(a: Creature, v: Creature, power: number) {
     const dir = a.vel.lengthSq() > 0.5 ? D.copy(a.vel).normalize().clone() : a.forward(D).clone(), k = clamp(Math.sqrt(a.size / v.size), 0.35, 2), need = this.bites(a, v); this.strikes++; if (need) v.vigor = Math.max(0, v.vigor - 1.02 / need); const caught = need > 0 && v.vigor <= 0.05;
-    v.jolt.addScaledVector(dir, 6.5 * k * power); v.stun = 0.35; a.bite = 1; this.home.impact(a.mouth(M), dir, clamp(v.size * 0.4, 0.4, 2.2), caught); this.on.struck(v, caught);
+    v.jolt.addScaledVector(dir, 6.5 * k * power); v.stun = 0.35; a.bite = 1; this.home.impact(a.mouth(M), dir, clamp(v.size * 0.4, 0.4, 2.2), caught); this.on.struck(v, caught); this.guard.struck(v, a);
     if (caught) { const name = v.isCalf ? 'a calf' : this.aName(v); this.take(v, true); this.feast(a, name, v.pos, v.size, 1); return; } this.react(v, a);
   }
   /** Bites the player needs to finish this one, or 0 if it is not food. */
@@ -268,11 +269,11 @@ export class Ecosystem {
   }
   /** Straight at them, at full speed. @returns true on contact. */
   charge(c: Creature, f: Creature, dt: number) {
-    const m = c.mind, d = f.pos.distanceTo(c.pos); m.urge = m.boost = true; m.pace = 1.1; m.keen = 2.6; m.goal.copy(f.pos).addScaledVector(f.vel, clamp(d / 22, 0, 0.5));
+    const m = c.mind, d = f.pos.distanceTo(c.pos); if (this.guard.coil(c, f, dt)) { m.urge = true; m.boost = false; m.pace = 0.12; m.keen = 3.2; m.goal.copy(f.pos); m.t = 0; c.speed *= Math.exp(-3.2 * dt); c.bite = Math.max(c.bite, 0.55); return false; } m.urge = m.boost = true; m.pace = 1.1; m.keen = 2.6; m.goal.copy(f.pos).addScaledVector(f.vel, clamp(d / 22, 0, 0.5));
     if (d < 9 + c.size && c.burst.ready && c.facing(f.pos) > 0.8) c.burst.ask(); if (d < 7 + c.size && c.facing(f.pos) > 0.3) c.pos.addScaledVector(D.copy(f.pos).sub(c.pos).multiplyScalar(1 / Math.max(d, 0.1)), 2.6 * dt); // the last few metres are sure
     c.bite = Math.max(c.bite, d < 5 + c.size * 0.6 ? 0.8 : 0); if (m.wound > 0 || f.air || !this.touches(c, f, 0.35)) { if (m.t > 5) { this.be(c, 'defending'); m.wound = 0.7; } return false; }
-    const dir = c.vel.lengthSq() > 1 ? D.copy(c.vel).normalize().clone() : D.copy(f.pos).sub(c.pos).normalize().clone(); f.jolt.addScaledVector(dir, 9 * clamp(Math.sqrt(c.size / f.size), 0.5, 1.7)); f.jolt.y += 1.2; f.stun = Math.max(f.stun, 0.42); c.jolt.addScaledVector(dir, -7); c.jolt.y += 1.6; c.speed *= 0.35; c.bite = 1; m.wound = 1.7 + this.rnd() * 0.8; this.be(c, 'defending'); this.home.impact(f.pos, dir, clamp(f.size * 0.45, 0.5, 2.4), false); this.on.impact(f.pos, c.size);
-    if (f.player) { this.hits++; const cost = HURT[c.form] ?? 0.12; f.vigor = Math.max(0, f.vigor - cost); f.burst.wait = Math.max(f.burst.wait, 0.9); const routed = f.vigor <= 0.02; if (routed) { f.stun = 1; f.vigor = 0.35; this.standDown(f); } this.on.hurt(c, cost, routed); } else this.bolt(f, c, 6);
+    if (this.guard.spared(c, f)) { m.wound = 1.8; this.be(c, 'defending'); return false; } const dir = c.vel.lengthSq() > 1 ? D.copy(c.vel).normalize().clone() : D.copy(f.pos).sub(c.pos).normalize().clone(); f.jolt.addScaledVector(dir, 9 * clamp(Math.sqrt(c.size / f.size), 0.5, 1.7)); f.jolt.y += 1.2; f.stun = Math.max(f.stun, 0.42); c.jolt.addScaledVector(dir, -7); c.jolt.y += 1.6; c.speed *= 0.35; c.bite = 1; m.wound = 1.7 + this.rnd() * 0.8; this.be(c, 'defending'); this.home.impact(f.pos, dir, clamp(f.size * 0.45, 0.5, 2.4), false); this.on.impact(f.pos, c.size);
+    if (f.player) { this.hits++; const cost = HURT[c.form] ?? 0.12; f.vigor = Math.max(0, f.vigor - cost); f.burst.wait = Math.max(f.burst.wait, 0.9); const routed = f.vigor <= 0.02; if (routed) { f.stun = 1; f.vigor = 0.35; this.standDown(f); } this.on.hurt(c, cost, routed); this.guard.downed(c, routed); } else { this.guard.struck(f, c); this.bolt(f, c, 6); }
     return true;
   }
   /** Beaten: everyone who was angry has made their point. */

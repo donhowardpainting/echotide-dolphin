@@ -37,20 +37,23 @@ const flat = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 /** What is on screen now must be inside it and touch nothing else. */
 const CHROME = ['.id', '.globe', '#lab-btn', '.score', '[data-k=mute]', '.pad-btn', '.more', '.rail-pill', '#scale-rail', '.cf-zoom', '.cf-panel', '#wildlife-event', '#wild-voice', '.hint', '.act', '.dsh', '.stk', '.bec', '.rest', '.toast', '.trick', '#field-guide', '.world', '.book', '.xtoast', '.xmap-card', '.ret.on'];
-async function tidy(p: Page, must: string[] = []) {
-  await p.waitForTimeout(420); const got = await p.evaluate((qs) => { const D = document.documentElement; return { w: innerWidth, h: innerHeight, over: Math.max(D.scrollWidth, document.body.scrollWidth) - innerWidth, boxes: qs.flatMap((q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return e && r && r.width && r.height && (e as any).checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? [{ q, l: r.left, t: r.top, r: r.right, b: r.bottom }] : []; }) }; }, CHROME);
+async function tidy(p: Page, must: string[] = [], settle = must.includes('.xtoast') ? 60 : 420) {
+  await p.waitForTimeout(settle); const got = await p.evaluate((qs) => { const D = document.documentElement; return { w: innerWidth, h: innerHeight, over: Math.max(D.scrollWidth, document.body.scrollWidth) - innerWidth, boxes: qs.flatMap((q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return e && r && r.width && r.height && (e as any).checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? [{ q, l: r.left, t: r.top, r: r.right, b: r.bottom }] : []; }) }; }, CHROME);
   expect(got.over, 'horizontal overflow').toBeLessThanOrEqual(0); for (const q of must) expect(got.boxes.map((b) => b.q)).toContain(q); const soft = new Set(['.ret.on']); // the reticle sits on an animal, which may swim behind the older HUD; new pieces still stay off it
   got.boxes.forEach((a, i) => { if (!soft.has(a.q)) { expect(a.l, a.q).toBeGreaterThanOrEqual(0); expect(a.r, a.q).toBeLessThanOrEqual(got.w); expect(a.t, a.q).toBeGreaterThanOrEqual(0); expect(a.b, a.q).toBeLessThanOrEqual(got.h); } for (const b of got.boxes.slice(i + 1)) { if (soft.has(b.q) && a.q !== '.xtoast') continue; expect(a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, `${a.q} overlaps ${b.q} at ${got.w}x${got.h}`).toBe(false); } });
 }
 /** Every badge drawn is its full size, inside its own row, and clear of the words beside it. */
 const badges = (p: Page, root: string) => p.evaluate((root) => [...document.querySelectorAll<HTMLElement>(`${root} .xb`)].filter((k) => k.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((k) => { const r = k.getBoundingClientRect(); return { g: k.dataset.xb, w: Math.round(r.width), h: Math.round(r.height), spill: k.scrollWidth - k.clientWidth, out: (() => { const q = k.parentElement!.getBoundingClientRect(); return Math.max(q.left - r.left, r.right - q.right, q.top - r.top, r.bottom - q.bottom); })() }; }), root);
 
+/** The notice fades in on the page's own clock, which a slow machine starves: wait until it can be seen before measuring it. */
+const shown = (p: Page) => p.waitForFunction(() => { const e = document.querySelector('.xtoast'); return !!e?.classList.contains('on') && +getComputedStyle(e).opacity > 0.6; }, null, { timeout: 20_000, polling: 30 });
+
 test('plugging in: a notice clear of the HUD, found by event or by polling, and gone again', async ({ page }) => {
   await page.setViewportSize(DESK); await frozen(page, 'dolphin'); expect((await snap(page)).gamepad).toMatchObject({ connected: false, device: 'keyboard', lastRumble: null });
-  await plug(page); const t = page.locator('.xtoast'); await expect(t).toHaveText('Xbox Controller Connected'); await expect(t).toHaveClass(/on/); await tidy(page, ['.xtoast', '.id', '.globe', '#scale-rail']);
+  await plug(page); const t = page.locator('.xtoast'); await expect(t).toHaveText('Xbox Controller Connected'); await shown(page); await tidy(page, ['.xtoast', '.id', '.globe', '#scale-rail']);
   const s = (await snap(page)).gamepad; expect(s).toMatchObject({ connected: true, name: 'Xbox Controller', mapping: 'standard', device: 'keyboard' }); // only being plugged in changes no prompts
   await expect(t).not.toHaveClass(/on/, { timeout: 15_000 });
-  for (const v of [LAPTOP, PHONE, { width: 844, height: 390 }]) { await page.setViewportSize(v); await page.evaluate(() => (window as any).__unplug()); await expect(t).toHaveText('Xbox Controller Disconnected'); await tidy(page, ['.xtoast']); await plug(page, false); await expect(t).toHaveText('Xbox Controller Connected'); await tidy(page, ['.xtoast']); }
+  for (const v of [LAPTOP, PHONE, { width: 844, height: 390 }]) { await page.setViewportSize(v); await page.evaluate(() => (window as any).__unplug()); await expect(t).toHaveText('Xbox Controller Disconnected'); await shown(page); await tidy(page, ['.xtoast']); await plug(page, false); await expect(t).toHaveText('Xbox Controller Connected'); await shown(page); await tidy(page, ['.xtoast']); }
 });
 
 test('left stick: moves relative to the camera, all the way round, slower for a lighter push, and not at all for drift', async ({ page }) => {

@@ -17,7 +17,7 @@ export class Particles {
         else if (k < 2.5) { float n = texture(uNoise, q * .16 + vD.w).r; c = SAND * (.95 + .4 * (n - .5)); a = smoothstep(1., .1, r + (n - .5) * 1.1) * .34 * vD.z; }
         else if (k > 4.5) { float n = texture(uNoise, q * .17 + vD.w + uTime * .008).r, m = texture(uNoise, q * .43 - vD.w - uTime * .013).g; c = mix(vec3(.006, .005, .014), vec3(.050, .026, .060), m * .7); a = smoothstep(1., .15, r + (n - .5) * .95) * (.55 + .45 * m) * .62 * smoothstep(0., .45, vD.z) * smoothstep(1., .985, vD.z) * vNear; }
         else if (k > 3.5) { float n = texture(uNoise, q * .22 + vD.w).g; c = vec3(.94, .98, .99); a = smoothstep(1., 0., r) * smoothstep(.25, .8, n + .3 * (1. - r)) * .30 * vD.z; } else { c = mix(BIO, SOLAR, vD.w) * 2.4; a = pow(max(1. - r, 1e-5), 2.2) * min(1., vD.z * 2.); }
-        gl_FragColor = vec4(k > 2.5 && k < 3.5 ? c : submerge(c, vW), a); }` })); this.points.frustumCulled = false; this.points.renderOrder = 20; scene.add(this.points);
+        gl_FragColor = vec4(k > 2.5 && k < 3.5 ? c : submerge(c * wildLight(vW), vW), a); }` })); this.points.frustumCulled = false; this.points.renderOrder = 20; scene.add(this.points);
   }
   emit(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, tint = Math.random(), wild = false) { const i = this.i; this.i = (i + 1) % N; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.d.set([size, kind, 1, tint], i * 4); this.life[i] = this.max[i] = life; this.wild[i] = wild ? 1 : 0; }
   step(dt: number, t: number) {
