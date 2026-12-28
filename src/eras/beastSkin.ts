@@ -1,7 +1,7 @@
 import { DoubleSide, Mesh, Vector3, Vector4, type BufferGeometry } from 'three';
 import { seaMaterial, usePart } from '../core/materials';
 import type { Skin } from '../creatures/models';
-import { AURA } from '../creatures/skinkit';
+import { AURA, VEIL } from '../creatures/skinkit';
 import { ERA_FRAG, ERA_HEAD, eraUniforms } from './shade';
 
 /** How a coat is drawn, all 0..1 weights except `freq`, which is pattern density. */
@@ -35,7 +35,7 @@ const LOCAL = `vCol = aCol; float U = uFrame.x, sd = sign(aPart.w), crouch = uAc
   }
   if (uSwim.y > 0.) { float s = clamp(p.z / U + .5, 0., 1.2), g = .06 + .94 * pow(max(s, 1e-5), 1.8), ph = uSwim.x - s * 4.2; p.x += uSwim.y * U * g * sin(ph) + uSwim.z * s * s * U * .16; n.z -= uSwim.y * (1.8 * pow(max(s, 1e-5), .8) * sin(ph) - g * 4.2 * cos(ph)) * n.x; }
   if (!leg) p.y += U * uDir.x * (.012 * sin(uSwim.x * 2.) + uDir.z * .035 * sin(uSwim.x + p.z / U * 2.));`;
-const FHEAD = `${ERA_HEAD} uniform vec4 uCoat, uCoat2, uAct; uniform vec3 uMark, uGlowC, uStudio; uniform vec2 uFrame; varying vec4 vCol;
+const FHEAD = `${ERA_HEAD} ${VEIL} uniform vec4 uCoat, uCoat2, uAct; uniform vec3 uMark, uGlowC, uStudio; uniform vec2 uFrame; varying vec4 vCol;
 vec3 cells(vec2 q){ vec2 id = floor(q), f = fract(q), best = vec2(0.); float m = 9., m2 = 9.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 o = vec2(i, j), k = o + .5 + .38 * (fract(sin(vec2(dot(id + o, vec2(127.1, 311.7)), dot(id + o, vec2(269.5, 183.3)))) * 43758.5) - .5) * 2. - f; float d = dot(k, k); if (d < m) { m2 = m; m = d; best = k; } else m2 = min(m2, d); } return vec3(sqrt(m2) - sqrt(m), best); }`;
 const FRAG = `vec3 o = vO / uFrame.x, base = vCol.rgb; float kind = vCol.a, fr = uCoat2.z; vec4 n1 = texture(uNoise, o.zy * .8 + o.x * .55), n2 = texture(uNoise, o.zy * 3.1 + o.x * 2.1);
   if (kind < .5) {
@@ -55,10 +55,10 @@ const FRAG = `vec3 o = vO / uFrame.x, base = vCol.rgb; float kind = vCol.a, fr =
 
 export interface BeastSkin extends Skin { size: number }
 export function beastSkin(g: BufferGeometry, bones: Bones, unit: number, look: CoatLook, setting: Setting): BeastSkin {
-  const swim = new Vector4(), act = new Vector4(), dir = new Vector4(), V = (a: [number, number, number]) => new Vector3(...a);
+  const swim = new Vector4(), act = new Vector4(), dir = new Vector4(), veil = new Vector4(), V = (a: [number, number, number]) => new Vector3(...a);
   const m = usePart(seaMaterial({ coat: true,
     side: DoubleSide, vhead: VHEAD, local: LOCAL, fhead: FHEAD, frag: FRAG, fog: setting === 'era' ? 'air(c, vW)' : setting === 'studio' ? 'c' : undefined, noShadow: setting === 'studio',
-    uniforms: { ...eraUniforms, uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uBones: { value: new Vector4(bones.neck[0], bones.neck[1], bones.tail[0], bones.tail[1]) }, uFrame: { value: { x: unit, y: bones.neck[2] } }, uCoat: { value: new Vector4(look.fur ?? 0, look.scales ?? 0, look.stripes ?? 0, look.spots ?? 0) }, uCoat2: { value: new Vector4(look.glow ?? 0, 0, look.freq ?? 34, 0) }, uMark: { value: V(look.mark ?? [0.03, 0.025, 0.02]) }, uGlowC: { value: V(look.light ?? [0.2, 1.6, 1.7]) }, uStudio: { value: setting === 'studio' ? V([0.30, 0.95, 1.25]) : V([0, 0, 0]) } },
+    uniforms: { ...eraUniforms, uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uVeil: { value: veil }, uBones: { value: new Vector4(bones.neck[0], bones.neck[1], bones.tail[0], bones.tail[1]) }, uFrame: { value: { x: unit, y: bones.neck[2] } }, uCoat: { value: new Vector4(look.fur ?? 0, look.scales ?? 0, look.stripes ?? 0, look.spots ?? 0) }, uCoat2: { value: new Vector4(look.glow ?? 0, 0, look.freq ?? 34, 0) }, uMark: { value: V(look.mark ?? [0.03, 0.025, 0.02]) }, uGlowC: { value: V(look.light ?? [0.2, 1.6, 1.7]) }, uStudio: { value: setting === 'studio' ? V([0.30, 0.95, 1.25]) : V([0, 0, 0]) } },
   }));
-  const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; return { mesh, swim, act, dir, shadow: unit * 0.26, size: unit };
+  const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; return { mesh, swim, act, dir, veil, shadow: unit * 0.26, size: unit };
 }

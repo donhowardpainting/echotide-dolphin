@@ -1,5 +1,6 @@
 import type { FormId, WorldId } from '../core/forms';
 import { FORMS } from '../core/forms';
+import type { KitSound } from '../core/abilities';
 import { clamp, damp } from '../core/math';
 import { VOICES, type VoiceName } from './voices';
 
@@ -90,6 +91,24 @@ export class AudioEngine {
     else if (f.world === 'cretaceous') { this.next = rand(0.8, 3.2); if (!f.above) { if (Math.random() < 0.3) this.voice('mosasaur', 0.13); } else if (Math.random() < 0.12) this.voice('trex-growl', 0.12); else if (Math.random() < 0.3) this.voice('pteranodon', 0.10); else this.voice('chirp', 0.22); if (Math.random() < 0.12) this.hiss(90, 45, 2.6, 0.35, { type: 'lowpass', atk: 0.9 }); }
     else if (f.form === 'orca') { this.next = rand(4, 9); if (Math.random() < 0.4) this.clicks(0.10); else if (Math.random() < 0.7) this.orca(0.06); else this.voice('orca-whistle', 0.5); } else if (f.form === 'dolphin') { this.next = rand(3, 8); if (Math.random() < 0.5) this.clicks(0.09); else this.voice('whistle', 0.5); } else if (f.above) this.next = 1; else { this.next = rand(0.5, 2.4); const g = rand(320, 900); this.tone(g, g * 1.7, 0.07, 0.05); }
   }
+
+  /** The second and third abilities: `big` 0..1 is how large the animal is, and lowers everything. */
+  kit(k: KitSound, big = 0.3) {
+    const d = 1.35 - 0.75 * big; switch (k) {
+      case 'burst': this.tone(1900 * d, 220 * d, 0.22, 0.5, { type: 'square', cut: 3200, dry: true }); this.hiss(4200 * d, 500, 0.3, 0.8, { q: 0.7, dry: true }); this.tone(110 * d, 45, 0.4, 0.7, { dry: true }); break;
+      case 'veil': this.hiss(3200, 240, 0.9, 0.4, { atk: 0.12, q: 1.4, dry: true }); this.tone(620 * d, 180 * d, 1, 0.12, { atk: 0.15, wet: 1, dry: true }); break;
+      case 'bubbles': for (let i = 0; i < 26; i++) { const f = rand(260, 1100) * d; this.tone(f, f * 1.9, 0.08, 0.13, { at: i * 0.045 + Math.random() * 0.05, dry: true }); } this.hiss(300, 1500, 1.2, 0.3, { atk: 0.4, dry: true }); break;
+      case 'rush': this.hiss(260 * d, 2600 * d, 0.24, 0.8, { atk: 0.08, q: 0.8, dry: true }); this.hiss(2600 * d, 260, 0.5, 0.55, { at: 0.2, q: 0.8, dry: true }); this.tone(70 * d, 190 * d, 0.35, 0.4, { type: 'sawtooth', cut: 600, dry: true }); break;
+      case 'quake': this.tone(92 * d, 24, 1.1, 1.1, { dry: true }); this.hiss(900, 60, 1.2, 1, { type: 'lowpass', dry: true }); this.hiss(1800, 300, 0.25, 0.6, { dry: true }); this.tone(48 * d, 30, 1.5, 0.5, { at: 0.12, type: 'sawtooth', cut: 160, dry: true }); break;
+      case 'shield': this.tone(180 * d, 176 * d, 0.5, 0.5, { type: 'triangle', dry: true, wet: 0.5 }); this.hiss(1500, 500, 0.07, 0.8, { q: 2, dry: true }); this.tone(540 * d, 538 * d, 1.1, 0.13, { at: 0.08, wet: 1, dry: true }); break;
+      case 'strobe': for (let i = 0; i < 6; i++) { const f = (900 + i * 170) * d; this.tone(f, f * 1.01, 0.09, 0.17, { at: i * 0.095, type: 'triangle', wet: 0.8, dry: true }); } break;
+      case 'grab': this.hiss(700, 1700, 0.16, 0.7, { q: 1.5, dry: true }); this.tone(230 * d, 70 * d, 0.5, 0.6, { at: 0.12, type: 'sawtooth', cut: 520, dry: true }); this.tone(60, 36, 0.5, 0.8, { at: 0.16, dry: true }); break;
+      case 'climb': [0, 5, 7, 12].forEach((s, i) => this.tone(hz(196 * d, s), hz(196 * d, s) * 1.02, 0.7, 0.13, { at: i * 0.09, atk: 0.06, wet: 0.8, dry: true })); this.hiss(300, 1900, 1.1, 0.4, { atk: 0.4, dry: true }); break;
+      case 'sense': this.tone(62, 44, 0.2, 0.9, { dry: true }); this.tone(58, 40, 0.24, 0.7, { at: 0.24, dry: true }); this.tone(880 * d, 1320 * d, 0.9, 0.07, { at: 0.1, atk: 0.2, wet: 1, dry: true }); break;
+    }
+  }
+  /** A species known a little better. */
+  rankUp(r: number) { [0, 4, 7, 12, 16].slice(0, r + 1).forEach((s, i) => this.bell(hz(440, s), 0.08, i * 0.09)); }
 
   ability(form: FormId) {
     switch (form) {

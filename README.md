@@ -11,7 +11,8 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | --- | --- |
 | `WASD` / arrows | Move the way the key points on the screen: `W` is away from the camera, `D` is screen right |
 | Mouse drag | Turn the camera. Swimmers follow its slope, so looking down and pressing `W` dives |
-| `Q` / `T` | Dive / rise (swimmers). `F` also rises for anything that does not hunt |
+| `Space` `Q` `R` | The three abilities of the animal you are: signature, tactical, ultimate |
+| `N` or `Page Down` / `T` | Dive / rise (swimmers). `F` also rises for anything that does not hunt |
 | `F` | Bite (shark, orca) or lash (giant squid). Dashing into prey strikes too |
 | `Shift` | Dash. Hold for speed (crab: run). Tap twice to breach |
 | `Space` | Dash plus the ability of the current form. In the air: flip |
@@ -23,7 +24,7 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | `V` / feed button | Wild feed: Whisper, Stream, Off |
 | `I` / book or `i` on the rail | Field guide for the animal you are |
 | `L` / Lab button | Creature Lab |
-| `J` `M` `R` | Journal, mute, reset |
+| `J` `M` `Backspace` | Journal, mute, reset |
 | `G` | God mode. `,` and `.` choose on its bar, `Enter` uses |
 | `B` | Abyssal dark, on and off |
 | `P` | Possess; right after a perfect dodge, the animal that missed you |
@@ -33,12 +34,12 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 
 | Animal | Do this |
 | --- | --- |
-| Lion | `Q` to crouch and stalk, again to stand (on a phone, push the stick gently), `F` to pounce, `Space` to roar: prey bolts and the pride rallies |
-| Bat | `Space`, `F` or `Q` sends an echo that lights the cave and its moths. Fly into a lit moth to eat it |
+| Lion | `N` to crouch and stalk, again to stand (on a phone, push the stick gently), `F` to pounce, `Space` to roar: prey bolts and the pride rallies |
+| Bat | `Space`, `F` or `N` sends an echo that lights the cave and its moths. Fly into a lit moth to eat it |
 | T-Rex | `F` clamps the jaws, `Space` shakes the ground |
 | Velociraptor | `F` leaps, `Space` calls the pack onto your target |
 | Pteranodon | Circle over the volcano for lift, `Space` folds the wings and falls |
-| Mosasaurus | `Q` / `T` dive and rise, `F` strikes, `Space` surges |
+| Mosasaurus | `N` / `T` dive and rise, `F` strikes, `Space` surges |
 
 **Field guide**: era, habitat, diet, real numbers, the evolutionary superpower and why it evolved, for every form. Notes in it are written by doing: roar, catch a moth by echo, hunt with the pack.
 
@@ -83,6 +84,48 @@ Touch: put a thumb anywhere on the left half to move, drag on the right to look 
 
 Use abilities at all seven scales, less than a minute apart, for the full resonance.
 
+## Abilities and mastery
+
+Every animal has three abilities and a passive, shown in the bar at the foot of the screen. Click or tap a slot, or use `Space` `Q` `R`, or `X` `Y` `RB`. The ring fills as an ability comes back, and the dot beside the passive is lit while it is at work.
+
+| Animal | Signature | Tactical | Ultimate | Passive |
+| --- | --- | --- | --- | --- |
+| Dolphin | Sonar | Sonic Stun, 7 s | Breach Slam, 11 s | Pod Slipstream: swim 16% faster near another dolphin |
+| Humpback Whale | Whale song | Bubble Net, 10 s | Fluke Quake, 14 s | Blubber Reserve: takes a third less harm and recovers quickly |
+| Reef Crab | Claw snap | Sand Burrow, 8 s | Claw Uppercut, 9 s | Sidestep Shell: half of any harm glances off |
+| Manta Ray | Barrel sweep | Glide Current, 9 s | Wing Breaker, 12 s | Filter Feeder: stamina returns while gliding near the school |
+| Sea Turtle | Shell dash | Armored Tuck, 9 s | Shell Spin, 11 s | Ancient Carapace: takes 45% less harm |
+| Reef Fish | School burst | Mirror Scatter, 8 s | Coral Dart, 7 s | Safety in Numbers: abilities return 40% faster beside other fish |
+| Killer Whale | Pod call | Wave Wash, 9 s | Apex Lunge, 12 s | Matriarch's Bond: abilities return 35% faster with your pod |
+| Shark | Hunt burst | Blood Sense, 10 s | Frenzy Lunge, 11 s | Apex Scent: prey within 26 m always glows faintly |
+| Seabird | Wing boost | Gale Cry, 9 s | Storm Climb, 10 s | Ground Effect: fly 15% faster low over the water |
+| Butterfly | Shimmer | Dust Veil, 8 s | Zephyr Lift, 9 s | Nectar Glow: stamina is always returning |
+| Dragonfly | Dart | Compound Eyes, 9 s | Hawker Rush, 8 s | Four-Wing Control: the dash refills 70% faster |
+| Octopus | Ink cloud | Camo Cloak, 10 s | Jet Squeeze, 8 s | Eight-Arm Grip: on the seabed, abilities return 50% faster |
+| Squid | Colour flash | Hypno Pulse, 8 s | Ink Decoy, 9 s | Startle Reflex: when weakened, swim 30% faster |
+| Giant Squid | Jet burst | Tentacle Grapple, 9 s | Abyssal Flash, 13 s | Dinner-Plate Eyes: below 15 m, everything within 32 m is lit |
+| Lion | Roar | Pounce Ambush, 7 s | Pride Command, 14 s | King's Aura: near the pride: 30% less harm, faster cooldowns |
+| Bat | Echolocation | Sonic Jam, 7 s | Night Flit, 8 s | Night Wings: fly 20% faster in the dark |
+| T-Rex | Ground roar | Earthshaker, 9 s | Bone Crusher, 11 s | Apex Dread: anything smaller within 16 m falters |
+| Velociraptor | Pack call | Pounce Slash, 6 s | Feint Sprint, 9 s | Pack Tactics: run 15% faster beside another raptor |
+| Pteranodon | Dive-swoop | Wing Gust, 9 s | Thermal Climb, 10 s | Thermal Rider: in rising air, abilities return twice as fast |
+| Mosasaurus | Ambush surge | Depth Drag, 10 s | Leviathan Roll, 13 s | Crushing Depth: below 8 m, swim 15% faster and heal |
+
+A **Creature Lab** animal builds its kit from its parts: the chosen ability is the signature, limbs give the tactical one (Riptide Fins, Rending Claws, Wing Buffet, Tail Lash), the body plan the ultimate (Torpedo Run, Bounding Charge, Sky Lift, Titan Stomp) and the coat the passive.
+
+**Mastery** is kept for each species in `localStorage` (`echotide.mastery`). Abilities earn experience, more for each animal they reach; so do using a different ability within 3.5 s of the last (a combo), hunting, breaching, a perfect dodge and staying alive. Ranks begin at 0, 60, 180, 420 and 900 XP. Each one takes 6% off cooldowns and adds 10% to reach, and from rank 2 the body carries an iridescent sheen that grows brighter. The field guide shows where you stand.
+
+The numbers are in `src/core/abilities.ts`, what they do is in `src/game/Kits.ts`, and `src/core/mastery.ts` is the ranks.
+
+**Moved in version 8**, to make room for the abilities:
+
+| Was | Now |
+| --- | --- |
+| `Q` dive, stalk, bat call | `N`; `Page Down` also dives. `Q` still hauls the Moon at the planet |
+| `R` reset | `Backspace` |
+| Controller `Y` become | Hold `LB`, press `Y`. `Y` alone after a perfect dodge, and among the cosmic scales |
+| Controller `RB` next creature | Hold `LB`, press `RB`. `RB` alone among the cosmic scales |
+
 ## Xbox controller
 
 Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and press any button; browsers hide a controller until you do. There is nothing to set up. The prompts on screen turn into Xbox buttons at the first press and back into keys at the first key. `Menu`, or the controller button in the top row, shows the whole map and pauses.
@@ -95,19 +138,21 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 | `LT` | Sonar, or the call of whatever you are: song, roar, ink, echo, flare |
 | `A` | Breach; in the air, the trick the left stick points at. Crab, lion and raptor jump, wings and the rest burst. Keep it held to rise or climb |
 | `B` | Dive or descend while held. On foot in the eras, stalk low. Closes whatever is open |
-| `X` | Bite, pounce or strike for hunters; dash plus ability for everyone else |
-| `Y` | Become the highlighted creature. In the atom, forge |
+| `X` | Signature ability, with a dash in the sea, and the bite, pounce or strike of a hunter. A lion or T-Rex with prey in reach bites without roaring; `LT` always roars |
+| `Y` | Tactical ability. Right after a perfect dodge, become the animal that missed you. In the atom, forge |
+| `RB` | Ultimate ability. Among the cosmic scales, the next one down the rail |
+| Hold `LB`, then `Y` | Become the highlighted creature |
 | Hold `LT` | Whistle for your pod or pack |
 | `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right |
 | Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
-| `LB` / `RB` | Up / down the rail. Press ahead of the journey and it goes to the last one you picked |
+| Tap `LB` / hold `LB`, then `RB` | Up / down the rail. A tap counts when you let go. Press ahead of the journey and it goes to the last one you picked |
 | D-pad up / down | Rise to a larger scale / dive to a smaller one. With the field guide open, turn its pages |
 | D-pad left / right | Wild feed size / travel to an era or coast |
 | `View` / `Menu` | Field guide / controller map, which also leads to the Lab, the journal and sound |
 
 In the travel sheet, the map and the Lab: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
 
-Rumble is different for sonar, breach, splashdown, dash, strike, being hit, scale changes and possession, and is silent where the browser has no motor to drive. Any controller the browser reports with the standard mapping works. `src/core/Pad.ts` reads it, `src/core/Haptics.ts` is the rumble, and `src/game/Controls.ts` says what each button means for each body.
+Rumble is different for every kind of ability (stun, veil, shield, slam, grab and so on), sonar, breach, splashdown, dash, strike, being hit, scale changes and possession, and is silent where the browser has no motor to drive. Any controller the browser reports with the standard mapping works. `src/core/Pad.ts` reads it, `src/core/Haptics.ts` is the rumble, and `src/game/Controls.ts` says what each button means for each body.
 
 ## Review mode
 
@@ -129,6 +174,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `voice(name)`; read `hydrophone`
 - `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
 - `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
+- `useSlot(1|2|3)`, `grantXp(n)`, `masteryOf(formId)`; read `kit` (names, passive, cooldowns, uses, last hit count, what is in effect) and `mastery`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
 ## Layout

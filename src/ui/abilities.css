@@ -1,0 +1,43 @@
+/* The foot of the screen is one piece of layout: the feed on the left, the key hints and the abilities beside it. They share a flow, so none can cover another. */
+.dock { position: absolute; left: var(--l); right: calc(var(--r) + var(--rw) + 20px); bottom: var(--b); display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 10px 20px; align-items: end; z-index: 3; }
+.side { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+#hud:not(.compact) .cf { position: relative; left: auto; bottom: auto; max-width: 100%; }
+.nokit .kit { display: none; } .nokit .dock { grid-template-columns: minmax(0, 1fr); }
+
+.kit { width: 464px; max-width: 100%; text-shadow: none; margin-left: clamp(0px, calc(50vw - var(--l) - 392px - 232px), calc(100% - 464px)); }
+.kit header { display: flex; align-items: center; gap: 6px; height: 24px; margin-bottom: 6px; font-size: 12.5px; line-height: 1; white-space: nowrap; }
+.kit header p { display: flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 12px; background: rgba(5, 24, 38, .66); pointer-events: auto; } .kit header b { font-weight: 700; }
+.kit-rank { color: var(--sol); } .kit-rank i { display: block; width: 44px; height: 4px; border-radius: 2px; background: rgba(247, 251, 249, .2); overflow: hidden; } .kit-rank u { display: block; height: 100%; background: var(--sol); transform-origin: left; transform: scaleX(var(--k, 0)); transition: transform .3s; }
+.kit[data-rank="5"] .kit-rank { color: #d9c2ff; } .kit[data-rank="5"] .kit-rank u { background: linear-gradient(to right, var(--bio), #b78cff, var(--sol)); }
+.kit-pass { min-width: 0; } .kit-pass > i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: rgba(247, 251, 249, .35); transition: background .3s, box-shadow .3s; } .kit-pass span { opacity: .68; } .kit-pass b { overflow: hidden; text-overflow: ellipsis; line-height: 1.3; } .kit-pass.on > i { background: #7be0a8; box-shadow: 0 0 8px #7be0a8; }
+.kit header .kit-chain { display: none; margin-left: auto; color: var(--deep); background: var(--sol); font-weight: 700; } .kit header .kit-chain.on { display: flex; }
+.kit-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kit-slot { --c: 1; position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-content: center; justify-items: start; gap: 4px 9px; min-width: 0; height: 64px; padding: 0 6px 0 10px; border-radius: 16px; background: var(--panel); border: 1px solid rgba(191, 246, 255, .20); text-align: left; transition: background .15s, border-color .2s, box-shadow .2s; }
+.kit-slot:hover { background: rgba(14, 60, 84, .82); } .kit-slot:active { transform: scale(.97); }
+.kit-ring { position: relative; grid-row: span 2; align-self: center; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(4, 20, 33, .55); font-style: normal; } .kit-ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--sol) calc(var(--c) * 1turn), rgba(247, 251, 249, .18) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); }
+.kit-slot:not(.cooling) .kit-ring::before { background: var(--bio); } .kit-art svg { width: 23px; height: 23px; } .kit-ring em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 800; }
+.counting .kit-art { opacity: .16; } .cooling > b { opacity: .7; }
+.kit-slot b { align-self: end; max-width: 100%; font-size: 13.5px; font-weight: 700; line-height: 1.12; } .kit-slot kbd { font-size: 11px; padding: 3px 5px; }
+.kit-slot.live { border-color: var(--bio); box-shadow: 0 0 0 1px var(--bio), 0 0 18px rgba(108, 246, 255, .42); }
+.busy .kit { opacity: .55; } :is(.picking, .reading, .browsing) .kit { visibility: hidden; } .guiding .hint { display: none !important; }
+.tag.chord::before { content: 'LB +'; display: none; font-size: 12px; font-weight: 700; opacity: .85; } .xbox .tag.chord::before { display: inline; }
+
+/* Too narrow for two columns: one above the other. */
+@media (max-width: 1159px) { #hud:not(.compact) .dock { grid-template-columns: minmax(0, 1fr); } .kit { margin-left: 0; } .streaming:not(.compact) .hint { display: none !important; } .streaming:not(.compact) .cf-log { height: 110px; } }
+
+/* Phones: the feed goes up under your name; the abilities stand on the thumbs. */
+.compact .dock { display: contents; } .compact .side { position: absolute; left: var(--l); right: var(--r); bottom: var(--b); align-items: center; z-index: 3; } .compact.touch .side { bottom: calc(var(--b) + 192px); }
+.compact .kit { margin-left: 0; } .compact .kit header { margin-bottom: 5px; font-size: 12px; } .compact .kit header p { padding: 0 9px; } .compact .kit-rank i { width: 30px; } .compact .kit-pass span { display: none; } .compact .kit-row { gap: 6px; }
+.compact .kit-slot { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; height: 58px; padding: 0 4px; border-radius: 14px; } .compact .kit-ring { grid-row: auto; width: 30px; height: 30px; } .compact .kit-art svg { width: 18px; height: 18px; } .compact .kit-slot b { font-size: 12px; white-space: nowrap; } .compact .kit-slot kbd { position: absolute; right: 5px; top: 5px; font-size: 10.5px; } .touch .kit-slot kbd { display: none; } .touch .kit-slot b { align-self: center; }
+.compact:is(.guiding, .trayed, .reading) .kit { visibility: hidden; } .compact.nokit.decked:not(.touch) .side { bottom: calc(var(--b) + 6px); }
+@media (max-height: 480px) { .compact.touch .side { left: calc(var(--l) + 124px); right: calc(var(--r) + 182px); bottom: var(--b); } .compact .kit header { height: 20px; } .compact .kit header p { height: 20px; } .compact .kit-slot { height: 48px; gap: 2px; } .compact .kit-ring { width: 26px; height: 26px; } .compact .kit-art svg { width: 16px; height: 16px; } }
+@media (prefers-reduced-motion: reduce) { .kit-slot, .kit-rank u { transition: none; } }
+
+/* The guide's page on what an animal can do. */
+.fg-kit > p { font-size: 13px; opacity: .8; } .fg-rank { display: flex; align-items: center; gap: 10px; } .fg-rank b { flex: none; padding: 4px 10px; border-radius: 11px; background: rgba(255, 184, 77, .18); color: var(--sol); font-size: 13.5px; font-weight: 700; } .fg-rank > i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--sol) calc(var(--k, 0) * 100%), rgba(247, 251, 249, .16) 0); } .fg-rank em { font-style: normal; font-size: 12.5px; color: var(--sand); white-space: nowrap; }
+.fg-kit ul { list-style: none; padding: 0; margin: 9px 0 0; display: grid; gap: 8px; } .fg-kit li { display: flex; gap: 10px; font-size: 13.5px; } .fg-kit li > i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(108, 246, 255, .14); color: var(--bio); } .fg-kit li svg { width: 18px; height: 18px; } .fg-kit li b { display: block; font-size: 14px; font-weight: 700; } .fg-kit li.passive > i { background: rgba(123, 224, 168, .16); color: #7be0a8; } .fg-kit li small { font-size: 12px; color: var(--sand); margin-left: 6px; font-weight: 500; }
+
+/* A window that has just become small is laid out before the script hears of it and adds `.compact`. Whatever only fits a wide one steps aside at once, so there is no moment when two pieces overlap. Same limits as ROOMY in Rail.ts. */
+@media (max-width: 768px), (max-height: 559px) {
+  #hud:not(.compact) { --rw: 0px !important; } #hud:not(.compact) :is(.tray, .rail, .globe span, .globe kbd, .deck, .gbar, .wbadge) { display: none; } #hud:not(.compact) .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

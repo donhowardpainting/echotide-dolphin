@@ -23,11 +23,11 @@ const isBeast = (b: Body): b is Beast => 'species' in b, kindOf = (b: Body): str
 /** The dance between the player and whatever wants to eat them: wind-ups, dodges, openings, grudges and friends. */
 export class Combat implements Guard<Body> {
   nemesis: Nemesis | null = null; reclaimed = 0; dodges = 0; counters = 0; telegraphs = 0; rallies = 0; saved = 0; readonly bonded = new Set<Body>(); /** Who has an opening against them, and how much of it is left. */ opening: { who: Body; left: number } | null = null;
-  private readonly threats = new Map<Body, Threat>(); /** Set on the player by force: seconds left, or Infinity for a grudge. */ private readonly set = new Map<Body, number>(); private readonly allies = new Map<Body, number>(); private window = 0; private wait = 0; private safe = 0; private call = 0; private prowl = 0; private readonly marks = new Map<Scene, Marks>();
+  private readonly threats = new Map<Body, Threat>(); /** Set on the player by force: seconds left, or Infinity for a grudge. */ private readonly set = new Map<Body, number>(); private readonly allies = new Map<Body, number>(); private window = 0; private wait = 0; private safe = 0; /** Seconds for which nothing can find the player. */ private veil = 0; private call = 0; private prowl = 0; private readonly marks = new Map<Scene, Marks>();
   constructor(private readonly g: Game) { this.hook(); }
   /** Stand between the food webs and the player. Called again when another era has been built. */
   hook() { this.g.reef.eco.guard = this as Guard<Creature>; for (const e of this.g.eras?.all ?? []) e.eco.guard = this as Guard<Beast>; }
-  reset() { this.nemesis = null; this.opening = null; this.dodges = this.counters = this.telegraphs = this.rallies = this.saved = this.reclaimed = 0; this.window = this.wait = this.safe = this.call = this.prowl = 0; for (const s of [this.threats, this.set, this.allies, this.bonded]) s.clear(); }
+  reset() { this.nemesis = null; this.opening = null; this.dodges = this.counters = this.telegraphs = this.rallies = this.saved = this.reclaimed = 0; this.veil = this.window = this.wait = this.safe = this.call = this.prowl = 0; for (const s of [this.threats, this.set, this.allies, this.bonded]) s.clear(); }
   get living() { const g = this.g; return g.dir.world === 'ocean' || !!g.eras.here; }
   private get bodies(): readonly Body[] { const e = this.g.eras.here; return e ? e.beasts : this.g.reef.creatures; }
   private get fx() { return this.g.eras.here ?? this.g.reef; }
@@ -39,7 +39,7 @@ export class Combat implements Guard<Body> {
 
   // ------------------------------------------------------------ what the food webs ask
   coil(by: Body, foe: Body, dt: number) {
-    if (foe !== this.g.me || !this.living || (!APEX.has(kindOf(by)) && !this.set.has(by))) return false; const t = this.threats.get(by), d = this.near(by);
+    if (foe === this.g.me && this.veil > 0) return true; if (foe !== this.g.me || !this.living || (!APEX.has(kindOf(by)) && !this.set.has(by))) return false; const t = this.threats.get(by), d = this.near(by);
     if (!t) { if (d > 9 + by.size * 1.25 || by.stun > 0 || by.facing(foe.pos) < 0.2) return false; this.threats.set(by, { phase: 'coil', t: 0 }); this.telegraphs++; if (!this.g.staging) { this.g.audio.telegraph(kindOf(by), by.size); this.g.feel('telegraph'); } return true; }
     if (t.phase === 'coil') { t.t += dt; if (t.t < WINDUP) return true; t.phase = 'go'; t.t = 0; if (isBeast(by)) by.pounce(foe as Beast); else { by.lunge(foe as Creature); by.burst.wait = 0; by.burst.ask(); } if (!this.g.staging) this.g.audio.lunge(kindOf(by), by.size); } return false;
   }
@@ -59,13 +59,13 @@ export class Combat implements Guard<Body> {
   }
   private perfect(by: Body) {
     const g = this.g, me = g.me; this.dodges++; this.window = 0; this.wait = 0.2; this.safe = 1; this.threats.delete(by); by.stun = Math.max(by.stun, 1.9); by.biting = 0; by.speed *= 0.4; if (isBeast(by)) { by.wits.become('defending'); by.wits.wound = 3.2; by.wits.left = Math.max(by.wits.left, 9); } else { by.mind.become('defending'); by.mind.wound = 3.2; by.mind.left = Math.max(by.mind.left, 9); }
-    D.copy(me.pos).sub(by.pos); P.set(-D.z, 0, D.x).normalize(); if (P.dot(me.vel) < 0) P.negate(); me.jolt.addScaledVector(P, 5 + me.size * 0.6); this.opening = { who: by, left: OPENING }; g.sandbox.freeze(0.12, 0.85); this.shake(1.1); this.burst(P.copy(me.pos).lerp(by.pos, 0.35), Math.min(9, 2.4 + by.size * 0.5), '#6CF6FF'); g.feel('dodge'); g.audio.dodge(); g.journal.add(120);
+    D.copy(me.pos).sub(by.pos); P.set(-D.z, 0, D.x).normalize(); if (P.dot(me.vel) < 0) P.negate(); me.jolt.addScaledVector(P, 5 + me.size * 0.6); this.opening = { who: by, left: OPENING }; g.sandbox.freeze(0.12, 0.85); this.shake(1.1); this.burst(P.copy(me.pos).lerp(by.pos, 0.35), Math.min(9, 2.4 + by.size * 0.5), '#6CF6FF'); g.feel('dodge'); g.audio.dodge(); g.journal.add(120); g.kits.earn(14);
     const pad = g.input.pad.active; g.hud.trick('Perfect dodge', g.input.touchMode && !pad ? 'Strike back, or become it' : pad ? 'X to counter, Y to become it' : 'Click to counter, P to become it', g.hold || g.frozen);
   }
   /** Spend the opening on a blow. @returns false if there is none. */
   counter() {
     const o = this.opening, g = this.g; if (!o || g.busy) return false; const { who } = o, me = g.me; this.opening = null; this.counters++; this.safe = 1.2; D.copy(who.pos).sub(me.pos); const d = Math.max(0.1, D.length()); D.multiplyScalar(1 / d); me.pos.addScaledVector(D, Math.max(0, Math.min(6, d - (who.size + me.size) * 0.45))); if (isBeast(me)) me.pounce(who as Beast); else me.lunge(who as Creature);
-    who.vigor = Math.max(0, who.vigor - 0.5); who.stun = Math.max(who.stun, 1.3); who.jolt.addScaledVector(D, 9 / Math.max(1, Math.sqrt(who.size / 3))); g.sandbox.freeze(0.16, 0.35); this.shake(1.6); this.burst(P.copy(who.pos).addScaledVector(D, -who.size * 0.3), Math.min(12, 3 + who.size * 0.7), '#FFB84D'); this.sparks(P, who.size); g.feel('counter'); g.audio.counter(who.size); g.journal.add(200); g.deed('strike', g.form);
+    who.vigor = Math.max(0, who.vigor - 0.5); who.stun = Math.max(who.stun, 1.3); who.jolt.addScaledVector(D, 9 / Math.max(1, Math.sqrt(who.size / 3))); g.sandbox.freeze(0.16, 0.35); this.shake(1.6); this.burst(P.copy(who.pos).addScaledVector(D, -who.size * 0.3), Math.min(12, 3 + who.size * 0.7), '#FFB84D'); this.sparks(P, who.size); g.feel('counter'); g.audio.counter(who.size); g.journal.add(200); g.deed('strike', g.form); g.kits.earn(8);
     g.hud.trick('Counter-strike', this.nemesis?.who === who ? `${this.nemesis.name} reels` : '', g.hold || g.frozen); if (this.nemesis?.who === who) this.wound(); else { this.set.delete(who); if (who.vigor < 0.3) this.scare(who, me); } return true;
   }
   /** The body an opening lets you take. */ take() { const o = this.opening; if (!o || !o.who.form || o.who.away > 0) return null; this.opening = null; return o.who; }
@@ -79,7 +79,7 @@ export class Combat implements Guard<Body> {
   }
 
   // ------------------------------------------------------------ friends
-  private friendly(c: Body): boolean {
+  friendly(c: Body): boolean {
     const me = this.g.me; if (c === me || c.away > 0) return false; if (this.bonded.has(c) || c.yours) return true; if (isBeast(me) || isBeast(c)) { const f = (b: Body) => { const k = kindOf(b); return k === 'lioness' ? 'lion' : k; }; return f(me) === f(c) && this.nemesis?.who !== c && !this.set.has(c) && !['trex', 'mosasaurus'].includes(f(c)); }
     if (this.nemesis?.who === c || this.set.has(c) || c.flyer !== me.flyer) return false; return c.form === me.form || (!isHunter(me.form) && !isInsect(me.form) && me.form !== 'crab' && c.form === 'dolphin');
   }
@@ -108,11 +108,17 @@ export class Combat implements Guard<Body> {
     const me = this.g.me; if (isBeast(b)) { const w = b.wits; if (w.foe !== me || (w.state !== 'defending' && w.state !== 'counter-attacking')) { w.rest(); w.foe = me as Beast; w.wound = wait; w.become('defending'); } w.left = 16; /* over the 14 at which outnumbered hyenas lose their nerve */ w.wound = Math.min(w.wound, 3.2); b.home.lerp(me.pos, 0.02); } else { const m = b.mind; if (m.foe !== me || (m.state !== 'defending' && m.state !== 'counter-attacking')) { m.rest(); m.foe = me as Creature; m.wound = wait; m.become('defending'); } m.left = 12; b.anchor.lerp(P.set(me.pos.x, 0, me.pos.z), 0.02); }
   }
 
+  /** Nothing lands for a while. */ shield(sec: number) { this.safe = Math.max(this.safe, sec); }
+  /** Drop out of sight: whoever was after the player forgets, and nobody new starts. @returns how many were shaken off. */
+  hide(sec: number) { this.veil = Math.max(this.veil, sec); return this.lose(); }
+  get veiled() { return this.veil > 0; }
+  private lose() { const g = this.g, me = g.me; let n = 0; this.threats.clear(); this.set.clear(); for (const b of this.bodies) { if (b === me) continue; if (isBeast(b)) { if (b.wits.foe === me && b.wits.state !== 'fleeing') { b.wits.rest(); b.wits.wound = 3; n++; } } else if (b.mind.foe === me && b.mind.state !== 'fleeing') { b.mind.rest(); b.mind.wound = 3; n++; } } const pod = g.reef.eco.pod; if (pod.active && pod.foe === me) { pod.stop(); n++; } return n; }
+
   step(dt: number) {
-    this.window -= dt; this.wait -= dt; this.safe -= dt; this.call -= dt; this.prowl -= dt; if (this.opening && ((this.opening.left -= dt) <= 0 || this.opening.who.away > 0)) this.opening = null; if (!this.living) { this.threats.clear(); return; } const me = this.g.me, list = this.bodies;
+    if (this.veil > 0) { this.veil -= dt; if (this.living) this.lose(); } this.window -= dt; this.wait -= dt; this.safe -= dt; this.call -= dt; this.prowl -= dt; if (this.opening && ((this.opening.left -= dt) <= 0 || this.opening.who.away > 0)) this.opening = null; if (!this.living) { this.threats.clear(); return; } const me = this.g.me, list = this.bodies;
     for (const [b, t] of this.threats) { const angry = (isBeast(b) ? b.wits.state : b.mind.state) === 'counter-attacking'; if (t.phase === 'go') t.t += dt; if (!angry || b.away > 0 || b.stun > 0 || t.t > 2.4 || !list.includes(b)) this.threats.delete(b); }
     for (const [b, left] of this.set) { if (left - dt <= 0 || b.away > 0 || !list.includes(b)) { this.set.delete(b); continue; } this.set.set(b, left - dt); if (b.stun <= 0) this.goad(b); }
-    const n = this.nemesis; if (n && n.world === this.g.dir.world) { if (n.who === me || n.who.away > 0) { if (n.who === me) this.nemesis = null; else this.reclaim(); } else { if (this.prowl < -16) this.prowl = 7; if (this.prowl <= 0 && n.who.stun <= 0 && this.near(n.who) < (isBeast(n.who) ? 66 : 44)) this.goad(n.who, 1.4); else if (this.prowl > 0 || this.near(n.who) >= 44) { const h = isBeast(n.who) ? n.who.home : n.who.anchor; h.x += (me.pos.x - h.x) * Math.min(1, dt * 0.4); h.z += (me.pos.z - h.z) * Math.min(1, dt * 0.4); } } }
+    const n = this.nemesis; if (n && n.world === this.g.dir.world && this.veil <= 0) { if (n.who === me || n.who.away > 0) { if (n.who === me) this.nemesis = null; else this.reclaim(); } else { if (this.prowl < -16) this.prowl = 7; if (this.prowl <= 0 && n.who.stun <= 0 && this.near(n.who) < (isBeast(n.who) ? 66 : 44)) this.goad(n.who, 1.4); else if (this.prowl > 0 || this.near(n.who) >= 44) { const h = isBeast(n.who) ? n.who.home : n.who.anchor; h.x += (me.pos.x - h.x) * Math.min(1, dt * 0.4); h.z += (me.pos.z - h.z) * Math.min(1, dt * 0.4); } } }
     const foe = this.allies.size ? this.quarry() : null; let i = 0; for (const [b, left] of this.allies) { if (left - dt <= 0 || b.away > 0 || b === me || !list.includes(b)) { this.allies.delete(b); continue; } this.allies.set(b, left - dt); if (foe) this.sic(b, foe); else if (!isBeast(b)) { const m = b.mind; if (m.foe) m.rest(); const a = me.yaw + (i % 2 ? 1 : -1) * (0.9 + 0.35 * (i >> 1)), r = 3 + b.size * 0.7 + me.size * 0.5; m.urge = true; m.left = 1; m.keen = 2; m.goal.set(me.pos.x - Math.sin(a) * r, Math.min(me.pos.y, -1.4), me.pos.z - Math.cos(a) * r); const d = m.goal.distanceTo(b.pos); m.pace = clamp(0.8 + d * 0.1, 0.8, 2); m.boost = d > 10; } i++; }
   }
   private shake(k: number) { const c = this.g.eras.here?.chase ?? this.g.chase; c.shake = Math.max(c.shake, k); }
