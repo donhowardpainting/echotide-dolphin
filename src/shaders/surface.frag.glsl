@@ -19,15 +19,16 @@ void main(){
     vec3 r = sky(R); float rs = max(dot(R, uSun), 0.), gl = pow(max(rs, 1e-5), 420.) * 9. + pow(max(rs, 1e-5), 60.) * .34;
     /* sun shimmer: ripples too small to draw, each catching the sun for a moment */ vec2 e2 = texture(uNoise, q * 1.9 + uTime * vec2(.05, .037)).ba + texture(uNoise, q * 3.7 - uTime * vec2(.041, .06)).ba - 1.; gl += pow(max(dot(normalize(R + vec3(e2.x, 0., e2.y) * .55), uSun), 1e-5), 700.) * 13. * (k * .8 + .2);
     alpha = clamp(mix(.50, 1., F) + smoothstep(12., 90., dist) * .5, 0., 1.); alpha *= mix(.30, 1., smoothstep(.0, 3.2, vDeep + .3 * smoothstep(20., 200., dist)));
-    col = mix(body, r, F) + vec3(1., .88, .62) * gl; col = mix(col, vec3(.93, .98, .97) * 1.02, foam); alpha = max(alpha, foam);
+    col = mix(body, r, F) + vec3(1., .88, .62) * gl; col = mix(col * mix(vec3(1.), wildLight(vW), .5), vec3(.93, .98, .97) * 1.02 * wildLight(vW) + vec3(.03, .85, 1.0) * uWild[0].x * (.35 + ring), foam); alpha = max(alpha, foam);
     col = mix(col, sky(normalize(vec3(-V.x, .02, -V.z))) * .94, smoothstep(120., 1500., dist) * .82);
   } else {
     vec3 n = -N, d = -V; if (dot(n, V) < .02) n = normalize(n + V * (.04 - dot(n, V)));
-    vec3 T = refract(d, n, 1.33); vec3 tir = waterCol(reflect(d, n), 3.) * .80 + mix(SURF, FOAM, .3) * (.05 + .34 * pow(max(dot(n, V) * 1.5, 1e-5), 3.)) + mix(SURF, FOAM, .5) * .20 * texture(uCaustic, q * .09 + a * .12).r * smoothstep(.12, .6, dot(n, V));
+    vec3 T = refract(d, n, 1.33); vec3 wl = wildLight(vW), tir = waterCol(reflect(d, n), 3.) * .80 + wl * mix(SURF, FOAM, .3) * (.05 + .34 * pow(max(dot(n, V) * 1.5, 1e-5), 3.)) + wl * mix(SURF, FOAM, .5) * .20 * texture(uCaustic, q * .09 + a * .12).r * smoothstep(.12, .6, dot(n, V));
     float cs = dot(n, V), win = smoothstep(.655, .70, cs); /* Snell's window: everything above the sea, squeezed into 97 degrees */
     float F = pow(max(1. - clamp((cs - .66) / .34, 0., 1.), 1e-5), 4.); vec3 s = sky(normalize(vec3(T.x, abs(T.y) + .001, T.z)));
-    col = mix(tir, s * mix(vec3(.62, .97, .98), vec3(1.), .5) * 1.12 * (1. - F * .5), win) + FOAM * .20 * exp(-pow(max(abs((cs - .665) * 26.), 1e-5), 2.));
-    col = mix(col, FOAM * .62 + SURF * .2, foam * .7); col = submerge(col, vec3(vW.x, min(vW.y, -.01), vW.z));
+    col = mix(tir, s * mix(vec3(.62, .97, .98), vec3(1.), .5) * 1.12 * (1. - F * .5), win) + FOAM * .20 * wildLight(vW) * exp(-pow(max(abs((cs - .665) * 26.), 1e-5), 2.));
+    col = mix(col, (FOAM * .62 + SURF * .2) * wildLight(vW), foam * .7); col = submerge(col, vec3(vW.x, min(vW.y, -.01), vW.z));
   }
+  if (uSonarK > .002) col += sonarLit(vW, N, V, vec3(.2)) * .35;
   gl_FragColor = vec4(col, alpha);
 }

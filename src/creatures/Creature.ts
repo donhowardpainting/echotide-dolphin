@@ -1,3 +1,4 @@
+import { world } from '../core/WorldState';
 import { Quaternion, Vector3 } from 'three';
 import { boostOf, type Ctl } from '../core/Input';
 import type { Rig } from '../core/ChaseCamera';
@@ -73,7 +74,7 @@ export class Creature {
   air = false; airT = 0; peak = 0; barrel = 0; /** Seconds left of autopilot into a breach. */ breachT = 0; wet = 0; readonly tricks: Tricks; private flair = false; private told = 0;
   /** Wing state for flyers: stroke amplitude, dive tuck, and where an insect is resting. */ beat = 0.4; tuck = 0; sit = 0; perch: Vector3 | null = null; perchT = 3;
   /** Player-triggered burst; `dash` above is the push some abilities give. */ readonly burst: Dash; /** Octopus: arms on the ground, 0..1 blend into that pose, and seconds since letting go. */ gripping = false; stance = 0; loose = 9; /** Mantle squeeze, 0..1. */ pulse = 0; /** Seconds of ink still leaving the siphon. */ inking = 0; readonly soft: boolean; private crabYaw = 0;
-  glow = 0; act = 0; snapK = 0; player = false; yours = false; active = true; scale = 1;
+  glow = 0; act = 0; snapK = 0; player = false; yours = false; active = true;
   anchor = new Vector3(); orbit = 6; depth = -5; follow: Creature | null = null; /** Formation: swim at `slot` (right, up, behind) of `pod`. */ pod: Creature | null = null; readonly slot = new Vector3(); private pace = 1; leapT = 6;
   private whim = 0; private wx = 0; private wy = 0; private vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
   readonly skin: Skin; readonly m: Motion; readonly flyer: boolean;
@@ -87,6 +88,7 @@ export class Creature {
     this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.soft = isCephalopod(form); this.burst = new Dash(DASHES[form]); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3;
   }
   get size() { return this.m.size * this.scale; }
+  /** Size as born, times whatever carbon has done to it since. */ get scale() { return this.born * this.grown; } set scale(v: number) { this.born = v; } private born = 1; grown = 1;
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   place(x: number, y: number, z: number, yaw: number) {
     this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear(); this.burst.clear(); this.crabYaw = yaw; this.gripping = false; this.stance = 0; this.jolt.set(0, 0, 0); this.stun = this.bite = this.biting = 0; this.loose = 9; this.normal.set(0, 1, 0);
@@ -174,8 +176,8 @@ export class Creature {
   }
   /** Leaving the water always feels like a leap: a committed climb is topped up to a full-height launch. */
   private takeOff(e: Env, c: Ctl) {
-    const full = this.breachT > 0, v = this.m.leap * (full ? 1 : 0.86); this.air = true; this.airT = this.peak = 0; this.breachT = 0; this.wet = 1; this.pitV = 0; this.flair = e.rnd() < 0.6; this.tricks.takeOff(c); this.told = 0;
-    if (full || this.pitch > 0.42) this.vel.y = Math.max(this.vel.y, v); this.vel.y = Math.min(this.vel.y, this.m.leap * 1.1); const h = Math.hypot(this.vel.x, this.vel.z), most = this.m.boost; if (h > most) { this.vel.x *= most / h; this.vel.z *= most / h; } e.splash(this, this.speed, true);
+    const full = this.breachT > 0, up = this.player ? world.leap : 1, v = this.m.leap * (full ? 1 : 0.86) * up; this.air = true; this.airT = this.peak = 0; this.breachT = 0; this.wet = 1; this.pitV = 0; this.flair = e.rnd() < 0.6; this.tricks.takeOff(c); this.told = 0;
+    if (full || this.pitch > 0.42) this.vel.y = Math.max(this.vel.y, v); this.vel.y = Math.min(this.vel.y, this.m.leap * 1.1 * up); const h = Math.hypot(this.vel.x, this.vel.z), most = this.m.boost; if (h > most) { this.vel.x *= most / h; this.vel.z *= most / h; } e.splash(this, this.speed, true);
   }
   /** Start a leap from wherever the body is; used by the review and debug tools. */
   launch(e: Env) { const p = this.pos; p.y = e.surf(p.x, p.z) + this.m.radius * 0.3; this.pitch = 0.95; this.speed = this.m.boost * 0.85; this.breachT = 1; this.forward(this.vel).multiplyScalar(this.speed); this.takeOff(e, { x: 0, y: 0, boost: false }); this.pose(0.016); }

@@ -26,7 +26,7 @@ export class Eras {
   /** What happens there goes into the same story as everything else. */
   private tell(w: EraWorldId, e: EraWorld) {
     const g = this.g, on = () => g.dir.world === w && !g.staging; e.eco.onSay = (v) => { if (on()) g.chronicle.event(v); }; e.eco.onHunt = () => { if (on()) g.chronicle.hunt(); };
-    e.eco.onAte = (n) => { if (on()) { g.chronicle.ate(n); g.hud.feed.fed(); g.audio.crunch(1); } }; return e;
+    e.eco.onAte = (n) => { if (on()) { g.chronicle.ate(n); g.hud.feed.fed(); g.audio.crunch(1); } }; queueMicrotask(() => g.sandbox?.land()); return e;
   }
   private hooks(w: EraWorldId): EraHooks {
     const g = this.g, on = () => g.dir.world === w && !g.staging, A = g.audio; return {

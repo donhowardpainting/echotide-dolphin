@@ -2,6 +2,7 @@ import { FORMS, type FormId } from '../core/forms';
 import type { Feel } from '../core/Haptics';
 import { B } from '../core/Pad';
 import type { Medium } from '../core/Input';
+import { world } from '../core/WorldState';
 import { STRIKE_NAME } from '../creatures/Ecosystem';
 import { PadNav } from '../ui/PadNav';
 import type { PadVerbs } from '../ui/xbox';
@@ -21,17 +22,17 @@ export class Controls {
     p.sheet = () => (g.lab.open ? g.lab.el : g.map.open ? g.map.el : H.world.open ? H.world.el : null);
     p.onSheet = (b) => { if (b === B.B) g.input.onEscape(); else if (b === B.A) this.nav.press(); else if (b >= B.Up && b <= B.Right) this.nav.move(b); else if (b === B.Menu && !g.lab.open) { if (g.map.open) g.map.toggle(false); else H.world.toggle(false); } };
     p.onScroll = (x, y, dt) => { if (g.lab.open) g.lab.studio.turn(x * 420 * dt, -y * 300 * dt); else this.nav.scroll(-y * 900 * dt); };
-    p.onSurge = () => g.input.surge(); p.onPing = () => g.ping(); p.onPress = (b) => this.press(b);
+    p.onSurge = () => { const s = g.sandbox.scale; if (s === 'atom') g.sandbox.use(); else if (s !== 'planet') g.input.surge(); }; p.onPing = () => { if (g.sandbox.scale !== 'planet') g.ping(); }; p.onCall = () => g.sandbox.combat.whistle(); p.onPress = (b) => this.press(b);
   }
   private press(b: number) {
-    const g = this.g, i = g.input, H = g.hud; switch (b) {
+    const g = this.g, i = g.input, H = g.hud, god = world.god && !g.guide.open; if (b === B.L3 && world.god) { g.sandbox.do(); return; } switch (b) {
       case B.A: g.leap(); break;
       case B.B: if (g.guide.open || H.reading || H.trayed || (H.rail.compact && H.rail.open)) { i.pad.spend(B.B); i.onEscape(); } else g.sink(); break;
-      case B.X: g.act(); break; case B.Y: i.onBecome(); break;
+      case B.X: g.act(); break; case B.Y: if (g.sandbox.scale === 'atom') g.sandbox.forge(); else i.onBecome(); break; case B.L3: g.sandbox.god(); break;
       case B.LB: this.cycle(-1); break; case B.RB: this.cycle(1); break;
-      case B.View: i.onGuide(); break; case B.Menu: g.map.toggle(); break; case B.R3: g.centre(); break;
+      case B.View: i.onGuide(); break; case B.Menu: g.map.toggle(); break; case B.R3: if (!g.sandbox.cycle(1)) g.centre(); break;
       case B.Up: if (g.guide.open) this.page(-1); else i.onRise(); break; case B.Down: if (g.guide.open) this.page(1); else i.onDive(); break;
-      case B.Left: i.onFeed(); break; case B.Right: i.onWorld(); break;
+      case B.Left: if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (god) g.sandbox.aim(1); else i.onWorld(); break;
     }
   }
   /** The guide is read a page at a time; it does not stop the swim. */
@@ -49,9 +50,10 @@ export class Controls {
   medium(): Medium { const g = this.g, e = g.eras.here; if (e) return e.body.m.gait === 'ground' ? 'walk' : e.body.m.gait; if (g.dir.world !== 'ocean') return 'cosmos'; return g.body.flyer ? 'air' : g.form === 'crab' ? 'walk' : 'swim'; }
   verbs(): PadVerbs {
     const g = this.g, F = FORMS[g.form], M = this.medium(), era = !!g.eras.here, ab = F.ability.toLowerCase(), bite = era ? ERA_STRIKE[g.form] : g.hunting ? STRIKE_NAME[g.form] : undefined, sea = !era && M !== 'cosmos', leaps = sea && g.body.m.leap > 0, hops = era ? g.eras.here!.body.m.hop > 0 : g.form === 'crab';
+    const s = g.sandbox.scale; if (s) { const x = s === 'atom' ? 'smash' : 'use power'; return { move: s === 'atom' ? 'steer the electron' : s === 'star' ? 'move the well' : F.move, look: null, a: s === 'atom' ? 'magnetic pulse' : ab, b: null, x, lt: s === 'planet' ? 'pull the Moon' : s === 'atom' ? 'magnetic pulse' : ab, rt: s === 'planet' ? 'push the Moon' : s === 'atom' ? 'speed, smash' : 'faster', become: false, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger' }; }
     return {
       move: F.move, look: M === 'cosmos' ? null : M === 'swim' ? 'aim' : 'look', a: M === 'cosmos' ? ab : leaps ? 'breach, then flip' : M === 'walk' ? (hops ? 'jump' : 'charge') : M === 'air' ? 'burst, hold to climb' : 'burst, hold to rise',
-      b: M === 'swim' ? 'dive' : M === 'air' ? 'descend' : era ? 'stalk low' : null, x: bite ? bite.toLowerCase() : sea ? `dash + ${ab}` : ab, lt: ab, rt: M === 'cosmos' ? 'faster' : 'speed, dash', become: M !== 'cosmos', ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger',
+      b: M === 'swim' ? 'dive' : M === 'air' ? 'descend' : era ? 'stalk low' : null, x: bite ? bite.toLowerCase() : sea ? `dash + ${ab}` : ab, lt: M === 'cosmos' ? ab : `${ab}, hold to rally`, rt: M === 'cosmos' ? 'faster' : 'speed, dash', become: M !== 'cosmos', ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger',
     };
   }
 }

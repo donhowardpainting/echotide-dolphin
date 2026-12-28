@@ -11,6 +11,8 @@ import { clamp, damp, lerp, rng, smooth, type Rng } from '../core/math';
 import { SEA, seaUniforms } from '../core/materials';
 import { INK, MIST, Particles, Pulses, Rings, SAND, SPARK, Splashes, SPRAY } from '../worlds/Effects';
 import { oceanSkin, skyDome } from '../worlds/SeaSkin';
+import { world } from '../core/WorldState';
+import { Elements } from '../worlds/Elements';
 import { shoal, waveHeight } from '../worlds/Waves';
 import { Beast, BUILDS, customBuild, type Place, type Species } from './Beast';
 import { chimera } from './chimera';
@@ -29,12 +31,15 @@ const DENS: Record<EraWorldId, Den[]> = {
   savanna: [{ of: 'lion', n: 1, at: [10, 18], orbit: 5 }, { of: 'lioness', n: 3, at: [13, 20], orbit: 5 }, { of: 'gazelle', n: 11, at: [-16, -20], orbit: 9 }, { of: 'hyena', n: 4, at: [46, -34], orbit: 8 }, { of: 'bat', n: 7, at: [CAVE.x, CAVE.z + 34], orbit: 15, depth: 9.5 }],
   cretaceous: [{ of: 'trex', n: 2, at: [-8, 20], orbit: 14 }, { of: 'velociraptor', n: 5, at: [6, 4], orbit: 7 }, { of: 'pteranodon', n: 6, at: [-22, -66], orbit: 30, depth: 34 }, { of: 'mosasaurus', n: 2, at: [104, -20], orbit: 26, depth: -11 }, { of: 'hadrosaur', n: 6, at: [-22, -24], orbit: 9 }, { of: 'triceratops', n: 2, at: [16, -30], orbit: 8 }, { of: 'xiphactinus', n: 7, at: [88, -14], orbit: 13, depth: -8 }],
 };
+/** Hot ground, once iron is forged or the plates crack: chimneys in the old sea, fumaroles on the plain. */
+const VENTS: Record<EraWorldId, [number, number][]> = { savanna: [[-9, 2], [24, -4], [-26, -18], [2, -40]], cretaceous: [[96, -10], [106, 4], [88, -34], [-22, 6], [16, -10], [112, -26]] };
+const APEX = new Set<Species>(['lion', 'trex', 'mosasaurus', 'velociraptor']);
 const PACK: [number, number][] = [[-3.4, 2.6], [3.6, 3.2], [0.6, 5.4], [-6, 5.6], [6.4, 6]];
 const F = new Vector3(), A = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /** A whole era: its land, light, weather and animals, built the first time anyone goes there. */
 export class EraWorld implements Place {
-  readonly scene = new Scene(); readonly cam = new PerspectiveCamera(60, 1, 0.08, 2600); readonly chase = new ChaseCamera(); readonly ter: EraTerrain; readonly flora: EraFlora; readonly eco: EraEcology; readonly beasts: Beast[] = []; readonly fx: Particles; readonly rings: Rings; readonly pulses = new Pulses(); readonly splashes = new Splashes(); readonly moths: Moths | null;
+  readonly scene = new Scene(); readonly cam = new PerspectiveCamera(60, 1, 0.08, 2600); readonly chase = new ChaseCamera(); readonly ter: EraTerrain; readonly flora: EraFlora; readonly eco: EraEcology; readonly beasts: Beast[] = []; readonly fx: Particles; readonly rings: Rings; readonly pulses = new Pulses(); readonly splashes = new Splashes(); readonly moths: Moths | null; readonly elements: Elements; warm = 0;
   readonly view = { yaw: 0, pitch: 0 }; readonly rnd: Rng; t = 0; body: Beast; prev: Beast | null = null; target: Beast | null = null; above = 1; /** 0 daylight .. 1 dusk where the lens is. */ dusk = 0; /** Pings sent, and what the last one showed. */ pings = 0; echoes = 0; steps = 0;
   private readonly statics = new Group(); private readonly bg: Mesh; private readonly C: EraClimate; private readonly shadowRT: WebGLRenderTarget; private readonly shadowM = new Matrix4(); private flight: { t: number; dur: number; off: Vector3; q: Quaternion; fov: number } | null = null; private idle = 9; private echoAt = new Vector3(); private echoT = 9; private dove = 0; private stalked = 0; private custom: Beast | null = null; private readonly seaLevel: number; private R: Rng;
 
@@ -43,6 +48,7 @@ export class EraWorld implements Place {
     s.add((this.bg = skyDome('vec3 c = uAbove > .5 ? sky(normalize(vec3(d.x, max(d.y, .012), d.z))) : waterCol(d, max(0., -cameraPosition.y)); if (uAbove > .5) { c = mix(c, uAir.rgb, .55 * exp(-max(d.y, 0.) * 11.)); vec2 g = d.xz / max(d.y + .4, .05) * 46.; vec2 id = floor(g); float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5), st = smoothstep(.10, .0, length(fract(g) - .5)) * step(.955, h); c += vec3(.9, .95, 1.2) * st * uDusk * smoothstep(.05, .3, d.y) * (.6 + .4 * sin(uTime * 2. + h * 90.)); } gl_FragColor = vec4(c, 1.);', 'uniform vec4 uAir; uniform float uDusk;', { uAir: G.uAir, uDusk: G.uDusk }))); if (sav) this.waterhole(); else s.add(oceanSkin(0.55));
     for (const d of DENS[era]) for (let i = 0; i < d.n; i++) this.beasts.push(new Beast(d.of, BUILDS[d.of as Exclude<Species, 'custom'>], this.beasts.length, this.rnd, undefined, d.of === 'velociraptor' || d.of === 'gazelle' ? 0.94 + (i % 3) * 0.05 : d.of === 'hadrosaur' && i % 3 === 2 ? 0.62 : 1)); for (const b of this.beasts) s.add(b.skin.mesh);
     this.eco = new EraEcology(this.beasts, this, seed, { struck: (v, caught) => { this.on.sound('thud', v, 1); this.on.shake(0.6 + v.size * 0.05); this.on.score(caught ? 60 : 25); this.on.deed('strike', this.body); if (this.stalked > 0) this.on.deed('stalk', this.body); }, hurt: (_b, cost, routed) => { this.on.shake(1.2 + cost * 2); this.on.hurt(cost); if (routed) this.on.toast('Driven off', 'Keep your distance and your strength returns'); }, dust: (at, size, wet) => this.dust(at, size, wet), roar: (b) => this.on.sound('roar', b, this.near(b.pos, 120)), pride: () => { if (this.body.species === 'lion') this.on.deed('pack', this.body); }, pack: () => this.on.deed('pack', this.body) });
+    this.elements = new Elements(s, { height: (x, z) => this.ter.height(x, z), surf: (x, z) => this.surf(x, z), fx: this.fx, rings: this.rings, pulses: this.pulses }, seed, VENTS[era], q.detail);
     this.shadowRT = new WebGLRenderTarget(q.shadow, q.shadow, { depthTexture: new DepthTexture(q.shadow, q.shadow, UnsignedIntType) }); this.body = this.beasts[0]; this.bakeShadow(); this.reset();
   }
   get name() { return this.era; }
@@ -78,7 +84,7 @@ export class EraWorld implements Place {
 
   // ------------------------------------------------------------ who is here
   reset() {
-    this.R = rng(this.seed ^ 0xe4a); this.t = 0; this.echoT = 9; this.pings = this.echoes = this.steps = 0; this.stalked = this.dove = 0; this.fx.clear(); this.rings.clear(); this.pulses.clear(); this.splashes.clear(); this.moths?.reset(); this.flight = null; this.prev = this.target = null; const n: Partial<Record<Species, number>> = {}; for (const b of this.beasts) { if (b.species === 'custom') continue; const i = (n[b.species] = (n[b.species] ?? -1) + 1), d = DENS[this.era].find((k) => k.of === b.species)!, a = i * 2.39996 + this.R(), far = b.species === 'trex' && i ? 1 : 0; b.home.set(d.at[0] + (far ? 26 : 0), 0, d.at[1] - (far ? 66 : 0)); b.orbit = d.orbit * (0.6 + this.R() * 0.7); b.depth = (d.depth ?? 0) * (0.8 + this.R() * 0.5); b.yours = false; b.slot.set(PACK[i % 5][0], 0, PACK[i % 5][1]); b.place(b.home.x + Math.cos(a) * b.orbit, b.m.gait === 'air' ? this.ter.height(b.home.x, b.home.z) + b.depth : b.depth, b.home.z + Math.sin(a) * b.orbit, a + 1.6, this); if (b.m.gait === 'air') b.depth = b.pos.y; b.act = b.glow = 0; b.pose(0.016); } this.eco.reset();
+    this.R = rng(this.seed ^ 0xe4a); this.t = 0; this.echoT = 9; this.pings = this.echoes = this.steps = 0; this.stalked = this.dove = 0; this.fx.clear(); this.rings.clear(); this.pulses.clear(); this.splashes.clear(); this.moths?.reset(); this.elements.reset(); this.flight = null; this.prev = this.target = null; const n: Partial<Record<Species, number>> = {}; for (const b of this.beasts) { if (b.species === 'custom') continue; const i = (n[b.species] = (n[b.species] ?? -1) + 1), d = DENS[this.era].find((k) => k.of === b.species)!, a = i * 2.39996 + this.R(), far = b.species === 'trex' && i ? 1 : 0; b.home.set(d.at[0] + (far ? 26 : 0), 0, d.at[1] - (far ? 66 : 0)); b.orbit = d.orbit * (0.6 + this.R() * 0.7); b.depth = (d.depth ?? 0) * (0.8 + this.R() * 0.5); b.yours = false; b.slot.set(PACK[i % 5][0], 0, PACK[i % 5][1]); b.place(b.home.x + Math.cos(a) * b.orbit, b.m.gait === 'air' ? this.ter.height(b.home.x, b.home.z) + b.depth : b.depth, b.home.z + Math.sin(a) * b.orbit, a + 1.6, this); if (b.m.gait === 'air') b.depth = b.pos.y; b.act = b.glow = 0; b.pose(0.016); } this.eco.reset();
   }
   /** Where each kind of body first opens its eyes. */
   spawn(b: Beast) {
@@ -93,12 +99,13 @@ export class EraWorld implements Place {
   dismiss() { const c = this.custom; if (!c) return; this.custom = null; this.scene.remove(c.skin.mesh); c.skin.mesh.geometry.dispose(); this.beasts.splice(this.beasts.indexOf(c), 1); if (this.prev === c) this.prev = null; if (this.body === c) this.inhabit(this.beasts[0]); if (this.prev === c) this.prev = null; }
   get hasCustom() { return !!this.custom; }
   private sense: Genome['ability'] = 'dash';
-  snap() { const b = this.body; this.flight = null; this.chase.snap(b.m.rig, b.yaw, b.pitch * 0.8); this.poseCam(); }
+  snap() { const b = this.body; this.flight = null; this.chase.snap(this.rig, b.yaw, b.pitch * 0.8); this.poseCam(); }
   private reach(b: Beast) { return 13 + b.size * 3 + this.body.size * 2.2 + (this.body.flyer ? 16 : 0); }
   findTarget(clear: (x: number, y: number) => boolean = () => true): Beast | null { if (this.flight) return null; const v = new Vector3(), cam = this.cam; let best: Beast | null = null, bs = 1e9; for (const b of this.beasts) { if (b === this.body || b.away > 0 || !b.form) continue; const d = b.pos.distanceTo(this.body.pos); if (d > this.reach(b)) continue; v.copy(b.pos).applyMatrix4(cam.matrixWorldInverse); if (v.z > -0.05) continue; v.applyMatrix4(cam.projectionMatrix); if (Math.abs(v.x) > 0.86 || Math.abs(v.y) > 0.82 || !clear(v.x, v.y)) continue; const s = Math.hypot(v.x * cam.aspect, v.y) * 0.8 + d / this.reach(b) - (b === this.target ? 0.3 : 0) + (b.form === this.body.form ? 0.4 : 0); if (s < bs) { bs = s; best = b; } } return best; }
   /** Leave one body, which goes on living, and fly into another. */
   possess(b: Beast) { const cam = this.cam; this.inhabit(b); this.flight = { t: 0, dur: clamp(1 + cam.position.distanceTo(b.pos) * 0.012, 1.1, 2), off: cam.position.clone().sub(b.pos), q: cam.quaternion.clone(), fov: cam.fov }; const p = this.chase, r = b.m.rig; p.yaw.set(b.yaw); p.pitch.set(b.pitch * 0.8); p.roll.set(0); p.side.set(0); p.aim = p.cine = 0; p.back.set(r.back * (1 + p.portrait * 0.45)); p.up.set(r.up); p.tilt.set(r.tilt); p.fov = r.fov + p.portrait * 12; }
   get busy() { return !!this.flight; } settle() { this.flight = null; }
+  /** The camera stands further back from a bigger body. */ private get rig() { const r = this.body.m.rig, k = this.body.grown; return k === 1 ? r : { ...r, back: r.back * k, up: r.up * k }; }
   get stealthy() { return this.body.crouch > 0.5; }
 
   // ------------------------------------------------------------ what a body can do
@@ -140,13 +147,18 @@ export class EraWorld implements Place {
   step(dt: number, d: Drive | null) {
     this.t = G.uTime.value; const b = this.body, C = this.chase, free = !this.flight || this.flight.t > 0.7; this.view.yaw = C.yaw.x; this.view.pitch = C.aim; if (d && !b.flyer && (d.steer || d.held) && this.idle > 0.25) C.absorb(); this.view.yaw = C.yaw.x;
     if (d?.touch && b.species === 'lion') { const push = Math.hypot(d.ctl.x, d.ctl.y); b.low = push > 0.05 && push < 0.6 && !d.ctl.boost; }
-    this.eco.step(dt, b); for (const o of this.beasts) if (o.away <= 0) o.step(dt, o === b ? (d && free ? d.ctl : { x: 0, y: 0, boost: false }) : null, this); this.stalked = Math.max(0, this.stalked - dt);
+    this.eco.step(dt, b); for (const o of this.beasts) if (o.away <= 0) o.step(dt, o === b ? (d && free ? d.ctl : { x: 0, y: 0, boost: false }) : null, this); this.stalked = Math.max(0, this.stalked - dt); this.elements.step(dt, this.cam.position); this.empower(dt);
     this.echoT += dt; const front = this.echoT < 3 ? { at: this.echoAt, r: this.echoT * 34 } : null; if (this.moths) { const bat = b.species === 'bat', got = this.moths.step(dt, this.t, front, bat ? b.pos : null, 0.75); if (got >= 0) { b.bite = 1; this.on.sound('eat', b, 1); this.on.score(15); this.on.deed('echo-catch', b); this.eco.say(`Moth caught by echo, ${this.moths.caught} so far`, 'strike', null, false, 'Feed'); this.eco.ate(b); for (let i = 0; i < 8; i++) this.fx.emit(SPARK, b.pos.x, b.pos.y, b.pos.z, (this.R() - 0.5) * 2, (this.R() - 0.5) * 2, (this.R() - 0.5) * 2, 0.02, 0.5, 0); } }
     if (b.species === 'pteranodon') { this.dove = Math.max(this.dove - dt, b.pitch < -0.5 && b.speed > 17 ? 2.5 : 0); const y = Math.max(this.surf(b.pos.x, b.pos.z), this.ground(b.pos.x, b.pos.z)); if (this.dove > 0 && b.pos.y - y < 6 && b.speed > 15) { this.dove = 0; this.on.deed('dive', b); this.on.score(60); this.eco.say(this.ter.height(b.pos.x, b.pos.z) < -0.5 ? 'You skimmed a fish from the surface' : 'Low swoop over the canopy', 'strike', null); if (this.ter.height(b.pos.x, b.pos.z) < -0.5) this.eco.ate(b); if (this.ter.height(b.pos.x, b.pos.z) < 0) this.splashed(b, 4); } }
     if (this.era === 'savanna') this.dusk = smooth(-44, -88, b.pos.z); this.fx.step(dt, this.t); this.rings.step(dt); this.pulses.step(dt); this.splashes.step(dt);
-    const zoom = b.boostK * 0.9 + b.burst.surge * 0.8, r = b.m.rig, L = d?.look ?? { x: 0, y: 0 }; C.lookX = damp(C.lookX, -L.x * 0.9, 12, dt); C.lookY = damp(C.lookY, L.y * 0.5, 12, dt); C.brawl = damp(C.brawl, this.eco.embattled(b) ? 0.6 : 0, 2.2, dt); const steer = !!d?.steer, held = !!d?.held;
+    const zoom = b.boostK * 0.9 + b.burst.surge * 0.8, r = this.rig, L = d?.look ?? { x: 0, y: 0 }; C.lookX = damp(C.lookX, -L.x * 0.9, 12, dt); C.lookY = damp(C.lookY, L.y * 0.5, 12, dt); C.brawl = damp(C.brawl, this.eco.embattled(b) ? 0.6 : 0, 2.2, dt); const steer = !!d?.steer, held = !!d?.held;
     if (b.flyer) C.step(dt, r, b.yaw, b.pitch, b.roll * 0.8, zoom); else { const water = b.m.gait === 'swim', x = d?.ctl.x ?? 0, y = d?.ctl.y ?? 0; C.orbit(dt, r, { heading: b.yaw, pitch: water ? b.pitch : b.pitch * 0.35, roll: water ? b.roll : 0, boost: zoom, steer, side: -clamp(x, -1, 1), away: steer ? clamp(y, -1, 1) : 0, turn: d?.turn ?? { x: 0, y: 0 }, held, rate: Math.min(1.5, b.m.turn * 0.75), recentre: true }); }
     this.idle = steer || held ? 0 : this.idle + dt; C.swing(dt, this.idle > 5 && !this.flight ? r.cine * (C.portrait > 0.5 ? 0.7 : 1) : 0, this.idle > 5 ? 0.6 : 3); if (this.flight) { this.flight.t += dt / this.flight.dur; if (this.flight.t >= 1) this.flight = null; } this.poseCam();
+  }
+  /** The same gifts the sea gets from the other scales: bigger hunters, quicker bodies, warm ground. */
+  private empower(dt: number) {
+    const g = world.grow, fast = world.speed - 1, rest = world.recharge - 1, b = this.body; for (const o of this.beasts) { if (APEX.has(o.species)) o.grown = g; if (o.away > 0) continue; if (rest > 0) o.burst.wait -= dt * (o === b ? rest : Math.min(rest, 0.6)); if (fast > 0) { const k = dt * (o === b ? fast : Math.min(fast, 0.14)); o.pos.x += o.vel.x * k; o.pos.z += o.vel.z * k; } }
+    this.warm = this.elements.heat(b.pos); if (this.warm > 0) { b.burst.wait -= dt * 2.4 * this.warm; if (b.flyer) b.pos.y += 4 * this.warm * dt; }
   }
   private poseCam() {
     const b = this.body, cam = this.cam, C = this.chase; C.apply(cam, b.pos); cam.near = b.m.rig.near; const f = this.flight; if (f) { const k = smooth(0, 1, f.t); cam.position.lerp(A.copy(b.pos).add(f.off), 1 - k); cam.quaternion.copy(f.q).slerp(C.quat, k); cam.fov = lerp(f.fov, C.fov, k) + 9 * Math.sin(Math.PI * f.t); }
@@ -154,7 +166,7 @@ export class EraWorld implements Place {
     if (b.m.gait === 'swim') { const s = this.surf(p.x, p.z); if (Math.abs(p.y - s) < 0.4) p.y = s + (p.y > s && b.pos.y > -1.4 ? 0.4 : -0.4); } else if (this.era === 'cretaceous') p.y = Math.max(p.y, this.surf(p.x, p.z) + 0.5);
   }
   prepare(aspect: number) {
-    const cam = this.cam, b = this.body; cam.aspect = aspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.above = cam.position.y > this.surf(cam.position.x, cam.position.z) ? 1 : 0; this.bind(); (this.bg.material as ShaderMaterial).uniforms.uAbove.value = this.above; G.uTread.value.set(b.pos.x, b.pos.y - b.m.stand, b.pos.z, b.m.gait === 'ground' ? 0.35 + b.size * 0.24 : 0.01);
+    const cam = this.cam, b = this.body; cam.aspect = aspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.above = cam.position.y > this.surf(cam.position.x, cam.position.z) ? 1 : 0; this.elements.prepare(); this.bind(); world.bind(this.era); (this.bg.material as ShaderMaterial).uniforms.uAbove.value = this.above; G.uTread.value.set(b.pos.x, b.pos.y - b.m.stand, b.pos.z, b.m.gait === 'ground' ? 0.35 + b.size * 0.24 : 0.01);
  G.uLens.value = clamp(this.chase.offset.length() * 0.42, 0.06, 6);
     const near = this.beasts.filter((o) => o.away <= 0).sort((o, q) => (o === b ? -1 : q === b ? 1 : o.pos.distanceToSquared(cam.position) - q.pos.distanceToSquared(cam.position))); G.uBlob.value.forEach((v, i) => { const o = near[i]; if (o) v.set(o.pos.x, o.pos.y - (o.m.gait === 'ground' ? o.m.stand * 0.45 : 0), o.pos.z, o.size * (o.m.gait === 'air' ? 0.22 : 0.27)); else v.w = -1; }); for (const o of this.beasts) o.skin.mesh.visible = o.away <= 0 && o.pos.distanceTo(cam.position) < 60 + o.size * 60;
   }

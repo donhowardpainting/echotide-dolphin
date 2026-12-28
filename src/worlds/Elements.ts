@@ -1,0 +1,62 @@
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, NormalBlending, Points, Quaternion, ShaderMaterial, SphereGeometry, Vector2, Vector3, type Scene } from 'three';
+import { G } from '../core/globals';
+import { SEA, seaMaterial, seaUniforms } from '../core/materials';
+import { clamp, rng, smooth, TAU } from '../core/math';
+import { world } from '../core/WorldState';
+import { BUBBLE, MIST, SAND, SPARK, type Particles, type Pulses, type Rings } from './Effects';
+
+/** What a living world lends the elements so they can leave marks in it. */
+export interface Ground { height(x: number, z: number): number; surf(x: number, z: number): number; fx: Particles; rings: Rings; pulses: Pulses }
+const UP = new Vector3(0, 1, 0), M = new Matrix4(), Q = new Quaternion(), S = new Vector3(), P = new Vector3();
+/** How high warm water climbs above a vent, and how far out it can still be felt. */
+const PLUME = 15, REACH = 3.6, FALL = 1.7;
+
+/** Rain, snow, ash and living sparks: one box of points round the lens, drawn only while there is weather. */
+function weather(n: number, seed: number) {
+  const R = rng(seed ^ 0x3e7), p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = R(); const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3));
+  const m = new Points(g, new ShaderMaterial({ transparent: true, depthWrite: false, blending: NormalBlending, uniforms: seaUniforms({ uPx: G.uPx }),
+    vertexShader: `uniform float uTime, uPx; uniform vec4 uWild[3]; varying vec4 vK; void main(){ const float X = 34.; float ice = uWild[1].y, storm = uWild[0].w, ember = uWild[1].x, id = fract(position.x * 61.7 + position.z * 13.1), sum = ice + storm + ember;
+      vec3 v = vec3(0.); float on = 0., k = 0.; if (sum > .001) { float c = id * max(sum, 1.); if (c < storm) { v = vec3(9., -26., 3.); k = 1.; on = storm; } else if (c < storm + ice) { v = vec3(1.1 + sin(uTime * .7 + position.y * 40.) * .02, -1.7 - position.x, .6); k = 0.; on = ice; } else if (c < sum) { v = vec3(1.6, 1.1 - 2.4 * position.y, .7); k = 2.; on = ember; } }
+      vec3 q = mod(position * X + v * uTime - cameraPosition, X) - .5 * X + cameraPosition; q.x += k < .5 ? sin(uTime * .9 + position.y * 50.) * .3 : 0.; vec4 e = viewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * e; float d = length(e.xyz);
+      vK = vec4(k, on * smoothstep(X * .5, X * .3, d) * smoothstep(.3, 1.4, d) * step(-.1, q.y) * step(0., cameraPosition.y), position.z, position.y); gl_PointSize = clamp((k < .5 ? .055 + .05 * position.y : k < 1.5 ? .55 : .05 + .07 * position.x * position.x) * uPx * .9 / d, 1., k > .5 && k < 1.5 ? 90. : 24.); if (vK.y < .002) gl_Position = vec4(9.); }`,
+    fragmentShader: `#define NO_SHADOW\n${SEA} varying vec4 vK; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); vec3 c; float a; if (vK.x < .5) { c = vec3(.92, .96, 1.) * mix(1., .25, uWild[0].y); a = smoothstep(1., .25, r) * .85; } else if (vK.x < 1.5) { q.x += q.y * .30; a = smoothstep(.045, .0, abs(q.x)) * smoothstep(1., .2, abs(q.y)) * .36; c = vec3(.62, .72, .80) + uWild[2].z; } else { float hot = step(.45, vK.z); c = mix(vec3(.05, .042, .04), vec3(2.6, .72, .12) * (.6 + .6 * sin(uTime * 6. + vK.w * 60.)), hot); a = smoothstep(1., .2, r) * mix(.6, .95, hot); } gl_FragColor = vec4(c * mix(1., .05, uWild[0].z), a * vK.y); }` }));
+  m.frustumCulled = false; m.renderOrder = 21; m.visible = false; return m;
+}
+
+/** Things thrown at the living world from other scales: vents, weather and falling stone. Nothing here is visible until it is called for. */
+export class Elements {
+  readonly vents: Vector3[] = []; /** A stone on its way down: 0..1, or -1. */ fall = -1; landed = 0; onImpact = (_: Vector3) => {};
+  private readonly root = new Group(); private readonly stone: Mesh; private readonly tail: Mesh<BufferGeometry, ShaderMaterial>; private readonly sky: Points; private readonly rock: InstancedMesh; private readonly plume: InstancedMesh; private readonly target = new Vector3(); private readonly from = new Vector3(); private readonly R; private shown = -1; private uGrow = { value: 0 };
+  constructor(scene: Scene, private readonly g: Ground, seed: number, private readonly spots: readonly [number, number][], detail: number) {
+    this.R = rng(seed ^ 0x7e2); const n = spots.length, prof = [[1.55, 0], [1.25, 0.35], [0.92, 0.75], [0.66, 1.35], [0.52, 1.95], [0.60, 2.15], [0.36, 2.2], [0.24, 1.7]].map(([r, y]) => new Vector2(r, y));
+    this.rock = new InstancedMesh(new LatheGeometry(prof, 18), seaMaterial({ side: DoubleSide, noShadow: true, uniforms: { uGrow: this.uGrow }, world: 'w.xyz += vN * (sin(w.x * 5.3 + w.y * 7.1) + sin(w.z * 6.7 - w.y * 3.9)) * .07;', fhead: 'uniform float uGrow;',
+      frag: 'float n = texture(uNoise, vO.xz * .35 + vO.y * .22).r, c = texture(uNoise, vec2(atan(vO.z, vO.x) * .32, vO.y * .28 - uTime * .010)).g, hot = smoothstep(.70, .86, c + vO.y * .045) + smoothstep(1.75, 2.2, vO.y) * .9; alb = mix(vec3(.055, .045, .042), vec3(.17, .12, .09), n); N = normalize(N + vec3(n - .5, 0., c - .5) * 1.2); emis = mix(vec3(1.5, .20, .02), vec3(3.2, 1.35, .28), hot) * hot * uGrow * (.75 + .25 * sin(uTime * 3. + vW.x)); emis += vec3(.9, .20, .03) * exp(-vO.y * 2.4) * .35 * uGrow;' }), n);
+    this.plume = new InstancedMesh(new CylinderGeometry(1.9, 0.30, PLUME, 14, 12, true).translate(0, PLUME / 2 + 2, 0), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: seaUniforms({ uGrow: this.uGrow }), defines: { NO_SHADOW: '' },
+      vertexShader: 'varying vec3 vW, vN; varying vec2 vU; uniform float uTime; void main(){ vU = uv; vec3 p = position; float h = uv.y; vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.); w.x += sin(uTime * .9 + w.x + h * 5.) * h * .7; w.z += cos(uTime * .7 + w.z + h * 4.) * h * .7; vW = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `${SEA} uniform float uGrow; varying vec3 vW, vN; varying vec2 vU; void main(){ vec3 V = normalize(cameraPosition - vW); float f = abs(dot(normalize(vN), V)), n = texture(uNoise, vec2(vU.x * 1.4, vU.y * .9 - uTime * .11)).r, m = texture(uNoise, vec2(vU.x * 3. + .4, vU.y * 2.1 - uTime * .22)).g, a = pow(max(f, 1e-5), 1.6) * smoothstep(.36, .72, n * .6 + m * .5) * pow(max(1. - vU.y, 1e-5), 1.3) * smoothstep(0., .05, vU.y); vec3 c = mix(vec3(.32, .20, .16), vec3(2.4, .62, .09), pow(max(1. - vU.y, 1e-5), 3.)); float L = distance(vW, cameraPosition); gl_FragColor = vec4(c * a * uGrow * .85 * exp(-L * vec3(.012, .020, .024)), 1.); }` }), n);
+    for (const m of [this.rock, this.plume]) { m.frustumCulled = false; this.root.add(m); } this.plume.renderOrder = 18; this.root.visible = false;
+    this.stone = new Mesh(new SphereGeometry(1.7, 20, 14), new ShaderMaterial({ uniforms: { uTime: G.uTime, uNoise: G.uNoise }, vertexShader: 'varying vec3 vO, vN; void main(){ vO = position; vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * (1. + .1 * sin(position.x * 5. + position.y * 4.)), 1.); }', fragmentShader: 'uniform float uTime; uniform sampler2D uNoise; varying vec3 vO, vN; void main(){ float n = texture(uNoise, vO.xy * .3 + vO.z * .2 + uTime * .3).g; gl_FragColor = vec4(mix(vec3(1.6, .22, .02), vec3(6., 3.6, 1.4), smoothstep(.35, .8, n)) * 1.5, 1.); }' }));
+    this.tail = new Mesh(new CylinderGeometry(0.15, 1.9, 1, 20, 1, true).translate(0, 0.5, 0), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { uTime: G.uTime, uNoise: G.uNoise }, vertexShader: 'varying vec2 vU; varying vec3 vN, vW; void main(){ vU = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'uniform float uTime; uniform sampler2D uNoise; varying vec2 vU; varying vec3 vN, vW; void main(){ float f = abs(dot(normalize(vN), normalize(cameraPosition - vW))), n = texture(uNoise, vec2(vU.x * 2., vU.y * 1.2 + uTime * 1.4)).g; gl_FragColor = vec4(mix(vec3(3.6, 1.7, .5), vec3(1.2, .16, .02), vU.y) * f * pow(max(1. - vU.y, 1e-5), 1.6) * (.4 + n), 1.); }' }));
+    this.stone.visible = this.tail.visible = false; this.stone.frustumCulled = this.tail.frustumCulled = false; this.tail.renderOrder = 23; this.sky = weather(detail < 0.5 ? 1100 : 2600, seed); scene.add(this.root, this.stone, this.tail, this.sky); this.place();
+  }
+  /** Stand the chimneys on the ground as it is now; call again when the land has changed. */
+  place() { this.vents.length = 0; this.spots.forEach(([x, z], i) => { const v = new Vector3(x, this.g.height(x, z) - 0.25, z), s = 0.8 + ((i * 0.37) % 1) * 0.7; this.vents.push(v); M.compose(v, Q.setFromAxisAngle(UP, i * 2.4), S.setScalar(s)); this.rock.setMatrixAt(i, M); M.compose(v, Q, S.set(s, 1, s)); this.plume.setMatrixAt(i, M); }); this.rock.instanceMatrix.needsUpdate = this.plume.instanceMatrix.needsUpdate = true; this.shown = -1; }
+  /** Rising warm water, m/s, and the strength of the heat, 0..1. */
+  heat(p: Vector3) { if (world.fx.vents < 0.05) return 0; let k = 0; for (const v of this.vents) { const h = p.y - v.y; if (h < -1 || h > PLUME + 4) continue; const d = Math.hypot(p.x - v.x, p.z - v.z), r = REACH + h * 0.12; if (d < r + FALL) k = Math.max(k, smooth(r + FALL, r - 1.2, d) * smooth(PLUME + 4, PLUME - 3, h)); } return k * world.fx.vents; }
+  nearest(p: Vector3) { let b: Vector3 | null = null, d = 1e9; for (const v of this.vents) { const q = Math.hypot(v.x - p.x, v.z - p.z); if (q < d) { d = q; b = v; } } return b; }
+  /** Call down a stone to land near, but never on, whoever is watching. */
+  drop(near: Vector3, yaw: number) { const a = yaw + 0.38, x = near.x - Math.sin(a) * 34, z = near.z - Math.cos(a) * 34; this.target.set(x, Math.max(this.g.height(x, z), this.g.surf(x, z)), z); this.from.copy(this.target).add(P.set(58, 105, -70)); this.fall = 0; }
+  private hit() {
+    const t = this.target, R = this.R, { fx, rings, pulses } = this.g, wet = this.g.surf(t.x, t.z) > this.g.height(t.x, t.z); this.landed++; for (let i = 0; i < 4; i++) rings.fire(0, t, UP, 0, 1, 26 + i * 12, 1.5 + i * 0.3, i % 2 ? '#FFB84D' : '#FF5A1E', i * 0.10, 1.6); rings.fire(1, t, UP, 0, 0.5, 30, 1.2, '#FF8A3C', 0, 0.8); pulses.fire(t, 46, 170, '#FF6A20', 2.4);
+    for (let i = 0; i < 90; i++) { const a = R() * TAU, u = R(); fx.emit(SPARK, t.x, t.y + 0.4, t.z, Math.cos(a) * 16 * u, 6 + R() * 18, Math.sin(a) * 16 * u, 0.10 + R() * 0.22, 1.4 + R() * 1.6, 0.8 + R() * 0.2); } for (let i = 0; i < 70; i++) { const a = R() * TAU, u = R(); fx.emit(wet ? MIST : SAND, t.x + Math.cos(a) * 2, t.y + 0.5, t.z + Math.sin(a) * 2, Math.cos(a) * 9 * u, 4 + R() * 12, Math.sin(a) * 9 * u, 1.2 + R() * 2, 1.6 + R() * 1.6); } this.onImpact(t);
+  }
+  step(dt: number, eye: Vector3) {
+    const f = world.fx; if (this.fall >= 0) { this.fall += dt / 1.5; if (this.fall >= 1) { this.fall = -1; this.hit(); } }
+    if (f.vents > 0.2) { const R = this.R, { fx } = this.g; for (const v of this.vents) { if (v.distanceToSquared(eye) > 1600 || R() > dt * 16 * f.vents) continue; const wet = v.y < -1; fx.emit(R() < 0.45 ? SPARK : wet ? BUBBLE : SAND, v.x + (R() - 0.5) * 0.5, v.y + 2.2, v.z + (R() - 0.5) * 0.5, (R() - 0.5) * 0.8, 1.6 + R() * 2.4, (R() - 0.5) * 0.8, wet ? 0.03 + R() * 0.07 : 0.2 + R() * 0.4, 2 + R() * 2, 0.8 + R() * 0.2); } }
+  }
+  prepare() {
+    const f = world.fx; this.sky.visible = f.ice + f.storm + f.ember > 0.01; this.root.visible = f.vents > 0.01; this.uGrow.value = f.vents; if (this.root.visible && Math.abs(f.vents - this.shown) > 0.004) { this.shown = f.vents; this.vents.forEach((v, i) => { const s = (0.8 + ((i * 0.37) % 1) * 0.7) * smooth(0, 0.9, f.vents); M.compose(v, Q.setFromAxisAngle(UP, i * 2.4), S.setScalar(Math.max(s, 0.01))); this.rock.setMatrixAt(i, M); }); this.rock.instanceMatrix.needsUpdate = true; }
+    const on = this.fall >= 0; this.stone.visible = this.tail.visible = on; if (!on) return; const k = clamp(this.fall, 0, 1); this.stone.position.copy(this.from).lerp(this.target, k * k); P.copy(this.from).sub(this.target).normalize(); this.tail.position.copy(this.stone.position); this.tail.quaternion.setFromUnitVectors(UP, P); this.tail.scale.set(1, 26, 1);
+  }
+  reset() { this.fall = -1; this.landed = 0; this.shown = -1; }
+}

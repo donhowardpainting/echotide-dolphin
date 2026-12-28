@@ -56,7 +56,7 @@ const FRAG = `vec3 o = vO / uFrame.x, base = vCol.rgb; float kind = vCol.a, fr =
 export interface BeastSkin extends Skin { size: number }
 export function beastSkin(g: BufferGeometry, bones: Bones, unit: number, look: CoatLook, setting: Setting): BeastSkin {
   const swim = new Vector4(), act = new Vector4(), dir = new Vector4(), V = (a: [number, number, number]) => new Vector3(...a);
-  const m = usePart(seaMaterial({
+  const m = usePart(seaMaterial({ coat: true,
     side: DoubleSide, vhead: VHEAD, local: LOCAL, fhead: FHEAD, frag: FRAG, fog: setting === 'era' ? 'air(c, vW)' : setting === 'studio' ? 'c' : undefined, noShadow: setting === 'studio',
     uniforms: { ...eraUniforms, uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uBones: { value: new Vector4(bones.neck[0], bones.neck[1], bones.tail[0], bones.tail[1]) }, uFrame: { value: { x: unit, y: bones.neck[2] } }, uCoat: { value: new Vector4(look.fur ?? 0, look.scales ?? 0, look.stripes ?? 0, look.spots ?? 0) }, uCoat2: { value: new Vector4(look.glow ?? 0, 0, look.freq ?? 34, 0) }, uMark: { value: V(look.mark ?? [0.03, 0.025, 0.02]) }, uGlowC: { value: V(look.light ?? [0.2, 1.6, 1.7]) }, uStudio: { value: setting === 'studio' ? V([0.30, 0.95, 1.25]) : V([0, 0, 0]) } },
   }));

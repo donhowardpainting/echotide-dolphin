@@ -6,10 +6,13 @@ import { eraOfWorld, ERAS, isEra } from '../core/eras';
 import type { GenomeInput } from '../core/genome';
 import type { Species } from '../eras/Beast';
 import type { TrickId } from '../creatures/Tricks';
+import { MUTATIONS, world, type Element, type Mutation } from '../core/WorldState';
 import { INK } from '../worlds/Effects';
 import type { Zoom } from '../ui/Feed';
+import { waveHeight } from '../worlds/Waves';
 import { seek } from './checkpoints';
 import { EXPOSURE, type Game } from './Game';
+import { GOD, type GodAct } from './Sandbox';
 
 /** Friendly aliases so a reviewer can ask for what they see. */
 const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', giantSquid: 'giant-squid', giantsquid: 'giant-squid', kraken: 'giant-squid', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro', tyrannosaurus: 'trex', 't-rex': 'trex', tRex: 'trex', raptor: 'velociraptor', pterodactyl: 'pteranodon', mosasaur: 'mosasaurus', lab: 'custom' };
@@ -52,6 +55,24 @@ export function expose(g: Game) {
 
     /** The controller: who is connected, which device the prompts are for, the sticks after their dead zones, and what has been felt. */
     get gamepad() { const p = g.input.pad; return { connected: p.connected, id: p.now?.id ?? null, index: p.now?.index ?? null, mapping: p.now?.mapping ?? null, name: p.name || null, device: p.device, move: { ...p.left }, look: { ...p.right }, thrust: p.thrust, lift: p.lift, pressed: p.down.flatMap((d, i) => (d ? [i] : [])), mapOpen: g.map.open, rumbles: g.haptics.log.map((r) => ({ ...r })), lastRumble: g.haptics.log.at(-1) ?? null }; },
+
+    // ---- version 7: the scales wired together, combat, bonds, the dark, and God mode
+    /** The state every scale shares: what has been forged and done, how far each effect has eased in, and what that lends the living. */
+    get worldState() { return { forged: { ...world.forged }, moon: world.moon, hurricane: world.hurricane, climate: world.climate, rifts: world.rifts, meteors: world.meteors, flares: world.flares, supernovas: world.supernovas, cosmicRain: world.rain, gold: world.gold, rogueTides: world.rogue || world.moon > 0.5, charged: world.charged, effects: world.effects.map((e) => ({ ...e })), fx: { ...world.fx }, swell: world.swell, speed: world.speed, recharge: world.recharge, sonar: world.sonar, leap: world.leap, grow: world.grow }; },
+    get atomForge() { const a = g.atom, f = a.forge; return { charge: f.charge, smashes: f.smashes, pull: f.pull, chain: f.chain, lastSmash: f.last && { kinds: [...f.last.kinds], gold: f.last.gold }, falling: f.falling, electron: a.electron.toArray(), sparks: f.fx.live, selected: g.sandbox.scale === 'atom' ? g.sandbox.selected : null }; },
+    get planetForge() { const t = g.planet.terra; return { moonDistance: t.far, falling: t.falling, selected: g.sandbox.scale === 'planet' ? g.sandbox.selected : null, sparks: t.fx.live }; },
+    get starForge() { const s = g.star.gravity; return { worlds: s.count, slings: s.slings, fastest: s.fastest, record: s.top, pressure: s.pressure, supernova: s.nova >= 0, well: s.well.toArray(), depth: s.depth, sparks: s.fx.live, selected: g.sandbox.scale === 'star' ? g.sandbox.selected : null }; },
+    get mutations() { return (Object.keys(MUTATIONS) as Mutation[]).map((id) => ({ id, name: MUTATIONS[id].name, earned: world.earned.has(id), active: world.has(id) })); },
+    get godMode() { return { on: world.god, invulnerable: world.ward, turbo: world.haste, cursor: GOD[g.sandbox.cursor] }; },
+    get abyssal() { const e = world.echo; return { on: world.abyss, darkness: world.fx.abyss, pings: e.n, radius: e.r, glow: e.k }; },
+    /** Wind-ups, dodges, openings and stopped time. */ get combat() { const c = g.sandbox.combat; return { threat: c.threat, telegraphs: c.telegraphs, dodges: c.dodges, counters: c.counters, opening: c.openingFor, invulnerable: c.invulnerable, hitstop: g.sandbox.stopped, slowed: g.sandbox.slowed, freezes: g.sandbox.freezes }; },
+    get echoBond() { const c = g.sandbox.combat, n = c.nemesis; return { nemesis: n && { name: n.name, kind: n.kind, world: n.world, hits: n.hits, id: n.who.id, position: n.who.pos.toArray(), distance: n.who.pos.distanceTo(g.me.pos) }, reclaimed: c.reclaimed, saved: c.saved, rallies: c.rallies, bonded: c.bonded.size, allies: c.friends.length }; },
+    get vents() { const e = (land() ?? g.reef).elements; return { places: e.vents.map((v) => v.toArray()), warmth: land()?.warm ?? g.reef.warm, stoneFalling: e.fall >= 0, landed: e.landed }; }, /** Sizes of the hunters at the top here. */ get apexSizes() { return Object.fromEntries((land()?.beasts.map((b) => [b.species, b.size] as const) ?? g.reef.creatures.filter((c) => !c.isCalf).map((c) => [c.form, c.size] as const))); }, get waveHeight() { return waveHeight(g.me.pos.x, g.me.pos.z, G.uTime.value); },
+    /** The hydrophone: under or over, how muffled, and the last voices asked for. */ get hydrophone() { return g.audio.state; },
+    forge(e: Element, free = false) { if (g.dir.world !== 'atom') return false; if (free) { g.atom.forge.charge = 1; if (e === 'Au') world.gold = Math.max(3, world.gold); } g.dirty = 3; return g.sandbox.forge(e); }, smash() { g.dirty = 3; return g.sandbox.scale === 'atom' && g.sandbox.use(); },
+    /** Use a power at the cosmic scale you are at, by name. */ cast(id: string) { g.dirty = 3; return g.sandbox.cast(id); }, setMoon(k: number) { g.dirty = 3; return world.pullMoon(k - world.moon); }, setGod(on = true) { return g.sandbox.god(on); }, god(id: GodAct) { return g.sandbox.do(id); }, setAbyss(on = true) { return g.sandbox.dark(on); }, setCosmicRain(n: number) { world.rain = n; },
+    /** Let every effect finish easing in. */ settleWorld() { world.settle(); g.dirty = 3; }, whistle() { g.dirty = 3; return g.sandbox.combat.whistle(); }, spawnApex() { g.dirty = 3; return !!g.sandbox.combat.spawn(); }, dodge() { return g.sandbox.combat.dodge(); }, counter() { return g.sandbox.combat.counter(); },
+    /** Hear one voice now. */ voice(kind: string) { return g.audio.voice(kind); },
     toggleControllerMap(on?: boolean) { g.map.toggle(on); },
     seekCheckpoint(n: string) { seek(g, n); g.hold = g.review; g.target = g.findTarget(); }, freeze() { g.frozen = true; }, resume() { g.frozen = g.hold = false; g.clock.reset(); },
     step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
@@ -81,5 +102,5 @@ export function expose(g: Game) {
     },
     snapshot() { return Object.fromEntries(Object.entries(d as Record<string, unknown>).filter(([, v]) => typeof v !== 'function')); },
   };
-  window.__GAME_DEBUG__ = window.__ECHOTIDE__ = d;
+  window.__GAME_DEBUG__ = window.__ECHOTIDE__ = window.__echotide = d;
 }

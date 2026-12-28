@@ -1,5 +1,6 @@
 /** Distinct things a hand can feel. */
-export type Feel = 'sonar' | 'song' | 'pulse' | 'breach' | 'splash' | 'dash' | 'strike' | 'hit' | 'eat' | 'hurt' | 'trick' | 'thud' | 'morph' | 'possess';
+export type Feel = 'sonar' | 'song' | 'pulse' | 'breach' | 'splash' | 'dash' | 'strike' | 'hit' | 'eat' | 'hurt' | 'trick' | 'thud' | 'morph' | 'possess'
+  | 'smash' | 'forge' | 'tide' | 'quake' | 'sling' | 'supernova' | 'telegraph' | 'dodge' | 'counter' | 'nemesis' | 'reclaim' | 'rally' | 'tick';
 /** One pulse: milliseconds, the heavy low motor, the light high one, and a gap before it. */
 interface Pulse { ms: number; strong: number; weak: number; after?: number }
 /** `rank` decides who wins when two land together: a splash is never cut short by a dash. */
@@ -18,6 +19,19 @@ const FEELS: Record<Feel, { rank: number; pulses: Pulse[] }> = {
   hurt:    { rank: 5, pulses: [{ ms: 240, strong: 1, weak: 0.8 }] },
   morph:   { rank: 4, pulses: [{ ms: 220, strong: 0.15, weak: 0.4 }, { ms: 320, strong: 0.6, weak: 0.2, after: 240 }] }, // a rising hum, then arrival
   possess: { rank: 4, pulses: [{ ms: 90, strong: 0.15, weak: 0.6 }, { ms: 170, strong: 0.65, weak: 0.3, after: 140 }] }, // two heartbeats
+  tick:      { rank: 0, pulses: [{ ms: 24, strong: 0, weak: 0.4 }] },
+  smash:     { rank: 3, pulses: [{ ms: 55, strong: 0.85, weak: 1 }, { ms: 80, strong: 0.2, weak: 0.4, after: 75 }] }, // a crack, then splinters
+  forge:     { rank: 5, pulses: [{ ms: 90, strong: 1, weak: 1 }, { ms: 260, strong: 0.7, weak: 0.3, after: 130 }, { ms: 180, strong: 0.25, weak: 0.5, after: 270 }] },
+  tide:      { rank: 2, pulses: [{ ms: 260, strong: 0.5, weak: 0.1 }] },
+  quake:     { rank: 5, pulses: [{ ms: 220, strong: 1, weak: 0.5 }, { ms: 340, strong: 0.7, weak: 0.15, after: 240 }] },
+  sling:     { rank: 3, pulses: [{ ms: 90, strong: 0.15, weak: 0.5 }, { ms: 150, strong: 0.55, weak: 0.9, after: 95 }] }, // in, round, and away
+  supernova: { rank: 9, pulses: [{ ms: 140, strong: 1, weak: 1 }, { ms: 700, strong: 1, weak: 0.7, after: 230 }, { ms: 900, strong: 0.55, weak: 0.2, after: 720 }] },
+  telegraph: { rank: 3, pulses: [{ ms: 60, strong: 0.2, weak: 0.3 }, { ms: 80, strong: 0.4, weak: 0.45, after: 210 }, { ms: 120, strong: 0.65, weak: 0.65, after: 210 }] }, // closing in
+  dodge:     { rank: 7, pulses: [{ ms: 40, strong: 0, weak: 1 }, { ms: 170, strong: 0.8, weak: 0.35, after: 110 }] },
+  counter:   { rank: 7, pulses: [{ ms: 200, strong: 1, weak: 1 }] },
+  nemesis:   { rank: 6, pulses: [{ ms: 160, strong: 0.9, weak: 0.1 }, { ms: 420, strong: 0.9, weak: 0.2, after: 260 }] },
+  reclaim:   { rank: 8, pulses: [{ ms: 90, strong: 0.4, weak: 0.9 }, { ms: 90, strong: 0.6, weak: 0.9, after: 140 }, { ms: 380, strong: 1, weak: 0.8, after: 140 }] },
+  rally:     { rank: 4, pulses: [{ ms: 170, strong: 0.25, weak: 0.55 }, { ms: 300, strong: 0.6, weak: 0.35, after: 220 }] },
 };
 export interface Rumble { feel: Feel; type: 'dual-rumble' | 'pulse'; duration: number; strongMagnitude: number; weakMagnitude: number; at: number }
 type Motor = { playEffect?: (type: string, o: object) => Promise<unknown> | undefined; pulse?: (value: number, ms: number) => Promise<unknown> | undefined };

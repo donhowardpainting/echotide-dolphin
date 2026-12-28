@@ -1,5 +1,5 @@
 import { clamp } from './math';
-import { ORBIT, Pad } from './Pad';
+import { LONG, ORBIT, Pad } from './Pad';
 
 /** One stick, whatever it came from. x right, y up the screen; `lift` is an optional dive (-1) or rise (+1) for swimmers. */
 export interface Ctl { x: number; y: number; boost: boolean; lift?: number; /** How hard an analog trigger asks for that boost, 0..1. A key asks for all of it, and leaves this out. */ thrust?: number }
@@ -18,7 +18,7 @@ function shape(dx: number, dy: number): [number, number] { const l = Math.hypot(
  * camera round the body; otherwise (flying, and the other worlds) a drag anywhere is the stick.
  */
 export class Input {
-  readonly pad = new Pad(); medium: Medium = 'swim';
+  readonly pad = new Pad(); /** C kept down. */ onWhistle = () => {}; onGod = () => {}; onAbyss = () => {}; onPossess = () => {}; /** `[` and `]`, `,` and `.`: along the deck, along the God bar. */ onDeck = (_: 1 | -1) => {}; onBar = (_: 1 | -1) => {}; onFire = () => {}; private call = -1; medium: Medium = 'swim';
   ctl: Ctl = { x: 0, y: 0, boost: false }; touchMode = matchMedia('(pointer: coarse)').matches; touched = false;
   stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 }; /** Unspent view drag, in half-screens. */ look = { on: false, x: 0, y: 0 };
   /** The camera orbits freely and the stick is read relative to it. */ orbit = true; /** Unspent orbit, radians. */ readonly turn = { x: 0, y: 0 };
@@ -33,11 +33,11 @@ export class Input {
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) return;
       this.touched = true; this.keys.add(e.code); if (e.code.startsWith('Shift') && !this.tapBoost()) this.onDash();
-      const act: Record<string, (() => void) | undefined> = { Space: this.onAbility, KeyE: this.onBecome, KeyZ: this.onDive, KeyX: this.onRise, KeyR: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, KeyC: this.onWorld, KeyG: this.onWorld, KeyF: this.hunter() ? this.onStrike : undefined, KeyQ: this.sly ? this.onSly : undefined, KeyL: this.onLab, KeyI: this.onGuide, KeyH: this.onRail, KeyV: this.onFeed, Escape: this.onEscape };
+      const act: Record<string, (() => void) | undefined> = { Space: this.onAbility, KeyE: this.onBecome, KeyZ: this.onDive, KeyX: this.onRise, KeyR: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, KeyC: () => { this.call = 0; }, KeyG: this.onGod, KeyB: this.onAbyss, KeyP: this.onPossess, BracketLeft: () => this.onDeck(-1), BracketRight: () => this.onDeck(1), Comma: () => this.onBar(-1), Period: () => this.onBar(1), Enter: e.target instanceof HTMLButtonElement ? undefined : this.onFire, KeyF: this.hunter() ? this.onStrike : undefined, KeyQ: this.sly ? this.onSly : undefined, KeyL: this.onLab, KeyI: this.onGuide, KeyH: this.onRail, KeyV: this.onFeed, Escape: this.onEscape };
       if (act[e.code]) act[e.code]!(); else { const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (m) this.onRung(+m[1] - 1); }
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => { this.keys.clear(); this.dropStick(); this.dropLook(); this.held = false; });
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'KeyC') { const tap = this.call >= 0; this.call = -1; if (tap && !this.blocked) this.onWorld(); } });
+    addEventListener('blur', () => { this.keys.clear(); this.call = -1; this.dropStick(); this.dropLook(); this.held = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('pointerdown', (e) => {
       const touch = e.pointerType !== 'mouse'; this.onGesture(); this.touched = true; if (touch) this.touchMode = true; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
@@ -73,6 +73,8 @@ export class Input {
   /** The view is being turned by hand, by a drag or by the right stick. */
   get viewing() { return this.look.on || this.pad.looking; }
 
+  /** Once a frame: a C that is still down is the long call, and not a request to travel. */
+  frame(dt: number) { if (this.call >= 0 && (this.call += Math.min(dt, 0.06)) > LONG) { this.call = -1; this.onWhistle(); } }
   /** Read the stick once per step. View drag is spent as steering, so a swipe turns you and then lets go. */
   poll(dt = 1 / 60) {
     const k = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0), c = this.ctl, L = this.look;

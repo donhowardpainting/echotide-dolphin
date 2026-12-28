@@ -7,7 +7,7 @@ export type Device = 'keyboard' | 'gamepad';
 /** Response: gentle near the centre, full authority at the rim. The camera wants a finer start than the body. */ const CURVE = { move: 1.35, look: 1.7 };
 /** Full-stick camera speed, radians a second. */ export const ORBIT = { yaw: 2.9, pitch: 1.9 };
 /** Where the triggers bite, and where they let go again. */ const DASH = { on: 0.85, off: 0.55 }, PING = { on: 0.35, off: 0.18 }, REST = 0.06;
-/** How far a stick must be pushed to say "I am using the controller now"; drift never gets there. */ const WAKE = 0.35;
+/** How far a stick must be pushed to say "I am using the controller now"; drift never gets there. */ const WAKE = 0.35; /** Seconds a call must be held to become a whistle. */ export const LONG = 0.42;
 
 /** Radial dead zone and curve. @returns x right, y up. */
 export function stick(ax: number, ay: number, curve: number): [number, number] {
@@ -25,7 +25,7 @@ export class Pad {
   readonly left = { x: 0, y: 0 }; readonly right = { x: 0, y: 0 }; /** How far the right trigger is pulled, 0..1. */ thrust = 0; /** Held A rises (1), held B sinks (-1). */ lift = 0;
   /** What is down, by button number. */ down: boolean[] = [];
   onConnect = (_: string) => {}; onDisconnect = (_: string) => {}; onDevice = (_: Device) => {}; onGesture = () => {};
-  /** A button went down in play. */ onPress = (_: number) => {}; /** The right trigger was pulled all the way. */ onSurge = () => {}; onPing = () => {};
+  /** A button went down in play. */ onPress = (_: number) => {}; /** The right trigger was pulled all the way. */ onSurge = () => {}; onPing = () => {}; /** The left trigger has been kept down. */ onCall = () => {}; /** How far the left trigger is pulled, 0..1. */ pull = 0; private kept = -1;
   /** A sheet that has taken over, or null while playing. */ sheet: () => HTMLElement | null = () => null; /** A button, or a stick used as a D-pad, in that sheet. */ onSheet = (_: number, __: HTMLElement) => {}; onScroll = (_x: number, _y: number, _dt: number, __: HTMLElement) => {};
   private readonly known = new Map<number, string>(); private index = -1; private was: boolean[] = []; private readonly held = new Map<number, number>(); private pushed = false; private surged = false; private pinged = false; private lastUse = 0; private nav = { b: -1, t: 0 };
 
@@ -38,7 +38,7 @@ export class Pad {
   get looking() { return this.right.x !== 0 || this.right.y !== 0; }
 
   private use(d: Device) { if (d === 'gamepad') this.lastUse = performance.now(); if (d === this.device) return; this.device = d; this.onDevice(d); }
-  private rest() { this.left.x = this.left.y = this.right.x = this.right.y = this.thrust = this.lift = 0; this.held.clear(); }
+  private rest() { this.left.x = this.left.y = this.right.x = this.right.y = this.thrust = this.lift = this.pull = 0; this.kept = -1; this.held.clear(); }
   /** Who is plugged in. Browsers hide a controller until one of its buttons is pressed, so this is asked every frame as well as on the events. */
   private scan(): Gamepad[] {
     let all: Gamepad[] = []; try { all = [...(navigator.getGamepads?.() ?? [])].filter(usable); } catch { /* blocked by the page's permissions */ }
@@ -57,7 +57,7 @@ export class Pad {
     const rt = val(B.RT), lt = val(B.LT), full = !this.surged && rt >= DASH.on, ping = !this.pinged && lt >= PING.on; this.surged = this.surged ? rt > DASH.off : full; this.pinged = this.pinged ? lt > PING.off : ping;
 
     const sheet = this.sheet(); if (sheet) { this.rest(); this.browse(dt, sheet, edges, ax, ay, rx, ry); return; } this.nav.b = -1;
-    [this.left.x, this.left.y] = stick(ax, ay, CURVE.move); [this.right.x, this.right.y] = stick(rx, ry, CURVE.look); this.thrust = clamp((rt - REST) / (DASH.on - REST), 0, 1);
+    [this.left.x, this.left.y] = stick(ax, ay, CURVE.move); [this.right.x, this.right.y] = stick(rx, ry, CURVE.look); this.thrust = clamp((rt - REST) / (DASH.on - REST), 0, 1); this.pull = clamp((lt - REST) / (DASH.on - REST), 0, 1); if (!this.pinged) this.kept = -1; else if (ping) this.kept = 0; else if (this.kept >= 0 && (this.kept += Math.min(dt, 0.06)) > LONG) { this.kept = -1; this.onCall(); }
     for (const i of edges) { if (i === B.LT || i === B.RT) continue; this.held.set(i, 0); this.onPress(i); if (this.sheet()) { this.rest(); return; } }
     if (full) this.onSurge(); if (ping) this.onPing(); for (const [i, t] of this.held) this.held.set(i, t + dt);
     this.lift = ((this.held.get(B.A) ?? 0) > 0.18 ? 1 : 0) - (this.held.has(B.B) ? 1 : 0); // a tap of A leaps; keep it down to climb

@@ -5,19 +5,19 @@ import { GROUND_GLSL } from '../worlds/grid';
 import sea from '../shaders/sea.glsl?raw';
 
 export const SEA = GLSL_SEA_PALETTE + GROUND_GLSL + sea;
-export const seaUniforms = (extra: Record<string, IUniform> = {}) => ({ uTime: G.uTime, uEnergy: G.uEnergy, uSun: G.uSun, uSunW: G.uSunW, uNoise: G.uNoise, uCaustic: G.uCaustic, uShadow: G.uShadow, uShadowM: G.uShadowM, uPulse: G.uPulse, uPulseC: G.uPulseC, uBlob: G.uBlob, uWater: G.uWater, uAbsorb: G.uAbsorb, uSky: G.uSky, uCloud: G.uCloud, uLand: G.uLand, uLandK: G.uLandK, uHeight: G.uHeight, uMood: G.uMood, uLens: G.uLens, ...extra });
+export const seaUniforms = (extra: Record<string, IUniform> = {}) => ({ uTime: G.uTime, uEnergy: G.uEnergy, uSun: G.uSun, uSunW: G.uSunW, uNoise: G.uNoise, uCaustic: G.uCaustic, uShadow: G.uShadow, uShadowM: G.uShadowM, uPulse: G.uPulse, uPulseC: G.uPulseC, uBlob: G.uBlob, uWater: G.uWater, uAbsorb: G.uAbsorb, uSky: G.uSky, uCloud: G.uCloud, uLand: G.uLand, uLandK: G.uLandK, uHeight: G.uHeight, uMood: G.uMood, uLens: G.uLens, uWild: G.uWild, uSonar: G.uSonar, uSonarK: G.uSonarK, uSwell: G.uSwell, ...extra });
 
 export interface SeaMat {
   /** GLSL before main() in each stage. */ vhead?: string; fhead?: string;
   /** Edits `p`, `n` in object space / `w` in world space. */ local?: string; world?: string;
   /** Edits alb, N, gloss, sss, ao, emis, alpha. In scope: vW, vO (object position), vUv, vPart, vTint, V. */ frag?: string;
-  uniforms?: Record<string, IUniform>; side?: Side; transparent?: boolean; additive?: boolean; noShadow?: boolean; noFog?: boolean; /** GLSL expression over `c` and `vW` that replaces the sea's own fog. */ fog?: string;
+  uniforms?: Record<string, IUniform>; side?: Side; transparent?: boolean; additive?: boolean; noShadow?: boolean; /** An animal: snow only dusts it, and its own lights are fainter. */ coat?: boolean; noFog?: boolean; /** GLSL expression over `c` and `vW` that replaces the sea's own fog. */ fog?: string;
 }
 
 /** One light model for every solid thing in the sea; each species only describes its shape and skin. */
 export function seaMaterial(o: SeaMat) {
   return new ShaderMaterial({
-    uniforms: seaUniforms(o.uniforms), side: o.side ?? FrontSide, transparent: !!o.transparent, depthWrite: !o.transparent, blending: o.additive ? AdditiveBlending : NormalBlending, defines: o.noShadow ? { NO_SHADOW: '' } : {},
+    uniforms: seaUniforms(o.uniforms), side: o.side ?? FrontSide, transparent: !!o.transparent, depthWrite: !o.transparent, blending: o.additive ? AdditiveBlending : NormalBlending, defines: { ...(o.noShadow ? { NO_SHADOW: '' } : {}), ...(o.coat ? { COAT: '.16' } : {}) },
     vertexShader: `uniform float uTime, uLens; varying vec3 vW, vN, vO, vTint; varying vec2 vUv; varying vec4 vPart;
 #ifdef HAS_PART
 attribute vec4 aPart;
