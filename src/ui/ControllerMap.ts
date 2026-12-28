@@ -8,7 +8,7 @@ interface Row { g: Glyph[]; /** Button numbers that light this row up; -1 and -2
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const ROWS: [Row[], Row[]] = [[
   { g: ['LT'], on: [B.LT], title: 'Sonar and signature call', note: (v) => cap(v.lt) },
-  { g: ['LB'], on: [B.LB], title: 'Previous creature', note: () => 'Up the rail, to the next larger' },
+  { g: ['LB'], on: [B.LB], title: 'Previous creature', note: () => 'Tap: larger. Hold for Y and RB' },
   { g: ['LS'], on: [-1, B.L3], title: 'Move, press for God mode', note: (v) => (world.god ? 'D-pad picks, press to use' : cap(v.move)) },
   { g: ['updown'], on: [B.Up, B.Down], title: 'Change scale', note: () => 'Up is larger, down is smaller' },
   { g: ['left'], on: [B.Left], title: 'Wild feed', note: () => 'Whisper, Stream, Off' },
@@ -17,9 +17,9 @@ const ROWS: [Row[], Row[]] = [[
   { g: ['menu'], on: [B.Menu], title: 'Controller map', note: () => 'Pauses the game' },
 ], [
   { g: ['RT'], on: [B.RT], title: 'Speed and dash', note: () => 'Full pull dashes, twice breaches' },
-  { g: ['RB'], on: [B.RB], title: 'Next creature', note: () => 'Down the rail, to the next smaller' },
-  { g: ['Y'], on: [B.Y], title: 'Become', note: () => 'Hop into it. In the atom, forge' },
-  { g: ['X'], on: [B.X], title: 'Main action', note: (v) => cap(v.x) },
+  { g: ['RB'], on: [B.RB], title: 'Ultimate ability', note: (v) => (v.kit ? `${v.kit.three}. With LB, next creature` : 'Out here, next creature') },
+  { g: ['Y'], on: [B.Y], title: 'Tactical ability', note: (v) => (v.kit ? `${v.kit.two}. With LB, become` : 'Become. In the atom, forge') },
+  { g: ['X'], on: [B.X], title: 'Signature, and bite', note: (v) => cap(v.x) },
   { g: ['B'], on: [B.B], title: 'Dive, or close', note: (v) => (v.b ? `${cap(v.b)}; closes anything open` : 'Closes anything open') },
   { g: ['A'], on: [B.A], title: 'Leap and tricks', note: (v) => cap(v.a) },
   { g: ['RS'], on: [-2], title: 'Camera', note: () => 'Orbit and pitch' },

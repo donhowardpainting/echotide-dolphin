@@ -30,13 +30,15 @@ const plug = async (p: Page, event = true) => { await p.evaluate((e) => (window 
 const axes = async (p: Page, a: number[]) => { await p.evaluate((a) => { (window as any).__PAD__.axes = a; }, a); await frames(p); };
 const set = async (p: Page, b: number, v: number) => { await p.evaluate(([b, v]) => { (window as any).__PAD__.buttons[b] = { pressed: v > 0.05, touched: v > 0, value: v }; }, [b, v]); await frames(p); };
 const press = async (p: Page, b: number) => { await set(p, b, 1); await set(p, b, 0); };
+/** v8: Y and RB are abilities, so becoming and the next creature are asked for with LB held. */
+const chord = async (p: Page, b: number) => { await set(p, LB, 1); await press(p, b); await set(p, LB, 0); };
 const feels = async (p: Page) => ((await snap(p)).gamepad.rumbles as any[]).map((r) => r.feel);
 /** Pulses are timed by the clock and steps are not, so let a strong one finish before asking for the next. */
 const rested = (p: Page) => p.waitForTimeout(700);
 const flat = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
 /** What is on screen now must be inside it and touch nothing else. */
-const CHROME = ['.id', '.globe', '#lab-btn', '.score', '[data-k=mute]', '.pad-btn', '.more', '.rail-pill', '#scale-rail', '.cf-zoom', '.cf-panel', '#wildlife-event', '#wild-voice', '.hint', '.act', '.dsh', '.stk', '.bec', '.rest', '.toast', '.trick', '#field-guide', '.world', '.book', '.xtoast', '.xmap-card', '.ret.on'];
+const CHROME = ['.id', '.globe', '#lab-btn', '.score', '[data-k=mute]', '.pad-btn', '.more', '.rail-pill', '#scale-rail', '.cf-zoom', '.cf-panel', '#wildlife-event', '#wild-voice', '.hint', '.kit', '.act', '.dsh', '.stk', '.bec', '.rest', '.toast', '.trick', '#field-guide', '.world', '.book', '.xtoast', '.xmap-card', '.ret.on'];
 async function tidy(p: Page, must: string[] = [], settle = must.includes('.xtoast') ? 60 : 420) {
   await p.waitForTimeout(settle); const got = await p.evaluate((qs) => { const D = document.documentElement; return { w: innerWidth, h: innerHeight, over: Math.max(D.scrollWidth, document.body.scrollWidth) - innerWidth, boxes: qs.flatMap((q) => { const e = document.querySelector(q), r = e?.getBoundingClientRect(); return e && r && r.width && r.height && (e as any).checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? [{ q, l: r.left, t: r.top, r: r.right, b: r.bottom }] : []; }) }; }, CHROME);
   expect(got.over, 'horizontal overflow').toBeLessThanOrEqual(0); for (const q of must) expect(got.boxes.map((b) => b.q)).toContain(q); const soft = new Set(['.ret.on']); // the reticle sits on an animal, which may swim behind the older HUD; new pieces still stay off it
@@ -99,18 +101,18 @@ test('B dives and A rises while held; triggers are analog: LT pings, RT is speed
   const none = await run(0), half = await run(0.45), full = await run(1); expect(half.dashes).toBe(0); expect(full.dashes).toBe(1); expect(half.speed).toBeGreaterThan(none.speed * 1.1); expect(full.speed).toBeGreaterThan(half.speed * 1.1); expect(await feels(page)).toContain('dash');
 });
 
-test('X is the main action of each body, and Y becomes whoever the reticle holds', async ({ page }) => {
+test('X is the main action of each body, and LB with Y becomes whoever the reticle holds', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); await plug(page); await press(page, X); await step(page, 5); let s = await snap(page); expect(s.resonance).toContain('dolphin'); expect(s.dashes).toBe(1);
   await api(page, 'becomeForm', 'octopus'); await step(page, 60); await press(page, X); await step(page, 10); expect((await snap(page)).ink).toBeGreaterThan(5);
   await api(page, 'becomeForm', 'shark'); await rested(page); await press(page, X); expect((await snap(page)).biting).toBe(true); expect(await feels(page)).toContain('strike');
   await api(page, 'becomeForm', 'velociraptor'); await press(page, A); await step(page, 6); expect((await snap(page)).airborne, 'a raptor jumps').toBe(true); await api(page, 'becomeForm', 'lion'); await step(page, 30); await press(page, B); await step(page, 40); expect((await snap(page)).stalking).toBe(true); await press(page, LT); expect((await snap(page)).cameraShake).toBeGreaterThan(1);
-  await frozen(page, 'dolphin'); await plug(page); const t = (await snap(page)).nearbyTarget; expect(t).toBeTruthy(); await press(page, Y); s = await settle(page); expect(s.form).toBe(t); expect(s.previousBodyForm).toBe('dolphin'); expect(await feels(page)).toContain('possess');
+  await frozen(page, 'dolphin'); await plug(page); const t = (await snap(page)).nearbyTarget; expect(t).toBeTruthy(); await chord(page, Y); s = await settle(page); expect(s.form).toBe(t); expect(s.previousBodyForm).toBe('dolphin'); expect(await feels(page)).toContain('possess');
 });
 
-test('LB and RB walk the rail both ways, and keep up when pressed faster than the journey', async ({ page }) => {
+test('LB, and LB with RB, walk the rail both ways, and keep up when pressed faster than the journey', async ({ page }) => {
   await page.setViewportSize(DESK); await frozen(page, 'dolphin'); await plug(page); const { forms } = (await snap(page)).rail, i = forms.indexOf('dolphin'); expect(i).toBeGreaterThan(1);
-  await press(page, RB); expect((await settle(page)).form).toBe(forms[i + 1]); await press(page, LB); expect((await settle(page)).form).toBe('dolphin'); await expect(page.locator('.rail-item[data-form=dolphin]')).toHaveAttribute('data-active', 'true');
-  await set(page, LB, 1); await frames(page, 6); await set(page, LB, 0); await press(page, LB); await expect(page.locator('.rail-item.aimed')).toHaveAttribute('data-form', forms[i - 2]); await settle(page); expect((await settle(page)).form).toBe(forms[i - 2]); await expect(page.locator('.rail-item.aimed')).toHaveCount(0);
+  await chord(page, RB); expect((await settle(page)).form).toBe(forms[i + 1]); await press(page, LB); expect((await settle(page)).form).toBe('dolphin'); await expect(page.locator('.rail-item[data-form=dolphin]')).toHaveAttribute('data-active', 'true');
+  await set(page, LB, 1); await frames(page, 6); await set(page, LB, 0); await press(page, LB); await expect(page.locator('.rail-item.aimed')).toHaveAttribute('data-form', forms[i - 2]); await settle(page); expect((await settle(page)).form).toBe(forms[i - 2]); await frames(page, 1); /* a software renderer can owe several seconds of drawing here */ await expect(page.locator('.rail-item.aimed')).toHaveCount(0);
 });
 
 test('D-pad changes scale and feed, View opens the guide, and the travel sheet is driven without a mouse', async ({ page }) => {
@@ -127,7 +129,7 @@ test('prompts turn into Xbox buttons on the first press, and back into keys on t
   expect(await page.locator('.hint .xb-a').evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('gradient'); for (const b of await badges(page, '#hud')) { expect(b.w, b.g).toBeGreaterThanOrEqual(20); expect(b.h, b.g).toBeGreaterThanOrEqual(20); expect(b.spill, b.g).toBeLessThanOrEqual(0); }
   for (const v of [DESK, LAPTOP, PHONE]) { await page.setViewportSize(v); await step(page, 1); await expect(page.locator('.xtoast')).not.toHaveClass(/on/, { timeout: 15_000 }); await tidy(page, ['.hint', '.id']); for (const b of await badges(page, '#hud')) { expect(b.w, b.g).toBeGreaterThanOrEqual(20); expect(b.out, `${b.g} stays inside its button`).toBeLessThanOrEqual(1); } }
   await page.setViewportSize(DESK); await page.keyboard.press('Shift'); await frames(page); expect((await snap(page)).gamepad.device).toBe('keyboard'); await expect(page.locator('#hud')).not.toHaveClass(/xbox/); await expect(page.locator('.tag kbd')).toHaveText('E'); await expect(page.locator('.hint')).toContainText('WASD'); await expect(page.locator('.globe kbd')).toHaveText('C'); await expect(page.locator('[data-k=rise] kbd')).toHaveText('X'); await expect(page.locator('.xb:visible')).toHaveCount(0);
-  await press(page, LT); await expect(page.locator('.tag kbd')).toHaveAttribute('data-xb', 'Y'); const n = (await feels(page)).length; await page.keyboard.press('Space'); await step(page, 10); expect((await feels(page)).length, 'no rumble while on the keyboard').toBe(n);
+  await press(page, LT); await expect(page.locator('.tag kbd')).toHaveAttribute('data-xb', 'Y'); await rested(page); /* sonar is two pulses */ const n = (await feels(page)).length; await page.keyboard.press('Space'); await step(page, 10); expect((await feels(page)).length, 'no rumble while on the keyboard').toBe(n);
 });
 
 test('controller map: Menu opens it, every binding is listed, it fits, it pauses, and B, Esc, Menu and the HUD button work it', async ({ page }) => {

@@ -22,11 +22,11 @@ export function swap(k: HTMLElement, g: Glyph | null) {
 }
 
 /** What the buttons that change with the body do for this one; null where one does nothing. */
-export interface PadVerbs { move: string; look: string | null; a: string; b: string | null; x: string; lt: string; rt: string; become: boolean; ladder: string }
+export interface PadVerbs { move: string; look: string | null; a: string; b: string | null; x: string; lt: string; rt: string; become: boolean; /** The second and third abilities, for a body that has them. */ kit: { two: string; three: string } | null; ladder: string }
 /** The line of hints along the bottom, for a controller. `lo` ones give way first on a small screen. */
 export function padHint(v: PadVerbs) {
   const k = (g: Glyph | Glyph[], t: string, lo = false) => `<span${lo ? ' class="lo"' : ''}>${[g].flat().map(glyph).join('')}${t}</span>`, same = v.x === v.lt.replace(', hold to rally', ''), all = same && v.a === v.x;
-  return k('LS', v.move) + (v.look ? k('RS', v.look) : '') + (all ? '' : k('A', v.a)) + (v.b ? k('B', v.b) : '') + k(all ? ['A', 'X', 'LT'] : same ? ['X', 'LT'] : 'X', v.x) + (same ? '' : k('LT', v.lt, true)) + k('RT', v.rt) + (v.become ? k('Y', 'become') : '') + k(['LB', 'RB'], 'creatures', true) + (v.ladder ? k('updown', v.ladder, true) : '') + k('menu', 'controls');
+  return k('LS', v.move) + (v.look ? k('RS', v.look) : '') + (all ? '' : k('A', v.a)) + (v.b ? k('B', v.b) : '') + k(all ? ['A', 'X', 'LT'] : same ? ['X', 'LT'] : 'X', v.x) + (same ? '' : k('LT', v.lt, true)) + k('RT', v.rt) + (v.kit ? `<span class="duo">${glyph('LB')}hold,${glyph('Y')}become,${glyph('RB')}next</span>` : (v.become ? k('Y', 'become') : '') + k(['LB', 'RB'], 'creatures', true)) + (v.ladder ? k('updown', v.ladder, true) : '') + k('menu', 'controls');
 }
 /** How to get about a sheet with a controller; only shown to one. */
 export function navHint(extra = '') { const f = document.createElement('p'); f.className = 'xnav'; f.innerHTML = `<span>${glyph('dpad')}move</span><span>${glyph('A')}choose</span>${extra}<span>${glyph('B')}close</span>`; return f; }

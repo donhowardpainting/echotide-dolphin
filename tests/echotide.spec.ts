@@ -77,7 +77,7 @@ test('Z and X walk the whole ladder continuously; 1 to 7 jump to any rung', asyn
 
 test('a boosted climb breaches, and the leap is scored and remembered', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); await page.keyboard.down('Shift'); await step(page, 40); await page.keyboard.down('w'); let flew = false; for (let i = 0; i < 40 && !flew; i++) { await step(page, 6); flew = (await snap(page)).isAboveWater; } expect(flew).toBe(true); await page.keyboard.up('w'); await page.keyboard.down('d'); await step(page, 200); await page.keyboard.up('d'); await page.keyboard.up('Shift');
-  const s = await snap(page); expect(s.breaches).toBeGreaterThanOrEqual(1); expect(s.score).toBeGreaterThan(60); await frozen(page, 'dolphin'); expect((await snap(page)).best).toBeGreaterThanOrEqual(s.score); await page.keyboard.press('r'); expect((await snap(page)).score).toBe(0);
+  const s = await snap(page); expect(s.breaches).toBeGreaterThanOrEqual(1); expect(s.score).toBeGreaterThan(60); await frozen(page, 'dolphin'); expect((await snap(page)).best).toBeGreaterThanOrEqual(s.score); await page.keyboard.press('Backspace'); expect((await snap(page)).score).toBe(0);
 });
 
 test('seven abilities ring together, and energy crosses between scales', async ({ page }) => {
@@ -225,10 +225,10 @@ test('dolphin steering answers at once, never snaps, settles without wobble and 
   const v = s.speed; await step(page, 20); const v1 = (await snap(page)).speed; expect(v1).toBeLessThan(v); expect(v - v1, 'eases off rather than stopping').toBeLessThan(v * 0.6); await step(page, 180); const v2 = (await snap(page)).speed; expect(v2).toBeLessThan(v * 0.75); expect(v2).toBeGreaterThan(1);
 });
 
-test('dragging the view aims the swim, up and down as well as round, and Q and F dive and rise', async ({ page }) => {
+test('dragging the view aims the swim, up and down as well as round, and N and F dive and rise', async ({ page }) => {
   await page.setViewportSize(DESK); await frozen(page, 'dolphin'); await step(page, 30, { y: 1 }); const a = await snap(page); await page.mouse.move(700, 450); await page.mouse.down(); await page.mouse.move(560, 560, { steps: 6 }); await step(page, 20); let s = await snap(page);
   expect(wrap(s.cameraYaw - a.cameraYaw), 'view turned left').toBeGreaterThan(0.3); expect(s.cameraPitch).toBeLessThan(-0.2); expect(s.form).toBe('dolphin'); await step(page, 60, { y: 1 }); await page.mouse.up(); s = await snap(page); expect(Math.abs(onScreen(s))).toBeLessThan(0.15); expect(s.velocity[1], 'swims down where it looks').toBeLessThan(-0.5);
-  await frozen(page, 'dolphin'); await page.keyboard.down('q'); await step(page, 40); expect((await snap(page)).velocity[1]).toBeLessThan(-0.5); await page.keyboard.up('q'); await page.keyboard.down('f'); await step(page, 70); expect((await snap(page)).velocity[1]).toBeGreaterThan(0.5); await page.keyboard.up('f');
+  await frozen(page, 'dolphin'); await page.keyboard.down('n'); await step(page, 40); expect((await snap(page)).velocity[1]).toBeLessThan(-0.5); await page.keyboard.up('n'); await page.keyboard.down('f'); await step(page, 70); expect((await snap(page)).velocity[1]).toBeGreaterThan(0.5); await page.keyboard.up('f');
 });
 
 test('crab scuttles in eight screen directions, ramps up smoothly, stops cleanly and runs sideways', async ({ page }) => {
@@ -386,7 +386,7 @@ test('the era switcher travels to the savanna, the Cretaceous and home, by tap a
 });
 
 test('lion: stalks low and slow, pounces onto a gazelle, and the roar moves the plain', async ({ page }) => {
-  await page.setViewportSize(SMALL); await frozen(page, 'savanna-lion'); await step(page, 300); await page.keyboard.press('q'); await step(page, 40, { x: 0, y: 1 }); let s = await snap(page); expect(s.stalking).toBe(true); const slow = s.speed; await page.keyboard.press('q'); await step(page, 50, { x: 0, y: 1 }); s = await snap(page); expect(s.stalking).toBe(false); expect(s.speed).toBeGreaterThan(slow * 1.5);
+  await page.setViewportSize(SMALL); await frozen(page, 'savanna-lion'); await step(page, 300); await page.keyboard.press('n'); await step(page, 40, { x: 0, y: 1 }); let s = await snap(page); expect(s.stalking).toBe(true); const slow = s.speed; await page.keyboard.press('n'); await step(page, 50, { x: 0, y: 1 }); s = await snap(page); expect(s.stalking).toBe(false); expect(s.speed).toBeGreaterThan(slow * 1.5);
   await behind(page, 'gazelle', 3.5); await page.keyboard.press('f'); await step(page, 1); const y = (await snap(page)).position[1]; let up = 0; for (let i = 0; i < 12 && !(s = await snap(page)).strikes; i++) { await step(page, 4); up = Math.max(up, (await snap(page)).position[1] - y); }
   expect(s.strikes, 'the pounce lands').toBeGreaterThan(0); expect(up, 'it leaves the ground').toBeGreaterThan(0.1); expect(s.wildlifeEvent).toBe('You brought down a gazelle'); await expect(page.locator('#wildlife-event')).toContainText('gazelle'); expect(s.cameraShake).toBeGreaterThan(0.2);
   await step(page, 120); await page.keyboard.press('Space'); await step(page, 6); s = await snap(page); expect(s.cameraShake, 'the roar is felt').toBeGreaterThan(0.4); await step(page, 30); s = await snap(page); expect(s.eraWildlife.filter((b: any) => b.species === 'gazelle' && b.state === 'fleeing').length, 'prey bolts').toBeGreaterThan(0); expect(s.eraWildlife.some((b: any) => b.species === 'lioness' && b.state === 'defending'), 'the pride answers').toBe(true); expect(s.wildlifeLog.join()).toContain('Pride');
@@ -400,7 +400,7 @@ test('the pride hunts for itself and fights hyenas', async ({ page }) => {
 test('bat: every echo lights the cave and its moths, and a lit moth can be caught', async ({ page }) => {
   await page.setViewportSize(DESK); await frozen(page, 'savanna-bat'); await step(page, 600, { y: 0 }); let s = await snap(page); expect(s.echo.active).toBe(false); const dark = await page.locator('#view').screenshot(), n = s.echo.pings;
   await page.keyboard.press('f'); await step(page, 20); s = await snap(page); expect(s.echo).toMatchObject({ pings: n + 1, active: true }); const r = s.echo.radius; expect(r).toBeGreaterThan(3); expect(s.echo.mothsLit).toBeGreaterThan(0); expect((await pixels(page, dark, await page.locator('#view').screenshot())).diff, 'the pulse is visible').toBeGreaterThan(2);
-  await step(page, 20); expect((await snap(page)).echo.radius, 'the front travels').toBeGreaterThan(r + 5); await step(page, 90); await page.keyboard.press('q'); expect((await snap(page)).echo.pings).toBe(n + 2); expect(await api(page, 'triggerSonar')).toBeGreaterThan(0);
+  await step(page, 20); expect((await snap(page)).echo.radius, 'the front travels').toBeGreaterThan(r + 5); await step(page, 90); await page.keyboard.press('n'); expect((await snap(page)).echo.pings).toBe(n + 2); expect(await api(page, 'triggerSonar')).toBeGreaterThan(0);
   const m = (await snap(page)).echo.nearestMoth; await api(page, 'placeAt', m[0], m[1], m[2] + 1.2, 0); s = await until(page, 'a moth caught', (s) => s.echo.mothsCaught > 0, {}, 5, 30); expect(s.fieldNotes.unlocked).toContain('bat:echo-catch');
 });
 

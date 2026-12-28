@@ -75,6 +75,9 @@ export function expose(g: Game) {
     /** Hear one voice now. */ voice(kind: string) { return g.audio.voice(kind); },
     toggleControllerMap(on?: boolean) { g.map.toggle(on); },
     seekCheckpoint(n: string) { seek(g, n); g.hold = g.review; g.target = g.findTarget(); }, freeze() { g.frozen = true; }, resume() { g.frozen = g.hold = false; g.clock.reset(); },
+    /** The current animal's three abilities and passive: names, cooldowns, what the last one did and what is in effect. */ get kit() { return g.kits.state; },
+    /** XP and rank for the current animal, and for any other. */ get mastery() { return { form: g.form, ...g.kits.mastery.of(g.form) }; }, masteryOf(f: string) { return g.kits.mastery.of(f as FormId); },
+    /** Slot 1, 2 or 3 exactly as its key would, cooldown and all. @returns whether it went off. */ useSlot(n: number) { g.dirty = 3; if (n === 2 || n === 3) return g.kits.use((n - 1) as 1 | 2); const u = g.kits.uses[0]; g.hud.bar.onUse(0); return g.kits.uses[0] > u; }, /** Earn mastery for the current animal. */ grantXp(n: number) { g.kits.earn(n); g.dirty = 3; return d.mastery; },
     step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
     /** Render the view and count NaN, infinite and negative pixels, before and after the safety pass. */ auditPixels() { return g.auditPixels(); },
     /** Size of the wild feed: off, whisper or stream. */ setFeed(z: Zoom) { g.hud.feed.set(z); }, setFeedTab(t: 'all' | 'events' | 'voices') { g.hud.feed.channel(t); }, toggleRail(on?: boolean) { g.hud.rail.toggle(on); },
@@ -87,7 +90,7 @@ export function expose(g: Game) {
     /** Be in another era at once, as its lead animal or whoever you last were there. */
     setEra(id: string) { if (!isEra(id)) return false; g.settle(); const w = ERAS[id].world; if (!isEraWorld(w)) { if (land()) d.becomeForm(g.body.form); return true; } if (g.dir.world !== w) g.arrive(w, g.eras.visited.has(w) ? g.eras.world(w).body.form ?? ERAS[id].lead : ERAS[id].lead); return true; },
     /** Send an echolocation pulse from the current body. */ triggerSonar() { const e = land(); g.settle(); if (e) { const n = e.sonar(); g.deed('ability', g.form); g.dirty = 3; return n; } if (!sea()) return 0; const n = g.reef.ability(g.body); g.deed('ability', g.form); g.dirty = 3; return n; },
-    /** The current body's own ability, as Space. */ useAbility() { g.useAbility(); g.dirty = 3; }, /** Lie low, as Q. */ stalk(on = true) { return land()?.crouch(on) ?? false; }, /** Hyenas try the pride. */ startChallenge() { return land()?.eco.challenge() ?? false; },
+    /** The current body's own ability, as Space. */ useAbility() { g.useAbility(); g.dirty = 3; }, /** Lie low, as N. */ stalk(on = true) { return land()?.crouch(on) ?? false; }, /** Hyenas try the pride. */ startChallenge() { return land()?.eco.challenge() ?? false; },
     /** Put the current era body somewhere exact. */ placeAt(x: number, y: number, z: number, yaw = 0) { const e = land(); if (!e) return false; e.body.place(x, y, z, yaw, e); e.snap(); g.target = g.findTarget(); g.dirty = 3; return true; },
     openFieldGuide(id?: string) { const f = id ? ALIAS[id] ?? (id as FormId) : g.form; if (!ALL_FORMS.includes(f)) return false; g.guide.show(f); return true; }, closeFieldGuide() { g.guide.hide(); },
     openLab() { g.lab.toggle(true); }, closeLab() { g.lab.toggle(false); }, /** Change any part of the design; unknown values are ignored. */ setLabConfig(c: GenomeInput) { return g.lab.set(c); }, dropLabCreature(era?: string) { return g.lab.drop(isEra(era) ? era : undefined); },

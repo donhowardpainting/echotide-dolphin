@@ -12,7 +12,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 button:focus-visible { outline: 2px solid var(--sol); outline-offset: 3px; border-radius: 6px; }
 button:disabled { opacity: .32; cursor: default; }
 kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: var(--deep); background: var(--foam); border-radius: 4px; padding: 4px 6px; text-shadow: none; }
-.id { position: absolute; left: var(--l); top: var(--t); }
+/* Name on the left, buttons on the right, in one row: the name gives way, so they can never meet. */
+.top { position: absolute; left: var(--l); right: var(--r); top: var(--t); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.id { position: relative; flex: 0 1 auto; min-width: 0; }
 .id h1 { font-size: 30px; font-weight: 600; letter-spacing: -.015em; line-height: 1.1; }
 .id h1.in { animation: in .6s cubic-bezier(.2, .8, .2, 1); }
 @keyframes in { from { opacity: 0; transform: translateY(8px); } }
@@ -23,7 +25,7 @@ kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: v
 .meter u { display: block; height: 100%; border-radius: 3px; background: var(--sol); transform-origin: left; transform: scaleX(var(--c, 1)); }
 .meter.ready { opacity: .62; } .meter.ready u { background: var(--bio); }
 .touch .id .meter:not(.vital), .nodash .meter:not(.vital) { display: none; }
-.tr { position: absolute; right: var(--r); top: var(--t); display: flex; align-items: center; gap: 10px; height: 40px; }
+.tr { position: relative; flex: none; display: flex; align-items: center; gap: 10px; height: 40px; }
 .tr svg, .globe svg { width: 20px; height: 20px; }
 .tray { display: contents; } .more { display: none; }
 .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--glass); display: grid; place-items: center; } .score:hover, .ic:hover, .more:hover { background: rgba(7, 30, 46, .72); }
@@ -70,8 +72,8 @@ kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: v
 .toast b { display: block; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
 .toast span { display: block; font-size: 16px; margin-top: 3px; color: var(--sand); }
 .toast.big b { font-size: 38px; color: var(--sol); }
-.hint { position: absolute; left: var(--l); max-width: calc(100vw - var(--l) - var(--r) - var(--rw) - 20px); bottom: var(--b); display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 9px 14px 9px 10px; border-radius: 14px; background: rgba(7, 30, 46, .5); font-size: 14px; opacity: 0; transition: opacity .8s; }
-.hint.on { opacity: 1; }
+.hint { max-width: 100%; display: none; flex-wrap: wrap; gap: 8px 18px; padding: 9px 14px 9px 10px; border-radius: 14px; background: rgba(7, 30, 46, .5); font-size: 14px; }
+.hint.on { display: flex; }
 .hint span { display: flex; align-items: center; gap: 7px; }
 .picking .thint, .picking .hint { opacity: 0; }
 .book { position: absolute; right: calc(var(--r) + var(--rw) + 14px); z-index: 6; top: calc(var(--t) + 54px); width: 296px; padding: 18px 20px 20px; border-radius: 12px; background: rgba(7, 30, 46, .84); text-shadow: none; display: none; }
@@ -88,7 +90,7 @@ kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: v
 .stick { margin: -56px 0 0 -56px; }
 .stick b, .rest b { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(247, 251, 249, .82); }
 .touch .rest { display: block; left: calc(var(--l) + 2px); bottom: calc(var(--b) + 6px); opacity: .55; transition: opacity .2s; }
-.touch .hint, .touch .tag kbd, .touch .globe kbd, .touch .land kbd, .touch .beacon.focus kbd { display: none; } .touch .beacon.focus { padding-left: 14px; } .touch .beacon { min-height: 44px; border-radius: 22px; }
+.touch .hint.on, .touch .tag kbd, .touch .globe kbd, .touch .land kbd, .touch .beacon.focus kbd { display: none; } .touch .beacon.focus { padding-left: 14px; } .touch .beacon { min-height: 44px; border-radius: 22px; }
 .touch .tag { padding-left: 12px; } .touch .ret { pointer-events: none !important; } /* a thumb landing here still steers; the canvas handles taps on animals */
 .busy .ret { opacity: 0; }
 /* Thumbs. One big button in the corner for what this body does best, Dash beside it, Become above it when there is someone to be. */
@@ -102,11 +104,11 @@ kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: v
 .pad .dsh { --c: 1; overflow: hidden; right: calc(var(--r) + var(--p) + 14px); bottom: var(--b); width: 72px; height: 72px; font-size: 14px; font-weight: 700; border: 0; background: rgba(7, 30, 46, .58); } .pad .dsh svg { width: 25px; height: 25px; }
 .pad .dsh::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--sol) calc(var(--c) * 1turn), rgba(247, 251, 249, .28) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); pointer-events: none; } .pad .dsh.ready::before { background: var(--bio); } .pad .dsh:not(.ready) :is(svg, span) { opacity: .6; } .nodash .pad .dsh::before { background: rgba(247, 251, 249, .4); } .nodash .pad .dsh :is(svg, span) { opacity: 1; }
 .pad .bec { right: calc(var(--r) + 4px); bottom: calc(var(--b) + var(--p) + 14px); width: 80px; height: 80px; padding: 4px; opacity: 0; visibility: hidden; transform: scale(.8); transition: opacity .18s, transform .18s; border-color: var(--sol); color: var(--sol); background: rgba(7, 30, 46, .66); font-size: 11.5px; } .pad .bec svg { width: 20px; height: 20px; } .pad .bec.on { opacity: 1; visibility: visible; transform: none; }
-.thint { position: absolute; left: var(--l); right: var(--r); bottom: calc(var(--b) + 194px); display: none; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 600; text-shadow: none; opacity: 0; transition: opacity .8s; } .touch .thint { display: flex; } .thint.on { opacity: 1; } .thint span { padding: 6px 10px; border-radius: 13px; background: rgba(7, 30, 46, .6); white-space: nowrap; } .guiding .thint { opacity: 0; }
+.thint { position: absolute; left: var(--l); right: var(--r); bottom: calc(var(--b) + 290px); display: none; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 600; text-shadow: none; opacity: 0; transition: opacity .8s; } .touch .thint { display: flex; } .thint.on { opacity: 1; } .thint span { padding: 6px 10px; border-radius: 13px; background: rgba(7, 30, 46, .6); white-space: nowrap; } .guiding .thint { opacity: 0; }
 
 /* Small screens: who you are on the left, three buttons on the right, nothing else along the top. */
 .compact { --l: max(16px, env(safe-area-inset-left)); --r: max(16px, env(safe-area-inset-right)); --t: max(14px, env(safe-area-inset-top)); --b: max(20px, env(safe-area-inset-bottom)); }
-.compact .id { max-width: calc(100vw - var(--l) - var(--r) - 176px); } .compact .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .compact .id p { font-size: 13px; gap: 9px; margin-top: 3px; white-space: nowrap; } .compact .id p span { overflow: hidden; text-overflow: ellipsis; }
+.compact .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .compact .id p { font-size: 13px; gap: 9px; margin-top: 3px; white-space: nowrap; } .compact .id p span { overflow: hidden; text-overflow: ellipsis; }
 .compact .id .meter { position: absolute; left: 0; top: 43px; margin: 0; font-size: 11.5px; line-height: 1; } .compact .meter i { width: 68px; } .compact .id .meter:not(.vital) { display: none; }
 .compact .tr { gap: 8px; height: 44px; } .compact .globe { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; } .compact .globe :is(span, kbd) { display: none; }
 .compact .more { order: 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--glass); }
