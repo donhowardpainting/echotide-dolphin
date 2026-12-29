@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { isInsect } from '../core/forms';
+import { STEEP } from '../core/Helm';
 import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
 import { REEF_C } from '../worlds/Terrain';
@@ -9,11 +10,11 @@ import { FEEL } from './Feel';
 const D = new Vector3(), SKY_R = 175;
 /** Steering shared by everything with wings: smoothed turn and pitch rates, and a wind that leans you home. */
 function steer(c: Creature, dt: number, ctl: Ctl, boost: number, level: number) {
-  const m = c.m, p = c.pos; let x = ctl.x; const dx = p.x - (REEF_C.x - 60), dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
+  const m = c.m, p = c.pos; let x = ctl.x, y = ctl.y; if (ctl.direct && c.helm.take(ctl.aim, c.yaw, c.pitch, Math.hypot(x, y) > 0.05)) { x = clamp(wrapPi(c.helm.yaw - c.yaw) * -4 / m.turn, -1, 1); y = clamp(((c.helm.pitch - c.pitch) * 5) / m.pitch, -1, 1); } const dx = p.x - (REEF_C.x - 60), dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
   if (far > SKY_R) x = lerp(x, clamp(wrapPi(Math.atan2(dx, dz) - c.yaw) * -1.4, -1, 1), smooth(SKY_R, SKY_R + 30, far));
   const K = FEEL[c.form], fast = clamp((c.speed - m.cruise) / (m.boost - m.cruise), 0, 1); c.turnV = damp(c.turnV, -x * m.turn * (1 + boost * 0.12) * (c.player ? lerp(1.08, K.hold, fast) : 1), 5, dt); c.yaw += c.turnV * dt;
-  const against = ctl.y * c.pitch < 0 ? 1 + Math.min(1.2, Math.abs(c.pitch) * 1.8) : 1; // pushing over from a climb, or pulling out of a dive, bites harder
-  c.pitV = damp(c.pitV, ctl.y * m.pitch * against, 11, dt); c.pitch = clamp(c.pitch + c.pitV * dt, -1.2, 1.0); if (Math.abs(ctl.y) < 0.05) c.pitch = damp(c.pitch, level, 1.3, dt);
+  const against = y * c.pitch < 0 ? 1 + Math.min(1.2, Math.abs(c.pitch) * 1.8) : 1; // pushing over from a climb, or pulling out of a dive, bites harder
+  c.pitV = damp(c.pitV, y * m.pitch * against, 11, dt); c.pitch = clamp(c.pitch + c.pitV * dt, ctl.direct ? -STEEP : -1.2, ctl.direct ? STEEP : 1.0); if (Math.abs(y) < 0.05) c.pitch = damp(c.pitch, level, 1.3, dt);
   c.roll = damp(c.roll, clamp(c.turnV / m.turn, -1, 1) * m.bank * (c.player ? lerp(1, K.lean, fast) : 1), c.player ? K.roll : 4, dt);
 }
 /** Keep above water and ground, easing the nose up before contact rather than bouncing off it. */
@@ -39,7 +40,7 @@ function plunge(c: Creature, e: Env, gap: number, kick: number) {
 export function flyBird(c: Creature, dt: number, ctl: Ctl, e: Env) {
   const m = c.m, p = c.pos, boost = boostOf(ctl); c.boostK = damp(c.boostK, boost, 4, dt); steer(c, dt, ctl, boost, 0.03);
   if (p.y > 58) c.pitch = damp(c.pitch, Math.min(c.pitch, -0.05), 2 * smooth(58, 74, p.y), dt);
-  const fold = ride(c, dt, e, 1), sink = -Math.sin(c.pitch), top = Math.max(5.5, lerp(m.cruise, m.boost, boost) + sink * (sink > 0 ? 15 : 4) + c.dash * 11 + fold * 7); c.speed = damp(c.speed, top, c.speed > top ? 0.55 : m.accel, dt);
+  const fold = ride(c, dt, e, 1), sink = -Math.sin(c.pitch), top = Math.max(5.5, lerp(m.cruise, m.boost, boost) * (1 - 0.5 * (ctl.slow ?? 0)) + sink * (sink > 0 ? 15 : 4) + c.dash * 11 + fold * 7); c.speed = damp(c.speed, top, c.speed > top ? 0.55 : m.accel, dt);
   c.forward(D).multiplyScalar(c.speed); c.vel.lerp(D, 1 - Math.exp(-5.5 * dt)); p.addScaledVector(c.vel, dt); plunge(c, e, 1.6, 1.15); cushion(c, dt, e, 0.5, 0.75);
   // Glide by default; the wings only work when they are needed.
   const lazy = Math.sin(e.t * 0.55 + c.id * 1.9) > 0.35 ? 0.42 : 0.045, climb = smooth(0.12, 0.5, c.pitch), tuck = smooth(0.42, 0.95, -c.pitch);
@@ -49,7 +50,7 @@ export function flyBird(c: Creature, dt: number, ctl: Ctl, e: Env) {
 export function flyInsect(c: Creature, dt: number, ctl: Ctl, e: Env) {
   const m = c.m, p = c.pos, boost = boostOf(ctl); c.boostK = damp(c.boostK, boost, 6, dt); c.tuck = damp(c.tuck, c.sit > 0 ? 1 : 0, 6, dt);
   if (c.sit > 0) { c.sit -= dt; c.speed = damp(c.speed, 0, 9, dt); c.vel.multiplyScalar(Math.exp(-9 * dt)); if (c.perch) p.lerp(c.perch, 1 - Math.exp(-7 * dt)); c.pitch = damp(c.pitch, 0.12, 5, dt); c.roll = damp(c.roll, 0, 5, dt); c.beat = damp(c.beat, 0.04, 6, dt); c.phase += dt * 3; return; }
-  steer(c, dt, ctl, boost, 0.02); const fold = ride(c, dt, e, 0.2), top = lerp(m.cruise, m.boost, boost) + c.dash * m.boost * 1.2 + fold * m.boost * 0.7; c.speed = damp(c.speed, top, c.speed > top ? (c.player ? FEEL[c.form].drag : 1.6) : m.accel, dt);
+  steer(c, dt, ctl, boost, 0.02); const fold = ride(c, dt, e, 0.2), top = lerp(m.cruise, m.boost, boost) * (1 - 0.7 * (ctl.slow ?? 0)) + c.dash * m.boost * 1.2 + fold * m.boost * 0.7; c.speed = damp(c.speed, top, c.speed > top ? (c.player ? FEEL[c.form].drag : 1.6) : m.accel, dt);
   c.forward(D).multiplyScalar(c.speed); c.vel.lerp(D, 1 - Math.exp(-9 * dt)); p.addScaledVector(c.vel, dt);
   if (c.form === 'butterfly') { p.y += Math.sin(c.phase) * 0.16 * dt; p.x += Math.sin(c.phase * 0.31 + c.id) * 0.10 * dt; } plunge(c, e, 0.2, 0.7); cushion(c, dt, e, 0.07, 0.25);
   c.beat = damp(c.beat, (c.form === 'butterfly' ? 0.92 : 0.5) * (1 - 0.75 * Math.max(c.soar, fold)), 6, dt); c.phase += dt * m.beat * (1 - 0.6 * c.soar) * (1 + 0.35 * boost + c.dash * 0.5);

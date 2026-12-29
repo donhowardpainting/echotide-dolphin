@@ -1,3 +1,5 @@
+import { settings } from './Settings';
+
 /** Distinct things a hand can feel. */
 export type Feel = 'sonar' | 'song' | 'pulse' | 'breach' | 'splash' | 'dash' | 'strike' | 'hit' | 'eat' | 'hurt' | 'trick' | 'thud' | 'morph' | 'possess'
   | 'smash' | 'forge' | 'tide' | 'quake' | 'sling' | 'supernova' | 'telegraph' | 'dodge' | 'counter' | 'nemesis' | 'reclaim' | 'rally' | 'tick'
@@ -55,7 +57,7 @@ export class Haptics {
   /** @param pad the controller in the player's hands now, or null when they are using something else. */
   constructor(private readonly pad: () => Gamepad | null) {}
   play(feel: Feel, k = 1) {
-    if (!this.pad()) return; const f = FEELS[feel], now = performance.now(); if (now < this.until && f.rank < this.rank) return; this.stop(); this.rank = f.rank; let at = 0;
+    if (!settings.vibration || !this.pad()) return; const f = FEELS[feel], now = performance.now(); if (now < this.until && f.rank < this.rank) return; this.stop(); this.rank = f.rank; let at = 0;
     for (const p of f.pulses) { at += p.after ?? 0; if (at) this.timers.push(window.setTimeout(() => this.send(feel, p, k), at)); else this.send(feel, p, k); this.until = now + at + p.ms; }
   }
   /** Drop pulses still waiting their turn. */

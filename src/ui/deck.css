@@ -26,7 +26,7 @@
 /* God mode. */
 .godly .gbar { display: flex; } .gbar { left: calc(var(--l) + var(--rw) + 90px); right: calc(var(--r) + var(--rw) + 14px); top: calc(var(--t) + 54px); width: fit-content; margin: 0 auto; gap: 3px; padding: 5px; border-radius: 16px; border-color: rgba(255, 184, 77, .48); z-index: 4; }
 .gbar button { display: grid; justify-items: center; gap: 1px; min-width: 58px; padding: 5px 4px 4px; border-radius: 11px; border: 1.5px solid transparent; font-size: 11.5px; font-weight: 600; touch-action: manipulation; transition: background .15s; } .gbar svg { width: 21px; height: 21px; color: var(--sol); } .gbar small { display: none; } .gbar .on { background: rgba(255, 184, 77, .28); color: #ffe3b0; } .gbar .at { border-color: var(--foam); }
-.gbar button:active svg { color: var(--deep); } :is(.picking, .guiding, .reading, .browsing, .labbing) :is(.gbar, .deck, .wbadge) { display: none; } .godly .god-btn { background: var(--sol); color: var(--deep); }
+.gbar button:active svg { color: var(--deep); } :is(.picking, .guiding, .reading, .browsing, .labbing) :is(.gbar, .deck, .wbadge) { display: none; }
 .railed.godly .toast { top: calc(var(--t) + 122px); } .railed.godly .trick { top: calc(var(--t) + 206px); }
 
 /* Phones. The badge is a counter beside the feed; the deck stands on the thumbs. */
