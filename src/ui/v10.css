@@ -76,3 +76,4 @@
 
 /* Ten footer buttons wrap onto two rows; columns keep the one below Resume straight under it, so D-pad Right still goes to Creature Lab. */
 @media (min-width: 640px) { #hud .xmap-go { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); } }
+@media (max-width: 639px) { #whats-new h2 { font-size: 17px; text-wrap: balance; } }

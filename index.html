@@ -17,6 +17,7 @@
       #recovery details { margin-top: 20px; font-size: 13px; opacity: .75; } #recovery code { word-break: break-word; }
       #graphics-note { position: fixed; z-index: 60; left: 50%; bottom: 14px; translate: -50% 0; display: flex; gap: 12px; align-items: center; padding: 8px 8px 8px 16px; border-radius: 999px; background: #052434e6; color: #f7fbf9; font: 14px/1.3 system-ui, sans-serif; white-space: nowrap; } #graphics-note button { font: inherit; font-weight: 600; padding: 7px 13px; border: 0; border-radius: 999px; background: #f7fbf9; color: #0b4b64; cursor: pointer; }
       .gl-lost::after { content: 'Restoring graphics…'; position: fixed; left: 50%; top: 45%; translate: -50% 0; padding: 10px 20px; border-radius: 999px; background: #052434e6; color: #f7fbf9; font: 16px system-ui, sans-serif; }
+          @media (max-width: 480px) { #graphics-note { width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; white-space: normal; } }
     </style>
     <script>
       /* The recovery screen. Plain script, kept in the page itself, so it still works when the game's own files do not load. */
