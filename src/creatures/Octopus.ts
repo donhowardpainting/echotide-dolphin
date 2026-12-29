@@ -12,7 +12,7 @@ const N = new Vector3(), UP = new Vector3(0, 1, 0), Q = 0.22;
 export function grips(c: Creature, dt: number, w: Wish, boost: boolean, e: Env) {
   const up = w.pitch > 0.3 && w.go > 0.2, away = up || c.burst.active || (boost && w.go > 0.1); c.loose += dt;
   if (c.gripping) { if (away) { c.gripping = false; c.loose = 0; c.pitch = 0.3; c.vel.y = Math.max(c.vel.y, 1.1); } }
-  else if (!away && c.loose > 0.45 && c.pos.y - e.ground(c.pos.x, c.pos.z) - REST < 0.22) { c.gripping = true; c.pitch = 0; c.pitV = 0; }
+  else if (!away && c.loose > 0.45 && c.pos.y - e.ground(c.pos.x, c.pos.z) - REST < (c.player ? 0.32 : 0.22)) { c.gripping = true; c.pitch = 0; c.pitV = 0; }
   return c.gripping;
 }
 

@@ -55,7 +55,7 @@ export class Controls {
     const k = kitOf(g.form), kit = k && { two: k.slots[1].name, three: k.slots[2].name }; const s = g.sandbox.scale; if (s) { const x = s === 'atom' ? 'smash' : 'use power'; return { move: s === 'atom' ? 'steer the electron' : s === 'star' ? 'move the well' : F.move, look: null, a: s === 'atom' ? 'magnetic pulse' : ab, b: null, x, lt: s === 'planet' ? 'pull the Moon' : s === 'atom' ? 'magnetic pulse' : ab, rt: s === 'planet' ? 'push the Moon' : s === 'atom' ? 'speed, smash' : 'faster', become: false, kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger' }; }
     return {
       move: F.move, look: M === 'cosmos' ? null : M === 'swim' ? 'aim' : 'look', a: M === 'cosmos' ? ab : leaps ? 'breach, then flip' : M === 'walk' ? (hops ? 'jump' : 'charge') : M === 'air' ? 'burst, hold to climb' : 'burst, hold to rise',
-      b: M === 'swim' ? 'dive' : M === 'air' ? 'descend' : era ? 'stalk low' : null, x: bite ? `${bite.toLowerCase()} + ${ab}` : sea ? `dash + ${ab}` : ab, lt: M === 'cosmos' ? ab : `${ab}, hold to rally`, rt: M === 'cosmos' ? 'faster' : 'speed, dash', become: M !== 'cosmos', kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger',
+      b: M === 'swim' ? 'dive' : M === 'air' ? 'descend' : era ? 'stalk low' : g.form === 'crab' ? 'burrow in sand' : null, x: bite ? `${bite.toLowerCase()} + ${ab}` : sea ? `dash + ${ab}` : ab, lt: M === 'cosmos' ? ab : `${ab}, hold to rally`, rt: M === 'cosmos' ? 'faster' : 'speed, dash', become: M !== 'cosmos', kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger',
     };
   }
 }

@@ -24,6 +24,8 @@ const WATERS: Record<BiomeId, Bed> = {
   wreck: { noise: [235, 0.6, 0.32],  drone: [[55, 65.4, 98, 130.8], 0.07, 290, 'sawtooth'] },
 };
 const bedOf = (f: AudioFrame) => (f.world === 'ocean' && f.biome ? WATERS[f.biome] : BEDS[f.world]);
+/** Sounds for the way an animal moves. */
+export type Cue = 'swell' | 'ride' | 'coast' | 'jet' | 'shimmer' | 'breath' | 'burrow' | 'ambush' | 'thermal' | 'dive' | 'plunge' | 'pounce' | 'rustle' | 'ping';
 export type EraVoice = 'roar' | 'sonar' | 'thud' | 'step' | 'bite' | 'pack' | 'growl' | 'dash' | 'splash' | 'spent' | 'eat' | 'swoop';
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], hz = (b: number, s: number) => b * Math.pow(2, s / 12), rand = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -208,6 +210,25 @@ export class AudioEngine {
       case 'swoop': this.voice('pteranodon', g * 0.8); this.hiss(260, 1900, 0.6, 0.55 * g, { atk: 0.25, q: 0.7, dry: true }); this.hiss(1900, 380, 0.9, 0.4 * g, { at: 0.5, q: 0.7, dry: true }); break;
       case 'dash': this.hiss(420 / b, 2200 / b, 0.22, 0.4 * g, { atk: 0.04, q: 0.8, dry: true }); if (species !== 'bat' && species !== 'pteranodon') this.tone(130 / b, 48, 0.2, 0.4 * g, { atk: 0.006, dry: true }); break;
       case 'splash': this.splash(8 * g, false, size); break; case 'spent': this.spent(); break; case 'thud': this.thud(size, g); break;
+    }
+  }
+  /** Movement, heard. `k` is how much of it, 0..1.5; most are quiet enough to be felt rather than noticed, and all are silent until there is a context. */
+  cue(kind: Cue, k = 1) {
+    switch (kind) {
+      case 'swell': { const n = Math.max(0, Math.min(4, Math.round(k * 3))), r = hz(196, PENTA[n]); [0, 7, 12, 16].forEach((s, i) => this.tone(hz(r, s), hz(r, s) * 1.003, 1.5 + i * 0.12, 0.032 * Math.min(1.2, 0.6 + k * 0.4), { at: i * 0.05, type: 'triangle', atk: 0.28, wet: 0.9, ui: true })); this.bell(hz(r, 24), 0.022 * k, 0.24); break; }
+      case 'ride': this.hiss(900, 3600, 0.9, 0.16 * k, { atk: 0.4, q: 0.9 }); [0, 4, 7].forEach((s, i) => this.bell(hz(784, s), 0.018 * k, i * 0.08)); break;
+      case 'coast': this.hiss(1500, 260, 1.5, 0.20 * k, { atk: 0.16, q: 0.6 }); break;
+      case 'jet': this.hiss(420, 3000, 0.13, 0.6 * k, { atk: 0.015, q: 0.7, dry: true }); this.hiss(2200, 240, 0.5, 0.3 * k, { at: 0.1, q: 0.6, dry: true }); this.tone(210, 64, 0.2, 0.34 * k, { atk: 0.005, dry: true }); break;
+      case 'shimmer': [0, 5, 9, 14].forEach((s, i) => this.tone(hz(988, s), hz(988, s) * 0.97, 0.5, 0.016 * k, { at: i * 0.045, atk: 0.06, wet: 1, ui: true })); break;
+      case 'breath': this.hiss(1100, 2600, 0.34, 0.34 * k, { atk: 0.05, q: 0.7, dry: true }); this.hiss(1900, 700, 0.6, 0.20 * k, { at: 0.4, atk: 0.2, q: 0.8, dry: true }); for (let i = 0; i < 6; i++) { const f = rand(320, 760); this.tone(f, f * 1.7, 0.08, 0.07 * k, { at: 0.1 + i * 0.07, dry: true }); } break;
+      case 'burrow': for (let i = 0; i < 9; i++) this.hiss(rand(1400, 3400), rand(500, 900), 0.05, 0.30 * k, { at: i * 0.035, q: 1.6, dry: true }); this.hiss(700, 180, 0.45, 0.3 * k, { type: 'lowpass', atk: 0.05, dry: true }); break;
+      case 'ambush': this.hiss(500, 4200, 0.12, 0.5 * k, { atk: 0.008, q: 0.8, dry: true }); this.tone(180, 420, 0.09, 0.16 * k, { type: 'triangle', atk: 0.004, dry: true }); for (let i = 0; i < 5; i++) this.hiss(rand(2400, 4600), 1500, 0.02, 0.3 * k, { at: 0.05 + i * 0.03, q: 3, dry: true }); break;
+      case 'thermal': this.hiss(260, 900, 2.2, 0.26 * k, { atk: 0.9, q: 0.8, dry: true }); [0, 7, 14].forEach((s, i) => this.tone(hz(220, s), hz(220, s) * 1.01, 2, 0.022 * k, { at: i * 0.14, atk: 0.7, wet: 0.9, ui: true })); break;
+      case 'dive': this.hiss(420, 3000, 0.95, 0.34 * k, { atk: 0.6, q: 1.1, dry: true }); break;
+      case 'plunge': this.hiss(5200, 500, 0.3, 0.55 * k, { atk: 0.003, q: 0.4, dry: true }); this.tone(130, 44, 0.4, 0.5 * k, { atk: 0.004, dry: true }); this.hiss(500, 2400, 0.7, 0.26 * k, { at: 0.18, atk: 0.25, q: 0.8, dry: true }); break;
+      case 'pounce': this.hiss(240, 2100, 0.26, 0.5 * k, { atk: 0.05, q: 0.7, dry: true }); this.tone(110, 46, 0.24, 0.5 * k, { atk: 0.005, dry: true }); break;
+      case 'rustle': this.hiss(2600, 1700, 0.5, 0.07 * k, { atk: 0.2, q: 1.2, dry: true }); break;
+      case 'ping': this.tone(3100, 2300, 0.16, 0.035 * k, { atk: 0.003, wet: 1.1, dry: true }); break;
     }
   }
   /** Not recharged yet. */

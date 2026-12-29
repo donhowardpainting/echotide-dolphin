@@ -60,6 +60,13 @@ export function expose(g: Game) {
     /** The controller: who is connected, which device the prompts are for, the sticks after their dead zones, and what has been felt. */
     get gamepad() { const p = g.input.pad; return { connected: p.connected, id: p.now?.id ?? null, index: p.now?.index ?? null, mapping: p.now?.mapping ?? null, name: p.name || null, device: p.device, move: { ...p.left }, look: { ...p.right }, thrust: p.thrust, lift: p.lift, pressed: p.down.flatMap((d, i) => (d ? [i] : [])), mapOpen: g.map.open, rumbles: g.haptics.log.map((r) => ({ ...r })), lastRumble: g.haptics.log.at(-1) ?? null }; },
 
+    /** How the body is moving, read only: the verb is what it is doing with itself in a word. */
+    get movement() {
+      const living = sea() || !!land(), b = g.me, c = land() ? null : g.body; if (!living) return null; const round = (v: number) => +v.toFixed(4);
+      return { speed: round(b.speed), /** Flat out as it is now: a surge, a wave or a fall can lend more than its own muscles. */ maxSpeed: round(Math.max(b.reach, b.speed)), bank: round(b.roll), turnRate: round(b.turnV), verb: b.verb, stealth: b.stealth, burrowed: c?.burrowed ?? false, soaring: b.soaring, diving: b.diving, fov: round(eye().fov), lift: round((land() ?? g.reef.thermals).lift(b.pos)), ride: round(c?.ride ?? 0), camouflage: round(c?.hush ?? 0), freshBreath: round(c?.fresh ?? 0), leapChain: c?.porps ?? 0, slowmo: g.sandbox.savouring, dips: g.sandbox.dips };
+    },
+    /** Slow motion on epic moments, on or off. */ setCinematic(on = true) { g.sandbox.cinematic = on; return on; },
+
     // ---- version 7: the scales wired together, combat, bonds, the dark, and God mode
     /** The state every scale shares: what has been forged and done, how far each effect has eased in, and what that lends the living. */
     get worldState() { return { forged: { ...world.forged }, moon: world.moon, hurricane: world.hurricane, climate: world.climate, rifts: world.rifts, meteors: world.meteors, flares: world.flares, supernovas: world.supernovas, cosmicRain: world.rain, gold: world.gold, rogueTides: world.rogue || world.moon > 0.5, charged: world.charged, effects: world.effects.map((e) => ({ ...e })), fx: { ...world.fx }, swell: world.swell, speed: world.speed, recharge: world.recharge, sonar: world.sonar, leap: world.leap, grow: world.grow }; },

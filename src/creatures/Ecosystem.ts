@@ -71,7 +71,7 @@ export class Ecosystem {
   constructor(readonly home: Habitat, private seed: number, readonly on: WildHooks) { this.rnd = rng(seed ^ 0xec0); this.pod = new PodDefense(this); this.ring = new PodHunt(this); }
 
   reset() {
-    this.rnd = rng(this.seed ^ 0xec0); this.event = null; this.log.length = 0; this.seen.clear(); this.told.clear(); this.hit.clear(); this.now = this.tick = this.spooked = 0; this.gap = 11; this.hunts = { started: 0, caught: 0, escaped: 0 }; this.strikes = this.hits = this.eaten = 0; this.pod.stop(); this.ring.stop(); this.event = null; this.log.length = 0; this.told.clear(); this.crowd = 0; this.truce = 6; this.homes.clear();
+    this.rnd = rng(this.seed ^ 0xec0); this.event = null; this.log.length = 0; this.seen.clear(); this.told.clear(); this.hit.clear(); this.now = this.tick = this.spooked = 0; this.gap = 11; this.hunts = { started: 0, caught: 0, escaped: 0 }; this.strikes = this.hits = this.eaten = 0; this.pod.stop(); this.ring.stop(); this.event = null; this.log.length = 0; this.told.clear(); this.crowd = 0; this.truce = 6; this.homes.clear(); this.flock.clear();
     for (const c of this.home.creatures) { c.mind.reset(8 + this.rnd() * 34); this.homes.set(c, c.anchor.clone()); }
   }
   /** The player moves from one body to another: neither keeps an old grudge. */
@@ -109,7 +109,7 @@ export class Ecosystem {
           if (m.hunger < 0 && this.gap < 0 && this.rnd() < dt * 0.3 && this.mayHunt(c)) this.choose(c);
       }
     }
-    this.trespass(dt, player); this.pod.step(dt, player); this.ring.step(dt, player); this.herd(player);
+    this.trespass(dt, player); this.pod.step(dt, player); this.ring.step(dt, player); this.herd(player); if (this.flock.size) this.disperse(dt);
   }
 
   // ------------------------------------------------------------ hunting
@@ -182,6 +182,12 @@ export class Ecosystem {
   }
   /** A roar or alarm from the player: whatever is not brave leaves. @returns how many. */
   startle(by: Creature, reach: number) { let n = 0; for (const c of this.home.creatures) { const nerve = NERVE[c.form]; if (nerve === undefined || c === by || c.yours || c.away > 0 || CUSTOM.threat < nerve - 18 || c.pos.distanceTo(by.pos) > reach) continue; this.bolt(c, by, 4 + this.rnd() * 2); n++; } if (n) this.say('The reef empties at your roar', 'escape', null); return n; }
+  /** The player has leapt: its own kind catch the mood and go up too, and whatever school it came down on bursts apart. */
+  frolic(by: Creature) { let n = 0; for (const c of this.home.creatures) if (c !== by && c.form === by.form && c.form === 'dolphin' && c.away <= 0 && !c.air && !c.mind.urge && c.leapT > 0 && c.pos.distanceTo(by.pos) < 32) c.leapT = 0.15 + 0.5 * n++; const S = this.home.school; if (S.centre.distanceTo(by.pos) < 7 + by.size) S.scatter(by.vel); return n; }
+  private readonly flock = new Map<Creature, number>();
+  /** Something enormous has come out of the sea: every seabird in sight goes to turn over the place for a while, then home. */
+  wheel(at: Vector3) { for (const c of this.home.creatures) if (c.form === 'bird' && !c.player && c.away <= 0 && !c.follow && !c.mind.urge && c.pos.distanceTo(at) < 130) { c.anchor.set(at.x, 0, at.z); this.flock.set(c, 16 + this.rnd() * 6); if (c.leapT < 0) c.leapT = 10; } }
+  private disperse(dt: number) { for (const [c, t] of this.flock) { if (t - dt > 0 && !c.player && !c.follow) { this.flock.set(c, t - dt); continue; } this.flock.delete(c); const h = this.homes.get(c); if (h && !c.player && !c.follow && !c.yours) c.anchor.copy(h); } }
   private fears(c: Creature, p: Creature) { if (c.flyer || c.yours || c.podId || isHunter(c.form) || c.form === 'whale') return false; return DIET[p.form]?.[c.form] !== undefined || isHunter(p.form); }
   /** Run for it, each in its own way. */
   bolt(c: Creature, foe: Creature, sec: number) {
