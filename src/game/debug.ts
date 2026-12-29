@@ -73,7 +73,7 @@ export function expose(g: Game) {
     /** How the body is moving, read only: the verb is what it is doing with itself in a word. */
     get movement() {
       const living = sea() || !!land(), b = g.me, c = land() ? null : g.body; if (!living) return null; const round = (v: number) => +v.toFixed(4);
-      return { speed: round(b.speed), /** Flat out as it is now: a surge, a wave or a fall can lend more than its own muscles. */ maxSpeed: round(Math.max(b.reach, b.speed)), bank: round(b.roll), turnRate: round(b.turnV), verb: b.verb, stealth: b.stealth, burrowed: c?.burrowed ?? false, soaring: b.soaring, diving: b.diving, fov: round(eye().fov), lift: round((land() ?? g.reef.thermals).lift(b.pos)), ride: round(c?.ride ?? 0), camouflage: round(c?.hush ?? 0), freshBreath: round(c?.fresh ?? 0), leapChain: c?.porps ?? 0, slowmo: g.sandbox.savouring, dips: g.sandbox.dips };
+      return { speed: round(b.speed), /** Flat out as it is now: a surge, a wave or a fall can lend more than its own muscles. */ maxSpeed: round(Math.max(b.reach, b.speed)), bank: round(b.roll), turnRate: round(b.turnV), verb: b.verb, stealth: b.stealth, burrowed: c?.burrowed ?? false, soaring: b.soaring, diving: b.diving, fov: round(eye().fov), /** Metres from the body to the camera, along its arm. */ back: round(eye().back.x), lift: round((land() ?? g.reef.thermals).lift(b.pos)), ride: round(c?.ride ?? 0), camouflage: round(c?.hush ?? 0), freshBreath: round(c?.fresh ?? 0), leapChain: c?.porps ?? 0, slowmo: g.sandbox.savouring, dips: g.sandbox.dips };
     },
     /** Slow motion on epic moments, on or off. */ setCinematic(on = true) { g.sandbox.cinematic = on; return on; },
 

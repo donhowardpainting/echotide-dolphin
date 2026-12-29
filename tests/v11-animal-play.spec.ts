@@ -27,7 +27,7 @@ const frames = async (p: Page, n = 2) => {
 };
 
 const CHROME = [
-  '.id', '.globe', '#lab-btn', '.score', '[data-k=mute]', '.god-btn', '.pad-btn', '.more',
+  '.id', '#menu-btn',
   '.rail-pill', '#scale-rail', '.gbar', '.wbadge', '#biome-badge',
   '.crest [data-c=cam]', '.crest [data-c=cup]', '.crest [data-c=log]', '#activity-pill', '.crest .ver',
   '#boss-bar', '.hint', '.thint span:first-child', '.thint span:last-child',

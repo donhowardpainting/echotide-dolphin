@@ -1,6 +1,7 @@
 import { Vector3, type Scene } from 'three';
 import { isInsect, type FormId, type WorldId } from '../core/forms';
 import { clamp } from '../core/math';
+import { keyFor } from '../core/Settings';
 import { world } from '../core/WorldState';
 import type { Creature } from '../creatures/Creature';
 import { isHunter } from '../creatures/Ecosystem';
@@ -60,7 +61,7 @@ export class Combat implements Guard<Body> {
   private perfect(by: Body) {
     const g = this.g, me = g.me; this.dodges++; this.window = 0; this.wait = 0.2; this.safe = 1; this.threats.delete(by); by.stun = Math.max(by.stun, 1.9); by.biting = 0; by.speed *= 0.4; if (isBeast(by)) { by.wits.become('defending'); by.wits.wound = 3.2; by.wits.left = Math.max(by.wits.left, 9); } else { by.mind.become('defending'); by.mind.wound = 3.2; by.mind.left = Math.max(by.mind.left, 9); }
     D.copy(me.pos).sub(by.pos); P.set(-D.z, 0, D.x).normalize(); if (P.dot(me.vel) < 0) P.negate(); me.jolt.addScaledVector(P, 5 + me.size * 0.6); this.opening = { who: by, left: OPENING }; g.sandbox.freeze(0.12, 0.85); this.shake(1.1); this.burst(P.copy(me.pos).lerp(by.pos, 0.35), Math.min(9, 2.4 + by.size * 0.5), '#6CF6FF'); g.feel('dodge'); g.audio.dodge(); g.journal.add(120); g.kits.earn(14);
-    const pad = g.input.pad.active; g.hud.trick('Perfect dodge', g.input.touchMode && !pad ? 'Strike back, or become it' : pad ? 'X to counter, Y to become it' : 'Click to counter, P to become it', g.hold || g.frozen);
+    const pad = g.input.pad.active; g.hud.trick('Perfect dodge', g.input.touchMode && !pad ? 'Strike back, or become it' : pad ? 'X to counter, Y to become it' : `Click to counter, ${keyFor('become')} to become it`, g.hold || g.frozen);
   }
   /** Spend the opening on a blow. @returns false if there is none. */
   counter() {
