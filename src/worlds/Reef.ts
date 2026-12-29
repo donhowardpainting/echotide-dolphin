@@ -1,3 +1,4 @@
+import { setFurDetail } from '../creatures/lod';
 import { DepthTexture, DoubleSide, Group, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, type Mesh, type WebGLRenderer } from 'three';
 import { Creature, type Env } from '../creatures/Creature';
 import { Ecosystem, type Habitat, type WildHooks } from '../creatures/Ecosystem';
@@ -51,7 +52,7 @@ export class Reef implements Habitat {
   readonly env: Env; readonly eco: Ecosystem; readonly elements: Elements; /** Kelp canyon, glowing abyss and shipwreck trench, beyond the edges of the reef. */ readonly biomes: Biomes; private statics = new Group(); private bg: Mesh; private drift: Drift; private shadowRT: WebGLRenderTarget; above = 0; t = 0; private rnd; energyT = 0;
 
   constructor(private r: WebGLRenderer, readonly seed: number, country: Country, q: { detail: number; shadow: number }, on: Pick<Env, 'landed' | 'thread' | 'trick'> & { splash(c: Creature, v: number, out: boolean): void; dashed(c: Creature): void; moment(c: Creature, k: Moment, power: number): void; wild: WildHooks }) {
-    this.country = country; const s = this.scene, root = new Group(); s.add(this.statics, root); this.statics.add(this.ter.mesh); this.flora = new Flora(root, this.statics, this.ter, seed, q.detail); this.ter.dig(); this.rnd = rng(seed); this.island = new Island(root, this.statics, this.ter, this.flora, seed, q.detail);
+    setFurDetail(q.detail); this.country = country; const s = this.scene, root = new Group(); s.add(this.statics, root); this.statics.add(this.ter.mesh); this.flora = new Flora(root, this.statics, this.ter, seed, q.detail); this.ter.dig(); this.rnd = rng(seed); this.island = new Island(root, this.statics, this.ter, this.flora, seed, q.detail);
     this.fx = new Particles(s); this.rings = new Rings(s); this.streaks = new Streaks(s); this.school = new School(s, 280, seed); this.jellies = new Jellies(s, 11, seed); this.thermals = new Thermals(s, AIR.map((c) => [...c] as Column));
     this.env = { t: 0, view: { yaw: 0, pitch: 0 }, dashed: (c) => { this.dashed(c); on.dashed(c); }, ter: this.ter, flora: this.flora, rnd: () => this.rnd(), landed: on.landed, thread: on.thread, trick: (c, id) => { this.fling(c, 48); on.trick(c, id); }, surf: (x, z) => this.ter.surf(x, z, this.t), ground: (x, z) => this.groundAt(x, z), perches: () => this.island.perches, splash: (c, v, out) => { this.splash(c, v, out); on.splash(c, v, out); }, lift: (p) => this.thermals.lift(p), wake: (c) => this.bow(c), moment: (c, k, p) => { this.moment(c, k, p); on.moment(c, k, p); } };
     const most = (f: OceanForm) => Math.max(FAUNA[f], ...Object.values(COUNTRIES).map((c) => c.fauna[f] ?? 0));

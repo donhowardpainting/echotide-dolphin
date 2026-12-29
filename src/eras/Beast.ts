@@ -60,7 +60,7 @@ export class Beast {
   readonly pos = new Vector3(); readonly vel = new Vector3(); yaw = 0; pitch = 0; roll = 0; speed = 0; turnV = 0; pitV = 0; phase: number; vy = 0; grounded = true; /** Seconds left of a folded-wing fall. */ swoop = 0;
   crouch = 0; /** Asked to stay low. */ low = false; gallop = 0; stretch = 0; beat = 0.4; tuck = 0; act = 0; bite = 0; biting = 0; glow = 0; boostK = 0; dash = 0; carry = 0; aloft = 0; private step2 = 0; private under = 0;
   player = false; yours = false; away = 0; stun = 0; vigor = 1; readonly jolt = new Vector3(); readonly wits = new Wits(); readonly home = new Vector3(); orbit = 8; depth = 4; readonly slot = new Vector3(); scale = 1; quarry: Beast | null = null;
-  /** 0..1 folded into a dive; seconds of the climb out of one; seconds of a pounce still in the air; seconds of standing stock still, because something is out there. */ stoop = 0; pull = 0; leaping = 0; alert = 0; /** 0..1 carried by warm air. */ soar = 0; private readonly style: Style;
+  /** 0..1 folded into a dive; seconds of the climb out of one; seconds of a pounce still in the air; seconds of standing stock still, because something is out there. */ stoop = 0; pull = 0; leaping = 0; alert = 0; /** 0..1 carried by warm air. */ soar = 0; private readonly style: Style; private readonly lag = new Vector3(); private readonly lagV = new Vector3(); private wasV = 0; private wasY = 0;
   readonly burst: Dash; readonly skin: BeastSkin; private whim = 0; private wx = 0;
 
   constructor(readonly species: Species, readonly m: Build, readonly id: number, rnd: Rng, model?: Model, scale = 1) {
@@ -71,7 +71,7 @@ export class Beast {
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   mouth(o: Vector3) { this.forward(o); return o.multiplyScalar(this.size * (this.flyer ? 0.2 : 0.40)).add(this.pos); }
   facing(q: Vector3) { this.forward(D); S.copy(q).sub(this.pos); return S.dot(D) / Math.max(0.01, S.length()); }
-  place(x: number, y: number, z: number, yaw: number, e: Place) { this.pos.set(x, this.m.gait === 'ground' ? e.ground(x, z) + this.m.stand : y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = this.vy = this.stretch = this.gallop = this.crouch = this.swoop = this.stun = this.bite = this.biting = this.aloft = this.dash = this.carry = this.stoop = this.pull = this.leaping = this.alert = this.soar = 0; this.low = false; this.grounded = true; this.jolt.set(0, 0, 0); this.burst.clear(); this.speed = this.m.gait === 'ground' ? 0 : this.m.walk; this.forward(this.vel).multiplyScalar(this.speed); return this; }
+  place(x: number, y: number, z: number, yaw: number, e: Place) { this.pos.set(x, this.m.gait === 'ground' ? e.ground(x, z) + this.m.stand : y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = this.vy = this.stretch = this.gallop = this.crouch = this.swoop = this.stun = this.bite = this.biting = this.aloft = this.dash = this.carry = this.stoop = this.pull = this.leaping = this.alert = this.soar = this.wasV = this.wasY = 0; this.lag.set(0, 0, 0); this.lagV.set(0, 0, 0); this.low = false; this.grounded = true; this.jolt.set(0, 0, 0); this.burst.clear(); this.speed = this.m.gait === 'ground' ? 0 : this.m.walk; this.forward(this.vel).multiplyScalar(this.speed); return this; }
 
   get stealth() { return this.crouch > 0.5 && this.leaping <= 0; } get soaring() { return this.soar > 0.5; } get diving() { return this.stoop > 0.5; }
   get reach() { return this.burst.active ? Math.max(this.m.burst, this.m.run) : this.m.run; }
@@ -144,7 +144,17 @@ export class Beast {
   }
   get course() { return Math.hypot(this.vel.x, this.vel.z) > 0.05 ? Math.atan2(-this.vel.x, -this.vel.z) : this.yaw; }
 
+  /** Loose hair is hung on springs: it swings wide in a turn, streams back at speed, lifts as the body drops and stands up in a roar. */
+  private sway(dt: number) {
+    if (dt <= 0) return; const m = this.m, h = Math.min(dt, 1 / 30), push = clamp((this.speed - this.wasV) / dt / 30, -1, 1), climb = this.grounded ? 0 : this.vy, jerk = clamp((climb - this.wasY) / dt / 60, -1, 1); this.wasV = this.speed; this.wasY = climb;
+    const run = clamp(this.speed / m.run, 0, 1.4), bob = this.grounded ? Math.sin(this.phase * 2 - 0.9) * (0.05 + 0.16 * this.gallop) * Math.min(1, this.speed / Math.max(0.6, m.walk)) : 0;
+    D.set(clamp(this.turnV / m.turn, -1.2, 1.2) * (0.22 + 0.25 * run), bob - clamp(climb * 0.09, -0.45, 0.45) - jerk * 0.4, 0.42 * run * run + push * 0.5); const L = this.lag, V = this.lagV;
+    V.x += ((D.x - L.x) * 95 - V.x * 9) * h; V.y += ((D.y - L.y) * 150 - V.y * 11) * h; V.z += ((D.z - L.z) * 80 - V.z * 9) * h; L.addScaledVector(V, h); L.clampScalar(-1.1, 1.1);
+    const w = this.skin.sway; w.set(L.x, L.y, L.z, damp(w.w, this.act * 0.62 + this.bite * 0.14 + (this.stun > 0 ? 0.2 : 0), 9, dt));
+  }
+
   pose(dt: number) {
+    this.sway(dt);
     const o = this.skin.mesh, s = this.skin, m = this.m, water = m.gait === 'swim'; o.visible = this.away <= 0; o.position.copy(this.pos); o.position.y -= this.crouch * m.stand * 0.20; if (this.grown !== 1 || o.scale.x !== this.scale) { o.scale.setScalar(this.scale * this.grown); if (m.gait === 'ground') o.position.y += m.stand * this.scale * (this.grown - 1); } o.rotation.set(this.pitch, this.yaw, this.roll); this.step2 = damp(this.step2, clamp(this.turnV / m.turn, -1.3, 1.3), 5, dt); const k = clamp((this.speed - m.walk) / (m.run - m.walk), 0, 1.4);
     s.swim.set(this.phase, water ? 0.048 + 0.045 * k + 0.02 * this.bite : 0, this.step2 + Math.sin(this.phase * 2.3) * this.bite * 0.35 * Number(water), m.gait === 'air' ? this.beat : water ? 0.16 : this.flyer ? 0.3 : 0.05); const breath = 0.05 + 0.04 * Math.sin(this.phase * 0.3 + this.id); s.act.set(this.act, clamp(Math.max(this.act * 1.15, this.biting > 0 ? 0.45 + 0.75 * Math.abs(Math.sin(this.biting * 9)) : 0, this.bite * 0.9) + breath, 0, 1.2), this.glow, this.crouch);
     const gait = m.gait === 'ground' ? clamp(this.speed / Math.max(0.6, m.walk), 0, 1) : water ? 0.35 : 0; s.dir.set(damp(s.dir.x, this.grounded ? gait : gait * 0.3, 8, dt), this.stretch, this.gallop, m.gait === 'air' ? this.tuck : m.gait === 'ground' ? 1.15 : water ? 0.35 : 0);
