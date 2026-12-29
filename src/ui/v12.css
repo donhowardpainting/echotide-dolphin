@@ -9,7 +9,7 @@
 
 /* What the controls do, on whatever you are using. */
 #hud #controls-bar { gap: 6px 13px; padding: 7px 12px 7px 9px; font-size: 13.5px; text-shadow: none; transition: opacity .6s; } #controls-bar span { gap: 5px; white-space: nowrap; } #controls-bar span:has(kbd + kbd) { gap: 3px; } #controls-bar span kbd:last-of-type { margin-right: 2px; } #controls-bar.calm { opacity: .72; } .compact #controls-bar { justify-content: center; }
-.kit-key { display: flex; align-items: center; gap: 4px; } .kit-key small { display: none; font-size: 11px; font-weight: 700; opacity: .85; } .xbox .kit-key small { display: inline; } .compact .kit-key small { display: none; }
+.kit-key { display: flex; align-items: center; gap: 4px; } .kit-key small { display: none; font-size: 11px; font-weight: 700; opacity: .85; } .xbox .kit-key small { display: inline; } #hud.compact .kit-key { position: absolute; right: 5px; top: 5px; flex-direction: column; gap: 1px; } #hud.compact .kit-key kbd { position: static; } .compact .kit-key small { font-size: 10px; line-height: 1.1; }
 
 /* The goal tracker. */
 #hud .feat { row-gap: 1px; height: auto; min-height: 44px; padding-block: 6px 8px; } .feat-way { grid-column: 1 / -1; display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; align-items: center; gap: 0 9px; margin-top: 4px; padding-top: 5px; border-top: 1px solid rgba(191, 246, 255, .14); } #hud .feat .feat-way svg { width: 15px; height: 15px; color: var(--sol); stroke-width: 2.6; } #hud .feat .feat-way b { font-size: 12.5px; font-weight: 600; } #hud .feat .feat-way em { font-size: 12.5px; color: var(--bio); } #hud .feat.near .feat-way em { color: var(--sol); } .feat.found .feat-way i { visibility: hidden; }

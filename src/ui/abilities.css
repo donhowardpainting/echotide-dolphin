@@ -19,7 +19,7 @@
 .counting .kit-art { opacity: .16; } .cooling > b { opacity: .7; }
 .kit-slot b { align-self: end; max-width: 100%; font-size: 13.5px; font-weight: 700; line-height: 1.12; } .kit-slot kbd { font-size: 11px; padding: 3px 5px; }
 .kit-slot.live { border-color: var(--bio); box-shadow: 0 0 0 1px var(--bio), 0 0 18px rgba(108, 246, 255, .42); }
-.busy .kit { opacity: .55; } :is(.picking, .reading, .browsing) .kit { visibility: hidden; } .guiding .hint { display: none !important; }
+.busy .kit { opacity: .55; } :is(.picking, .reading, .browsing) :is(.kit, .hint, .thint) { visibility: hidden; } .guiding .hint { display: none !important; }
 
 
 /* Too narrow for two columns: one above the other. */
