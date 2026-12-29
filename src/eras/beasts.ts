@@ -2,6 +2,7 @@ import type { BufferGeometry } from 'three';
 import { noise3, rng } from '../core/math';
 import { mirror, type Section, type Station, type V3 } from '../creatures/Geo';
 import type { Bones, CoatLook } from './beastSkin';
+import { lion } from './lion';
 import { COAT, EYEBALL, HAIR, HARD, hex, JAW, LIMB, mix, mottle, scaled, Sculpt, SKIN, TRUNK, WING, type RGB } from './Sculpt';
 
 export interface Model { geo: BufferGeometry; bones: Bones; look: CoatLook; /** Reference length the shader works in. */ unit: number }
@@ -11,29 +12,6 @@ const sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min
 /** Hair grown out of a sheath of points: thousands of fine tapered locks read as fur at any distance. */
 function locks(g: Sculpt, n: number, seed: number, root: (R: () => number) => { p: V3; d: V3; len: number; r: number }) {
   const R = rng(seed); for (let i = 0; i < n; i++) { const { p, d, len, r } = root(R), k = (t: number, drop: number): V3 => [p[0] + d[0] * len * t, p[1] + d[1] * len * t - drop * len, p[2] + d[2] * len * t]; g.tube([p, k(0.4, 0.02), k(0.75, 0.09), k(1, 0.2)], [r * 0.8, r, r * 0.62, r * 0.08], 4, T0, 1); }
-}
-
-// ------------------------------------------------------------------ lion: 2.5 m, shoulder 1.05 m. Origin at the chest line, feet 0.8 below
-function lion(maned: boolean): Model {
-  const g = new Sculpt(), gold = hex('#C8924E'), pale = hex('#EBD3A4'), deep = hex('#9A6630'), dark = hex('#2A1810');
-  const coat = (x: number, y: number, z: number): RGB => mottle(mix(mix(gold, deep, sm(0.02, 0.24, y) * 0.55), pale, sm(-0.06, -0.26, y) * 0.8), x, y, z, 5, 0.12);
-  g.loft([[-1.06, 0.10, 0.11, 0.10, 0.36], [-0.90, 0.155, 0.17, 0.18, 0.30], [-0.72, 0.20, 0.20, 0.25, 0.20], [-0.52, 0.225, 0.23, 0.31, 0.08], [-0.25, 0.225, 0.215, 0.29, 0.02], [0.05, 0.21, 0.20, 0.255, 0.02], [0.32, 0.18, 0.20, 0.20, 0.045], [0.52, 0.195, 0.215, 0.22, 0.04], [0.68, 0.15, 0.17, 0.18, 0.03], [0.80, 0.04, 0.05, 0.06, 0.06]], 40, 26, T0, (z, a) => 1 + 0.035 * Math.sin(a * 3 + z * 9)).dye(coat);
-  // head
-  g.loft([[-0.94, 0.08, 0.08, 0.08, 0.38], [-1.02, 0.15, 0.135, 0.13, 0.40], [-1.13, 0.158, 0.128, 0.135, 0.395], [-1.22, 0.125, 0.100, 0.115, 0.375], [-1.29, 0.098, 0.078, 0.088, 0.350], [-1.365, 0.090, 0.066, 0.074, 0.340], [-1.415, 0.054, 0.044, 0.046, 0.338]], 30, 24).dye((_x, y, z) => mix(mix(gold, deep, sm(0.42, 0.52, y) * 0.6), pale, Math.max(sm(-1.28, -1.40, z) * sm(0.40, 0.33, y), sm(0.32, 0.27, y))));
-  g.pivots([0, 0.4, -0.95], [0, 0.325, -1.10]); g.loft([[-1.08, 0.085, 0.035, 0.05, 0.285], [-1.22, 0.080, 0.028, 0.046, 0.270], [-1.33, 0.066, 0.022, 0.044, 0.262], [-1.392, 0.026, 0.012, 0.024, 0.266]], 14, 16, [JAW, 0, 0, 0]).dye(pale); g.blob([0, 0.29, -1.26], [0.045, 0.010, 0.10], 6, 10, [JAW, 0, 0, 0]).dye(hex('#B4525A'), HARD);
-  g.pair((s) => { g.spike([s * 0.048, 0.290, -1.365], [s * 0.050, 0.230, -1.37], 0.011).spike([s * 0.040, 0.280, -1.35], [s * 0.042, 0.325, -1.355], 0.009, [JAW, 0, 0, 0]); }).dye(hex('#FFF6E0'), HARD);
-  g.blob([0, 0.366, -1.418], [0.040, 0.026, 0.022], 8, 12, T0, undefined, 0.85).dye(hex('#5A2A26'), HARD); g.pair((s) => g.blob([s * 0.078, 0.432, -1.232], [0.020, 0.018, 0.016], 8, 10)).dye(hex('#E0921C'), EYEBALL); g.pair((s) => g.blob([s * 0.083, 0.432, -1.243], [0.0095, 0.0125, 0.0095], 6, 8)).dye([0.004, 0.003, 0.003], EYEBALL); g.pair((s) => g.tube([[s * 0.052, 0.436, -1.262], [s * 0.078, 0.455, -1.242], [s * 0.104, 0.446, -1.205]], [0.007, 0.009, 0.006], 6, T0, 3)).dye(dark);
-  g.pair((s) => g.blob([s * 0.125, 0.515, -1.065], [0.046, 0.054, 0.022], 9, 12)).dye((_x, y) => mix(deep, dark, sm(0.5, 0.56, y) * 0.8));
-  // legs: shoulder and thigh carry the muscle
-  const gait = { fl: 0, fr: PI, bl: PI, br: 0 };
-  g.pair((s) => { const f = s > 0 ? gait.fr : gait.fl, b = s > 0 ? gait.br : gait.bl; g.leg(s, [0.135, 0.03, -0.50], [0.165, -0.30, -0.43], [[0.155, -0.56, -0.485], [0.15, -0.755, -0.51]], [0.125, 0.112, 0.078], [0.076, 0.062, 0.050, 0.050], f); g.blob([s * 0.152, -0.765, -0.555], [0.066, 0.040, 0.092], 8, 12, g.foot(s, f)); g.leg(s, [0.120, 0.02, 0.50], [0.170, -0.30, 0.38], [[0.150, -0.535, 0.62], [0.15, -0.755, 0.55]], [0.175, 0.158, 0.088], [0.082, 0.060, 0.047, 0.046], b); g.blob([s * 0.152, -0.765, 0.505], [0.062, 0.038, 0.088], 8, 12, g.foot(s, b)); }).dye((x, y, z) => mix(coat(x, y * 0.2, z), pale, sm(-0.5, -0.8, y) * 0.5));
-  g.tube([[0, 0.10, 0.74], [0, 0.02, 0.98], [0, -0.22, 1.24], [0, -0.34, 1.52], [0, -0.30, 1.72]], [0.045, 0.034, 0.026, 0.021, 0.018], 9, T0, 5).dye(gold); locks(g, 46, 7, (R) => { const a = R() * 6.28, t = R(); return { p: [Math.cos(a) * 0.014, -0.30 + Math.sin(a) * 0.014, 1.62 + t * 0.10], d: [Math.cos(a) * 0.35, Math.sin(a) * 0.35 - 0.1, 0.9], len: 0.13 + R() * 0.06, r: 0.010 }; }); g.dye(dark, HAIR);
-  if (maned) {
-    g.blob([0, 0.30, -0.95], [0.235, 0.275, 0.17], 14, 20, T0, (x, y, z) => 1 + 0.10 * noise3(x * 4, y * 4, z * 4)).blob([0, 0.10, -0.74], [0.25, 0.33, 0.21], 14, 20).dye(hex('#3A2010'));
-    const roots: RGB[] = []; locks(g, 1500, 31, (R) => { const t = R(), a = R() * PI * 2, back = t * 0.52, rx = 0.150 + 0.085 * Math.sin(t * 2.6), ry = 0.155 + 0.13 * Math.sin(t * 2.4), c = Math.cos(a), s = Math.sin(a), y0 = 0.385 - 0.30 * t * t - 0.05 * t; roots.push([t, a, 0]); const spread = 0.62 - 0.18 * t; return { p: [c * rx, y0 + s * ry, -1.075 + back], d: [c * spread, s * spread * (s < 0 ? 1.15 : 0.85) - 0.10 - (s < 0 ? 0.22 : 0), 0.62 - 0.55 * (1 - t) * (R() * 0.8)], len: (0.15 + 0.13 * R()) * (s < -0.2 ? 1.3 : 1), r: 0.0115 + 0.006 * R() }; });
-    const amber = hex('#D8913F'), brown = hex('#5A2E12'), black = hex('#1E0F08'); g.dye((x, y, z) => { const t = sm(-1.10, -0.60, z), low = sm(0.25, -0.2, y); return mottle(mix(mix(amber, brown, t * 0.9 + low * 0.35), black, low * 0.65 * t + sm(-0.75, -0.55, z) * 0.45), x, y, z, 11, 0.35); }, HAIR);
-  }
-  return { geo: g.finish(), bones: { neck: [-0.58, -1.02, 0.20], tail: [0.74, 1.74] }, look: { fur: 0.75 }, unit: 2.2 };
 }
 
 // ------------------------------------------------------------------ gazelle: slim, white-bellied, side stripe, ringed horns. Feet 0.62 below

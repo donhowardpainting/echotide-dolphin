@@ -22,8 +22,10 @@ export const AURA = `if (uVeil.x > .001) { vec4 q = texture(uNoise, vW.xz * .23 
     else if (uVeil.z < 3.5) au = mix(vec3(1., .22, .80), vec3(.20, .90, 1.), .5 + .5 * sin(uTime * 1.1 + vO.x * 6. + vO.y * 4.)) * (rm + .45 * smoothstep(.58, .74, fl)) * (.45 + .85 * pow(max(.5 + .5 * sin(uTime * 2.6), 1e-5), 3.));
     else if (uVeil.z > 4.5) { float an = atan(vO.x, vO.z) + uTime * .35, pt = pow(max(.5 + .5 * cos(an * 4.), 1e-5), 9.), ln = smoothstep(.90, .98, sin((vO.z + vO.y * .4) * 7. - uTime * 1.1)); au = mix(vec3(.05, .62, .58), vec3(1.25, .86, .32), clamp(pt + ln, 0., 1.)) * (rm * .95 + .55 * pt * (.3 + ed) + .22 * ln); }
     else { au = (.5 + .5 * cos(6.283 * (vec3(.0, .33, .67) + ed * 1.5 + uTime * .13))) * rm * 1.25; au += vec3(1., .96, .86) * smoothstep(.86, .95, texture(uNoise, vO.zy * 5.3 + vO.x * 3.1).g) * (.5 + .5 * sin(uTime * 5. + vO.x * 90.)) * 1.6; }
-    emis += au * uVeil.w * (1. - uVeil.x * .94); }
-  emis += mix(BIO, SOLAR, .5 + .5 * sin(vW.y * 9. + uTime * 3.)) * uAct.z * (1. - uVeil.x * .94) * (.10 + 1.1 * pow(max(1. - max(dot(N, V), 0.), 1e-5), 2.6));`;
+    emis += au * uVeil.w * (1. - uVeil.x * .94); }`;
+/** A body charged with energy. In the sea it burns cyan and gold; on land it is only a warm light along the edges. */
+export const GLOW_SEA = `emis += mix(BIO, SOLAR, .5 + .5 * sin(vW.y * 9. + uTime * 3.)) * uAct.z * (1. - uVeil.x * .94) * (.10 + 1.1 * pow(max(1. - max(dot(N, V), 0.), 1e-5), 2.6));`;
+export const GLOW_LAND = `emis += vec3(1., .72, .38) * uAct.z * (1. - uVeil.x * .94) * (.03 + .55 * pow(max(1. - max(dot(N, V), 0.), 1e-5), 3.2));`;
 export const EYES = `if (vPart.x > 3.5 && vPart.x < 4.5) { alb = vec3(.012, .010, .012); gloss = 2.2; sss = 0.; }`;
 /** A body fresh out of the sea: a running film of water with bright beads in it. */
 export const WET = `if (uAct.w > .01) { vec4 run = texture(uNoise, vO.zy * vec2(1.1, .35) + vec2(uTime * .16, uTime * .07) + vO.x * .3); float bead = smoothstep(.70, .84, texture(uNoise, vO.zy * 3.1 + vO.x * 1.7).g); N = normalize(N + vec3(run.b - .5, 0., run.a - .5) * .07 * uAct.w); gloss = mix(gloss, 1.25, uAct.w); alb *= mix(1., .86, uAct.w);

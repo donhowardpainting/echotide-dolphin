@@ -6,7 +6,7 @@ import { noise3 } from '../core/math';
 import { seaMaterial, usePart } from '../core/materials';
 import type { OceanForm } from '../core/forms';
 import { Geo, mirror, type Section, type Station, type V3 } from './Geo';
-import { AURA, VEIL, BODY, CLAW, DACTYL, DORSAL, EYE, EYES, flap, FLUKE, HEAD, LEG, PEC, spine, STALK, WET, type SkinDef } from './skinkit';
+import { AURA, GLOW_SEA, VEIL, BODY, CLAW, DACTYL, DORSAL, EYE, EYES, flap, FLUKE, HEAD, LEG, PEC, spine, STALK, WET, type SkinDef } from './skinkit';
 import { CEPH_GEO, CEPH_SKIN } from './cephalopods';
 import { PLUMAGE, WILD_GEO, WILD_SKIN } from './wild';
 
@@ -167,7 +167,7 @@ export interface Skin { mesh: Mesh<BufferGeometry, ShaderMaterial>; swim: Vector
 export function makeSkin(form: OceanForm): Skin {
   if (form === 'custom') { const M = chimera(SPECIMEN.genome); return beastSkin(M.geo, M.bones, M.unit, M.look, 'sea'); }
   let g = cache.get(form); if (!g) cache.set(form, (g = BUILD[form]()));
-  const swim = new Vector4(0, 0.1, 0, 0), act = new Vector4(), dir = new Vector4(1, 0, 0, 0), veil = new Vector4(), s = SKIN[form];
-  const m = usePart(seaMaterial({ coat: true, uniforms: { uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uVeil: { value: veil }, uPal: PLUMAGE.uPal, uTail: PLUMAGE.uTail }, vhead: `${HEAD} uniform vec4 uDir; varying float vBend; uniform float uTail; varying float vTop; ${form === 'crab' ? 'attribute vec3 aPivA, aPivB;' : ''}`, fhead: VEIL + 'uniform vec4 uSwim, uDir; varying float vBend; uniform vec4 uAct; uniform vec3 uPal[7]; uniform float uTail; varying float vTop;', local: `vTop = normal.y; vBend = 0.; ${s.local}`, frag: `${s.frag} ${form === 'crab' || form in CEPH_SKIN ? '' : WET} ${AURA}`, transparent: s.clear })); if (s.clear) m.depthWrite = true;
+  const swim = new Vector4(0, 0.1, 0, 0), act = new Vector4(), dir = new Vector4(1, 0, 0, 0), veil = new Vector4(0, 0, 0, 0) /* a bare Vector4 has w = 1, which is an aura at full strength */, s = SKIN[form];
+  const m = usePart(seaMaterial({ coat: true, uniforms: { uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uVeil: { value: veil }, uPal: PLUMAGE.uPal, uTail: PLUMAGE.uTail }, vhead: `${HEAD} uniform vec4 uDir; varying float vBend; uniform float uTail; varying float vTop; ${form === 'crab' ? 'attribute vec3 aPivA, aPivB;' : ''}`, fhead: VEIL + 'uniform vec4 uSwim, uDir; varying float vBend; uniform vec4 uAct; uniform vec3 uPal[7]; uniform float uTail; varying float vTop;', local: `vTop = normal.y; vBend = 0.; ${s.local}`, frag: `${s.frag} ${form === 'crab' || form in CEPH_SKIN ? '' : WET} ${AURA} ${GLOW_SEA}`, transparent: s.clear })); if (s.clear) m.depthWrite = true;
   const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; return { mesh, swim, act, dir, veil, shadow: s.shadow };
 }
