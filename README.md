@@ -7,7 +7,7 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 
 ## Play
 
-Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the mouse only have to point it: `W` climbs, `S` dives, `A` and `D` turn, and they work together. `Esc` is the menu, where everything else is.
+Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the mouse only have to point it: `W` climbs, `S` dives, `A` and `D` turn, and they work together. A controller's left stick flies like a plane instead: pull it down to climb, push it up to dive. `Esc` is the menu, where everything else is.
 
 | Key | Does |
 | --- | --- |
@@ -35,7 +35,7 @@ Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the
 | `Y` | Call a Leviathan. `U` aims at its weak points in turn |
 | Atom, planet, star | `Space` is the power of the place, `[` and `]` choose another, `F` or a click uses it, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
 
-**Controls & Settings** (`src/core/Settings.ts`, `src/ui/SettingsModal.ts`), from the menu: Simple or Classic, Invert Y, look sensitivity, camera distance, mouse aim, vibration, and a new key for any of the first eleven actions. It is all kept in the browser. *Classic* is how version 11 played: `W` swims away from the camera, a drag turns the camera, `N` and `T` dive and rise, `Space` `Q` `R` are the abilities and `C` travels.
+**Controls & Settings** (`src/core/Settings.ts`, `src/ui/SettingsModal.ts`), from the menu: Simple or Classic, Invert pitch (flight style; the controller's left stick, on unless turned off), Invert Y (keys, mouse, touch and right stick), look sensitivity, camera distance, mouse aim, vibration, and a new key for any of the first eleven actions. It is all kept in the browser. *Classic* is how version 11 played: `W` swims away from the camera, a drag turns the camera, `N` and `T` dive and rise, `Space` `Q` `R` are the abilities and `C` travels.
 
 **The menu** (`src/ui/PauseHub.ts`) holds everything: settings, the log, trophies, Photo Mode, the guide, the Lab, travel, the controller map, What's New and the tutorial. In every sheet the arrows or `Tab` move, `Enter` or `Space` chooses and `Esc` goes back.
 
@@ -167,7 +167,7 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 
 | Control | Does |
 | --- | --- |
-| Left stick | Up, down and turn, for anything that swims or flies; a lighter push is a gentler slope. On foot it moves you relative to the camera |
+| Left stick | Climb, dive and turn, for anything that swims or flies: down climbs and up dives, as in a plane, or the other way round with *Invert pitch* off. A lighter push is a gentler slope. On foot it moves you relative to the camera |
 | Right stick | Look round the body; it comes back when you let go. Press it (R3) to bring the camera behind you, or to aim at a Leviathan's next weak point |
 | `RT` | Speed, by how far it is pulled; all the way dashes. Pull twice quickly to breach |
 | `LT` | Slow and glide. With a Leviathan near, lock on. Among the cosmic scales, the power of the place |

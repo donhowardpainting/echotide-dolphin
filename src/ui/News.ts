@@ -6,9 +6,9 @@ import { glyph } from './xbox';
 
 const KEY = 'echotide.news', VERSION = '12';
 const ITEMS: [string, string, string][] = [
-  [svg('<path d="M12 3v18M6 9l6-6 6 6M6 15l6 6 6-6"/>'), 'Up is up', 'Press Up and every swimmer and flier climbs. Press Down and it dives. Turn at the same time, on keys, stick, mouse or thumb.'],
-  [PAD_ICON, 'Made for an Xbox controller too', 'The left stick flies the body and the right stick looks around it. Y becomes, the bumpers change animal, Menu opens everything.'],
-  [GEAR, 'Controls & Settings', 'Every key can be moved. Invert Y, look sensitivity, camera distance, mouse aim and vibration are yours to set. Classic controls are still there.'],
+  [svg('<path d="M12 3v18M6 9l6-6 6 6M6 15l6 6 6-6"/>'), 'Up is up', 'Press Up and every swimmer and flier climbs. Press Down and it dives. Turn at the same time, on keys, mouse or thumb.'],
+  [PAD_ICON, 'Made for an Xbox controller too', 'The left stick flies like a plane: pull back to climb, or flip it in Settings. The right stick looks around. Y becomes, the bumpers change animal, Menu opens everything.'],
+  [GEAR, 'Controls & Settings', 'Every key can be moved. Invert pitch, look sensitivity, camera distance, mouse aim and vibration are yours to set. Classic controls are still there.'],
   [svg('<path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/>'), 'One menu for everything', 'The Menu button, Esc or Start. Arrow keys, a D-pad or a thumb all work, and Esc or B always goes back.'],
   [COMPASS, 'A goal tracker that points the way', 'The line under your name shows what to try, and an arrow to the nearest thing still hidden.'],
 ];
