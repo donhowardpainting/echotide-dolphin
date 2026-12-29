@@ -19,15 +19,18 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | `E` / click the reticle | Become the highlighted creature |
 | `Z` / `X` / wheel | Dive to a smaller scale / rise to a larger one |
 | `1`-`7` / click the rail | Star, planet, whale, dolphin, crab, plankton, atom |
-| `C` / Globe button | Tap to travel to another era or country (`1`-`5` a country, `6` savanna, `7` Cretaceous). Hold `C` to whistle for your pod or pack |
+| `C` / Globe or biome button | Tap to travel to another era, biome or country (`1`-`5` a country, `6` savanna, `7` Cretaceous). Hold `C` to whistle for your pod or pack |
 | `H` / chevron | Widen the rail: full names, every size, a guide button each |
 | `V` / feed button | Wild feed: Whisper, Stream, Off |
 | `I` / book or `i` on the rail | Field guide for the animal you are |
 | `L` / Lab button | Creature Lab |
-| `J` `M` `Backspace` | Journal, mute, reset |
+| `J` `M` `Backspace` | Journal, sound on or off (remembered), reset |
 | `G` | God mode. `,` and `.` choose on its bar, `Enter` uses |
 | `B` | Abyssal dark, on and off |
-| `P` | Possess; right after a perfect dodge, the animal that missed you |
+| `P` / camera button | Photo Mode. Right after a perfect dodge, become the animal that missed you |
+| `Y` | Call a Leviathan. `U` aims at its weak points in turn |
+| `K` / cup button | Trophy Reef: milestones, trails, auras, crowns and titles |
+| `O` / `v10` badge | What's New |
 | Atom, planet, star | `F` or click uses the chosen power (atom: smash), `[` and `]` choose one, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
 
 **Savanna and Cretaceous**: `Space` is the ability alone (roar, echolocation, ground roar, pack call, dive-swoop, ambush surge), `Shift` dashes and then sprints, and `F` pounces, bites, leaps or snatches.
@@ -83,6 +86,33 @@ Touch: put a thumb anywhere on the left half to move, drag on the right to look 
 **Sound** (`src/audio/voices.ts`): voices are modelled as a source (vocal folds, clicks, song) sent through the resonances of a throat. Everything is heard through a hydrophone that is muffled and warm under water and opens as you surface.
 
 Use abilities at all seven scales, less than a minute apart, for the full resonance.
+
+## Biomes, Leviathans, trophies and photos
+
+**Biomes** (versions 9 and 10, `src/core/biomes.ts`, `src/worlds/Biomes.ts`). Four places in the one sea. Swim between them, or use the biome button under your name. Water, fog, sunbeams, caustics, drifting life and the sound of the place all blend as you cross.
+
+| Biome | Where | What it does |
+| --- | --- | --- |
+| Sunlit Coral Shallows | Where you start | Branching coral, schools and strong light |
+| Kelp Forest Canyon | Behind the start, to the south | Two fast lanes of water run down the canyon, one each way |
+| Bioluminescent Abyss | East, over the edge | Thermal vents lift you, restore stamina and bring abilities back four times as fast |
+| Sunken Shipwreck Trench | Far to the north | Crates and barnacle crystals burst into lights worth mastery experience. Break them with any ability, a bite or a dash. They wash back in after a minute |
+
+**Leviathans** (`src/game/Leviathan.ts`). After three and a half minutes in the sea, and every few minutes after that, one comes for you; `Y` calls one at once. Its three weak points light up, with a ring and a roar, before every blow. Any of the three abilities, or a bite, landed then does far more harm, breaks the blow and staggers it. Dash through a blow you cannot stop. At half health it gets faster. It can wound you but never finish you, and it leaves if you swim well away.
+
+| Leviathan | Home | Blows |
+| --- | --- | --- |
+| Colossal Kraken | Shipwreck Trench | Tentacle Sweep, Ink Vortex |
+| Ancient Megalodon | Kelp Canyon | Charging Lunge, Shockwave Bite |
+| Abyssal Leviathan | Glowing Abyss | Abyssal Beam, Vortex Surge |
+
+In the shallows they take turns. Beating one is worth 140 mastery experience.
+
+**Trophy Reef** (`src/core/trophies.ts`). Sixteen milestones for biomes found, Leviathans beaten, mastery ranks, abilities that reached something, and photos. They open five trails, auras, crowns and titles, all only for show. Cyan Biolume and Tidal Shimmer are yours from the start. Also reached from the Creature Lab and the field guide. Kept in `localStorage` (`echotide.trophies`).
+
+**Photo Mode** (`src/game/Photo.ts`). The animals stop; water and light go on. Drag, `WASD` or arrows orbit, wheel or `Q` `E` zoom, `1`-`5` choose a look (Natural, Blue Planet Vivid, Golden Reef, Biolume Noir, Abyssal Neon), `H` hides the controls, `Space` saves a PNG signed `ECHOTIDE v10`, `Esc` leaves. It works in the sea and the eras, not at the cosmic scales.
+
+Shake and stopped time are cut to a trace for anyone who has asked their system for reduced motion.
 
 ## Abilities and mastery
 
@@ -148,9 +178,12 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 | Tap `LB` / hold `LB`, then `RB` | Up / down the rail. A tap counts when you let go. Press ahead of the journey and it goes to the last one you picked |
 | D-pad up / down | Rise to a larger scale / dive to a smaller one. With the field guide open, turn its pages |
 | D-pad left / right | Wild feed size / travel to an era or coast |
-| `View` / `Menu` | Field guide / controller map, which also leads to the Lab, the journal and sound |
+| Tap `View` / hold `View` | Field guide / Photo Mode. There: sticks orbit, triggers zoom, `LB` `RB` choose the look, `X` or `A` saves, `Y` hides the controls, `B` leaves |
+| `Menu` | Controller map, which also leads to the Lab, journal, sound, photos, trophies, What's New, and calls a Leviathan |
+| Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
+| `R3` with a Leviathan near | Aim at the next weak point |
 
-In the travel sheet, the map and the Lab: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
+In the travel sheet, the map, the Trophy Reef, What's New and the Lab: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
 
 Rumble is different for every kind of ability (stun, veil, shield, slam, grab and so on), sonar, breach, splashdown, dash, strike, being hit, scale changes and possession, and is silent where the browser has no motor to drive. Any controller the browser reports with the standard mapping works. `src/core/Pad.ts` reads it, `src/core/Haptics.ts` is the rumble, and `src/game/Controls.ts` says what each button means for each body.
 
@@ -158,9 +191,9 @@ Rumble is different for every kind of ability (stun, veil, shield, slam, grab an
 
 `/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod|savanna-lion|savanna-bat|cretaceous-trex|cretaceous-raptor|cretaceous-pteranodon|cretaceous-mosasaurus`
 
-The checkpoint is simulated to the same state every time, then held in near-stillness until the first input. Add `&freeze=1` to stop it completely, `&country=bahamas|japan|norway|brazil|australia` to set the coast, `&quality=high|mobile|low` to force a tier. `window.__GAME_READY__` turns true after the first frames.
+The checkpoint is simulated to the same state every time, then held in near-stillness until the first input. Add `&freeze=1` to stop it completely, `&country=bahamas|japan|norway|brazil|australia` to set the coast, `&quality=high|mobile|low` to force a tier. What's New opens by itself once in an ordinary browser, but not on a review link or under browser automation; `&news=1` shows it anyway and `&news=0` never does. Leviathans do not come unasked on a review link. `window.__GAME_READY__` turns true after the first frames.
 
-`window.__GAME_DEBUG__` (also `window.__ECHOTIDE__`) has live state (`snapshot()` copies it) plus:
+`window.__GAME_DEBUG__` (also `window.__ECHOTIDE__` and `window.__echotide`) has live state (`snapshot()` copies it) plus:
 
 - `setCountry(id)`, `becomeForm(formId)`, `triggerFlip(kind?)`
 - `step(frames, ctl)` (the player's `x`, `y` are read relative to the camera), `seekCheckpoint(name)`, `freeze()`, `resume()`
@@ -175,6 +208,11 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
 - `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
 - `useSlot(1|2|3)`, `grantXp(n)`, `masteryOf(formId)`; read `kit` (names, passive, cooldowns, uses, last hit count, what is in effect) and `mastery`
+- `warpBiome('shallows'|'kelp'|'abyss'|'wreck')`; read `biome`
+- `spawnBoss('kraken'|'megalodon'|'leviathan'?)`, `bossPhase('windup'|'stagger'|'circle')`, `hitBoss(slot)`, `setBossHealth(0..1)`, `aimBoss()`, `dismissBoss()`; read `boss`
+- `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`
+- `openPhoto()`, `closePhoto()`, `setPhotoFilter('natural'|'vivid'|'golden'|'noir'|'neon')`, `swingPhoto(yaw, pitch, zoom)`, `snapPhoto()`; read `photo`
+- `openNews()`, `closeNews()`, `setMuted(on)`; read `newsOpen`, `muted`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
 ## Layout
@@ -183,7 +221,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `src/core` countries, forms, scale director, chase camera, post and lens transitions, shared materials, input
 - `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod hunting and defence
 - `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
-- `src/worlds` reef, island and landmarks, star, planet, plankton, atom
+- `src/worlds` reef, biomes, Leviathan models, cosmetics, island and landmarks, star, planet, plankton, atom
 - `src/ui` HUD, the rail, wild feed, field guide, Creature Lab, country sheet, planet beacons
 - `src/shaders` sky, water optics, caustics, light shafts, lens, grade. `pow` of zero or less is undefined in GLSL and shows up as black streaks on some GPUs, so every `pow` is written `pow(max(x, 1e-5), y)`; a test checks it
 

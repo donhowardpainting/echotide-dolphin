@@ -1,3 +1,5 @@
+import { isBiome } from '../core/biomes';
+import { COSMETICS, SLOTS } from '../core/trophies';
 import { isCountry, type CountryId } from '../core/countries';
 import { ALL_FORMS, FORMS, isEraWorld, type FormId, type OceanForm } from '../core/forms';
 import { G } from '../core/globals';
@@ -10,6 +12,8 @@ import { MUTATIONS, world, type Element, type Mutation } from '../core/WorldStat
 import { INK } from '../worlds/Effects';
 import type { Zoom } from '../ui/Feed';
 import { waveHeight } from '../worlds/Waves';
+import { isTitan } from './Leviathan';
+import { FILTERS } from './Photo';
 import { seek } from './checkpoints';
 import { EXPOSURE, type Game } from './Game';
 import { GOD, type GodAct } from './Sandbox';
@@ -78,6 +82,13 @@ export function expose(g: Game) {
     /** The current animal's three abilities and passive: names, cooldowns, what the last one did and what is in effect. */ get kit() { return g.kits.state; },
     /** XP and rank for the current animal, and for any other. */ get mastery() { return { form: g.form, ...g.kits.mastery.of(g.form) }; }, masteryOf(f: string) { return g.kits.mastery.of(f as FormId); },
     /** Slot 1, 2 or 3 exactly as its key would, cooldown and all. @returns whether it went off. */ useSlot(n: number) { g.dirty = 3; if (n === 2 || n === 3) return g.kits.use((n - 1) as 1 | 2); const u = g.kits.uses[0]; g.hud.bar.onUse(0); return g.kits.uses[0] > u; }, /** Earn mastery for the current animal. */ grantXp(n: number) { g.kits.earn(n); g.dirty = 3; return d.mastery; },
+    /** Be in a biome at once: shallows, kelp, abyss or wreck. */ warpBiome(id: string) { return isBiome(id) && g.quest.warp(id, true); },
+    /** Where you are in the sea, how strongly each biome is felt, and what can be broken. */ get biome() { return g.reef.biomes.state; },
+    /** Call up a Leviathan now: kraken, megalodon or leviathan, or whichever belongs here. */ spawnBoss(kind?: string) { return g.quest.summon(isTitan(kind) ? kind : undefined); }, dismissBoss() { g.quest.hunt.dismiss(); g.dirty = 3; },
+    /** The Leviathan: health, phase, and where its weak points are on the screen. */ get boss() { return g.quest.hunt.state; }, /** Move it on to a moment: windup, stagger, circle. */ bossPhase(p: 'windup' | 'stagger' | 'circle') { return g.quest.hunt.pause(p); }, /** Strike it as an ability slot (1 to 3) or a bite (4) would. */ hitBoss(n = 1) { g.dirty = 3; return g.quest.hunt.hit(n - 1); }, setBossHealth(k: number) { const h = g.quest.hunt; h.hp = Math.max(1, h.max * k); g.dirty = 3; }, aimBoss() { return g.quest.hunt.aim(); },
+    /** What has been earned, opened and worn. */ get trophies() { return g.quest.state; }, openTrophies() { g.quest.panel.toggle(true); }, closeTrophies() { g.quest.panel.toggle(false); }, /** Open one cosmetic, or all of them with no arguments. */ unlockCosmetic(slot?: string, id?: string) { const T = g.quest.trophies; for (const s of SLOTS) for (const c of COSMETICS[s]) if ((!slot || s === slot) && (!id || c.id === id)) T.grant(s, c.id); g.quest.panel.refresh(); return g.quest.state.unlocked; }, equipCosmetic(slot: string, id: string) { const s = SLOTS.find((k) => k === slot), ok = !!s && g.quest.trophies.wear(s, id); g.quest.panel.refresh(); g.dirty = 3; return ok; },
+    openPhoto() { return g.quest.photo.toggle(true); }, closePhoto() { g.quest.photo.toggle(false); }, /** Natural, vivid, golden, noir or neon, by name or number. */ setPhotoFilter(f: string | number) { return g.quest.photo.look(typeof f === 'number' ? f : Math.max(0, FILTERS.findIndex((k) => k.id === f))); }, /** Turn the photo camera at once, in radians, and multiply its distance. */ swingPhoto(yaw: number, pitch = 0, zoom = 1) { return g.quest.photo.swing(yaw, pitch, zoom); }, snapPhoto() { return g.quest.photo.snap(); }, get photo() { return g.quest.photo.state; },
+    openNews() { g.quest.news.toggle(true); }, closeNews() { g.quest.news.toggle(false); }, get newsOpen() { return g.quest.news.open; }, setMuted(m: boolean) { if (g.audio.muted !== m) g.input.onMute(); return g.audio.muted; },
     step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
     /** Render the view and count NaN, infinite and negative pixels, before and after the safety pass. */ auditPixels() { return g.auditPixels(); },
     /** Size of the wild feed: off, whisper or stream. */ setFeed(z: Zoom) { g.hud.feed.set(z); }, setFeedTab(t: 'all' | 'events' | 'voices') { g.hud.feed.channel(t); }, toggleRail(on?: boolean) { g.hud.rail.toggle(on); },

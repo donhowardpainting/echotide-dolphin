@@ -127,6 +127,6 @@ export class Combat implements Guard<Body> {
   /** Draw the marks for the world about to be shown. */
   prepare() {
     if (!this.living) return; const F = this.fx, S = F.scene; let M = this.marks.get(S); if (!M) this.marks.set(S, (M = new Marks(S))); M.begin(); const ring = (b: Body) => Math.max(0.5, b.size * 0.62), n = this.nemesis, up = (b: Body) => P.copy(b.pos).setY(b.pos.y + (isBeast(b) && b.m.gait === 'ground' ? b.size * 0.04 : 0));
-    for (const [b, t] of this.threats) M.add(WARN, up(b), ring(b) * 1.7, t.phase === 'coil' ? clamp(t.t / WINDUP, 0.05, 1) : 1); if (n && n.world === this.g.dir.world && n.who.away <= 0) M.add(CROWN, up(n.who), ring(n.who) * 1.45); if (this.opening) M.add(COUNTER, up(this.opening.who), ring(this.opening.who) * 1.5, this.opening.left / OPENING); for (const b of this.allies.keys()) M.add(BOND, up(b), ring(b) * 1.05); M.end(F.cam);
+    for (const [b, t] of this.threats) M.add(WARN, up(b), ring(b) * 1.7, t.phase === 'coil' ? clamp(t.t / WINDUP, 0.05, 1) : 1); if (n && n.world === this.g.dir.world && n.who.away <= 0) M.add(CROWN, up(n.who), ring(n.who) * 1.45); if (this.opening) M.add(COUNTER, up(this.opening.who), ring(this.opening.who) * 1.5, this.opening.left / OPENING); for (const b of this.allies.keys()) M.add(BOND, up(b), ring(b) * 1.05); if (!this.g.eras.here && this.g.dir.world === 'ocean') this.g.quest?.hunt.marks(M); M.end(F.cam);
   }
 }

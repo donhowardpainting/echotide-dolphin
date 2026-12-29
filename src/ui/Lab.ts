@@ -3,6 +3,7 @@ import { ERAS, ERA_IDS } from '../core/eras';
 import { amend, COATS, COLORS, DEFAULT_GENOME, LIMBS, nameFor, PLANS, profile, SENSES, SIZE, type Biome, type Choice, type Genome, type GenomeInput, type Profile } from '../core/genome';
 import { Studio } from '../game/Studio';
 import { svg } from './glyphs';
+import { TROPHY } from './icons';
 import { glyph, navHint } from './xbox';
 
 const ART: Record<string, string> = {
@@ -18,11 +19,11 @@ const h = (cls: string, html = '', tag = 'div') => { const e = document.createEl
 /** Design an animal, read what the design costs, and let it go. */
 export class Lab {
   readonly el = document.createElement('section'); readonly studio = new Studio(); open = false; genome: Genome = { ...DEFAULT_GENOME, coat: [...DEFAULT_GENOME.coat] }; private roll = 0; private biome: Biome = 'savanna'; private p: Profile = profile(this.genome); private readonly picks: [HTMLButtonElement, () => boolean][] = []; private name!: HTMLInputElement; private size!: HTMLInputElement; private stage!: HTMLElement; private measured = 0;
-  onToggle = (_: boolean) => {}; onDrop = (_: Genome, __: Biome): Profile | null => null; onGesture = () => {};
+  onToggle = (_: boolean) => {}; onDrop = (_: Genome, __: Biome): Profile | null => null; onGesture = () => {}; onTrophies = () => {};
 
   constructor(root: HTMLElement) {
     const e = this.el; e.id = 'creature-lab'; e.className = 'lab'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'Creature Lab');
-    const head = h('lab-head', '<div><h2>Creature Lab</h2><p>Every gain is paid for somewhere</p></div>', 'header'), dice = h('lab-dice', `${svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.010M15.500 8.500h.010M12 12h.010M8.500 15.500h.010M15.500 15.500h.010"/>')}<span>Surprise me</span>`, 'button'), x = h('close', '×', 'button'); x.setAttribute('aria-label', 'Close the Lab'); this.press(dice, () => this.shuffle()); this.press(x, () => this.toggle(false)); head.append(dice, x);
+    const head = h('lab-head', '<div><h2>Creature Lab</h2><p>Every gain is paid for somewhere</p></div>', 'header'), dice = h('lab-dice', `${svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.010M15.500 8.500h.010M12 12h.010M8.500 15.500h.010M15.500 15.500h.010"/>')}<span>Surprise me</span>`, 'button'), x = h('close', '×', 'button'); x.setAttribute('aria-label', 'Close the Lab'); this.press(dice, () => this.shuffle()); this.press(x, () => this.toggle(false)); const cups = h('lab-dice lab-cups', `${TROPHY}<span>Trophies</span>`, 'button'); cups.setAttribute('aria-label', 'Trophies and cosmetics'); this.press(cups, () => this.onTrophies()); head.append(cups, dice, x);
     const opts = h('lab-opts'); this.group(opts, 'Body plan', PLANS, (c) => this.genome.plan === c, (c) => this.set({ plan: c }), 'plan'); this.group(opts, 'Limbs and movement', LIMBS, (c) => this.genome.limbs === c, (c) => this.set({ limbs: c }), 'limbs');
     this.group(opts, 'Defense and coat', COATS, (c) => this.genome.coat.includes(c), (c) => this.set({ coat: this.genome.coat.includes(c) ? this.genome.coat.filter((k) => k !== c) : [...this.genome.coat, c] }), 'coat', 'Mix freely'); this.group(opts, 'Senses and ability', SENSES, (c) => this.genome.ability === c, (c) => this.set({ ability: c }), 'ability', 'Pick one');
     const look = h('lab-group', '<h3>Colour, size and name</h3>'), sw = h('lab-swatches'); for (const c of COLORS) { const b = h('', '', 'button') as HTMLButtonElement; b.style.setProperty('--c', c.hex); b.title = c.name; b.setAttribute('aria-label', `${c.name} colour`); b.dataset.labColor = c.name.toLowerCase(); this.press(b, () => this.set({ color: c.hex })); this.picks.push([b, () => this.genome.color === c.hex]); sw.append(b); }

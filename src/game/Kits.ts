@@ -48,22 +48,23 @@ export class Kits {
 
   // ------------------------------------------------------------ using them
   /** Space has just gone off: the rest of what the first slot does. */
-  signature() { const k = this.kit; if (!k) return; this.sync(); const s = k.slots[0]; this.live[0] = 0.6; this.done(0, s, s.fx ? this.apply(s.fx, false) : 0); }
+  signature(echo = 0) { const k = this.kit; if (!k) return; this.sync(); const s = k.slots[0]; this.live[0] = 0.6; this.done(0, s, s.fx ? this.apply(s.fx, false) : 0, echo); }
   /** Slots 1 and 2, the tactical one and the ultimate. @returns true if it went off. */
   use(i: 1 | 2) {
     const g = this.g, k = this.kit; if (!k || g.busy) return false; this.sync(); const s = k.slots[i], w = this.wait.get(this.key(i)); if (w && w.left > 0) { if (w.left > WAIT) g.audio.spent(); return false; }
     const of = this.cooldown(s.cool), f = s.fx!; this.wait.set(this.key(i), { left: of, of }); this.live[i] = Math.max(0.7, f.veil ?? 0, f.shield ?? 0, f.haste?.[0] ?? 0, f.reveal ?? 0, f.lift?.[0] ?? 0); g.me.act = 1; g.sandbox.ping();
     g.audio.kit(f.sound, clamp(Math.log10(g.me.size * 10) / 2.2, 0, 1)); g.feel(f.feel); this.done(i, s, this.apply(f, true)); return true;
   }
-  private done(i: number, s: Ability, hits: number) {
+  private done(i: number, s: Ability, hits: number, echo = 0) {
     const g = this.g; this.uses[i]++; this.last = { form: g.form, slot: i, name: s.name, hits }; const chained = this.combo.t > 0 && this.combo.slot !== i; this.chain = chained ? this.chain + 1 : 1; this.best = Math.max(this.best, this.chain); this.combo = { slot: i, t: CHAIN };
     if (i) { g.journal.add(12 + 4 * hits); g.hud.toast(s.name, hits && s.fx?.r ? `${hits} ${hits === 1 ? 'animal' : 'animals'} caught in it` : s.does); }
-    this.earn((i ? XP.ability : XP.signature) + (i ? Math.min(8, hits) * XP.touched : 0) + (chained ? XP.combo * Math.min(3, this.chain - 1) : 0));
+    this.earn((i ? XP.ability : XP.signature) + (i ? Math.min(8, hits) * XP.touched : 0) + (chained ? XP.combo * Math.min(3, this.chain - 1) : 0)); g.quest.landed(i, hits + echo);
   }
   deed(d: Deed) { const n = DEEDS[d]; if (n) this.earn(n); }
+  /** Bring every ability back sooner. */ refresh(s: number) { for (const i of [1, 2]) { const w = this.wait.get(this.key(i)); if (w) w.left -= s; } this.g.chill(s); }
   /** Know this animal a little better. */
   earn(n: number) {
-    const g = this.g; if (g.staging || !this.living) return; const r = this.mastery.earn(g.form, n); if (!r) return; g.hud.toast(`${g.nameOf(g.form)} mastery, rank ${r}`, perkLine(r)); g.audio.rankUp(r); g.feel('rank'); g.me.glow = 1; const F = this.fx, z = g.me.size; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, z * 0.3, z * (0.9 + i * 0.5), 1.1, ['#6CF6FF', '#FFD75E', '#B78CFF'][i], i * 0.14, 0.9);
+    const g = this.g; if (g.staging || !this.living) return; const r = this.mastery.earn(g.form, n); if (!r) return; g.quest.trophies.rank(r); g.hud.toast(`${g.nameOf(g.form)} mastery, rank ${r}`, perkLine(r)); g.audio.rankUp(r); g.feel('rank'); g.me.glow = 1; const F = this.fx, z = g.me.size; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, z * 0.3, z * (0.9 + i * 0.5), 1.1, ['#6CF6FF', '#FFD75E', '#B78CFF'][i], i * 0.14, 0.9);
   }
 
   /** Those an ability can touch, nearest first: not your own kind, and nobody already eaten. */

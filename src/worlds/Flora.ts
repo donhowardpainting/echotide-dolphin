@@ -2,20 +2,21 @@ import { Color, DoubleSide, InstancedMesh, Matrix4, Vector3, type Group } from '
 import { clamp, fbm2, noise3, rng, TAU, type Rng } from '../core/math';
 import { seaMaterial, usePart } from '../core/materials';
 import { Geo, type V3 } from '../creatures/Geo';
-import { nearShore as hide } from './islandShape';
+import { dug } from '../core/biomes';
+import { nearShore } from './islandShape';
 import { boulder, BUMP, grass, P, scatter, starfish, SWAY } from './scatter';
 import { channelX, edgeX, REEF_C, REEF_R, type Terrain } from './Terrain';
 
 export interface Dome { x: number; y: number; z: number; r: number }
 export interface Arch { pts: Vector3[]; r: number; mid: Vector3; dir: Vector3; done: number }
 
-const M = new Matrix4();
+const M = new Matrix4(), hide = (x: number, z: number) => nearShore(x, z) || dug(x, z);
 
 /** Tall weed parts round the lens instead of slapping across it. */
-const PART = 'vec2 lens = w.xz - cameraPosition.xz; float gap = length(lens) + 1e-3; w.xz += lens / gap * max(0., uLens - gap) * .92;';
+export const PART = 'vec2 lens = w.xz - cameraPosition.xz; float gap = length(lens) + 1e-3; w.xz += lens / gap * max(0., uLens - gap) * .92;';
 
 /** Giant kelp with real leaves: a stipe and long ruffled blades, each lifted by its own float. Unit height. */
-function frondKelp(R: Rng) {
+export function frondKelp(R: Rng) {
   const g = new Geo(), pts: V3[] = []; for (let i = 0; i <= 8; i++) pts.push([0.010 * Math.sin(i * 1.1), i / 8, 0.010 * Math.cos(i * 1.6)]); g.tube(pts, pts.map((_, i) => 0.0062 - i * 0.0004), 5, [0, 0, 0, 0], 2);
   for (let i = 0; i < 22; i++) {
     const y = 0.06 + (i / 22) * 0.92, a = i * 2.4 + R() * 0.6, L = (0.17 + R() * 0.10) * (1.2 - y * 0.4), W = 0.017 + R() * 0.009, c = Math.cos(a), s = Math.sin(a), ph = R() * 6; g.blob([c * 0.010, y, s * 0.010], [0.0075, 0.011, 0.0075], 4, 6, [1, 0, ph, 0]);
@@ -31,7 +32,7 @@ function terrace(R: Rng) {
 function anemone(R: Rng) { const g = new Geo(); g.blob([0, 0.02, 0], [0.13, 0.07, 0.13], 6, 12, [0, 0.1, 0, 0]); for (let i = 0; i < 34; i++) { const a = i * 2.4, r = 0.13 * Math.sqrt(i / 34), l = 0.24 + R() * 0.10, o = 0.35 + r * 5.5, x = Math.cos(a), z = Math.sin(a); g.tube([[x * r, 0.05, z * r], [x * (r + l * 0.28 * o), 0.05 + l * 0.6, z * (r + l * 0.28 * o)], [x * (r + l * 0.5 * o), 0.05 + l, z * (r + l * 0.5 * o)]], [0.013, 0.011, 0.014], 5, [0, 0, a, 0], 2); } return g.build(); }
 function whip(R: Rng) { const g = new Geo(); for (let i = 0; i < 9; i++) { const a = i * 0.7 + R(), h = 0.7 + R() * 0.8, b = 0.10 + R() * 0.22, x = Math.cos(a), z = Math.sin(a); g.tube([[x * 0.04, -0.05, z * 0.04], [x * b, h * 0.4, z * b], [x * b * 1.3, h * 0.75, z * b * 1.3], [x * b * 1.15, h, z * b * 1.15]], [0.018, 0.015, 0.012, 0.007], 6, [0, 0, 0, 0], 3); } return g.build(); }
 
-function staghorn(R: Rng, det: number) {
+export function staghorn(R: Rng, det: number) {
   const g = new Geo(), seg = det > 0.7 ? 6 : 4;
   const grow = (p: Vector3, d: Vector3, len: number, r: number, lv: number) => { const e = p.clone().addScaledVector(d, len), m = p.clone().lerp(e, 0.5).add(new Vector3(R() - 0.5, R() * 0.4, R() - 0.5).multiplyScalar(len * 0.22)), h = (y: number) => clamp(y, 0, 1); g.tube([p.toArray() as V3, m.toArray() as V3, e.toArray() as V3], [r, r * 0.86, lv ? r * 0.72 : r * 0.42], seg, [0, 0, 0, 0], 1, h(p.y), h(e.y) * (lv ? 0.8 : 1) + (lv ? 0 : 0.2)); if (!lv) return; const n = 2 + (R() < 0.45 ? 1 : 0); for (let i = 0; i < n; i++) { const a = R() * 6.28, q = d.clone().add(new Vector3(Math.cos(a) * 0.75, 0.34 + R() * 0.3, Math.sin(a) * 0.75)).normalize(); grow(e, q, len * (0.62 + R() * 0.28), r * 0.72, lv - 1); } };
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28 + R(); grow(new Vector3(Math.cos(a) * 0.10, -0.06, Math.sin(a) * 0.10), new Vector3(Math.cos(a) * 0.75, 0.75 + R() * 0.4, Math.sin(a) * 0.75).normalize(), 0.36 + R() * 0.12, 0.056, 2); } return g.build();
@@ -40,11 +41,11 @@ function table(R: Rng) { // layered acropora plates
   const g = new Geo(); g.tube([[0, -0.1, 0], [0.02, 0.2, 0], [0, 0.42, 0]], [0.16, 0.11, 0.2], 9, [0, 0, 0, 0], 3, 0, 0.3); const s = R() * 9;
   for (const [y, r, ox] of [[0.44, 1, 0], [0.27, 0.62, 0.34]]) g.blob([ox, y, ox * 0.4], [r, 0.085, r * 0.8], 12, 44, [0, 0, 0, 0], (x, yy, z) => 1 + 0.26 * noise3(x * 2 + s, yy * 0.4, z * 2) + 0.07 * Math.sin(Math.atan2(z, x) * 19)); for (let i = 0; i < g.n; i++) if (g.uv[i * 2 + 1] > 0 && g.pos[i * 3 + 1] > 0.18 && i > 60) g.pos[i * 3 + 1] += 0.24 * (g.pos[i * 3] ** 2 + g.pos[i * 3 + 2] ** 2); return g.build();
 }
-function fan(R: Rng) { // gorgonian: branching in one plane
+export function fan(R: Rng) { // gorgonian: branching in one plane
   const g = new Geo(); const grow = (x: number, y: number, a: number, len: number, r: number, lv: number) => { const X = x + Math.sin(a) * len, Yy = y + Math.cos(a) * len; g.tube([[x, y, 0], [X, Yy, (R() - 0.5) * 0.03]], [r, r * 0.75], 4, [0, 0, 0, 0], 1, y, Yy); if (!lv) return; const n = lv > 3 ? 3 : 2; for (let i = 0; i < n; i++) grow(X, Yy, a * 0.86 + (i - (n - 1) / 2) * (0.62 + R() * 0.2) + (R() - 0.5) * 0.24, len * (0.74 + R() * 0.16), r * 0.72, lv - 1); };
   grow(0, -0.05, 0, 0.27, 0.024, 5); return g.build();
 }
-function sponge(R: Rng) { const g = new Geo(); for (let i = 0; i < 6; i++) { const a = i * 1.1 + R(), r = i ? 0.16 + R() * 0.12 : 0, h = 0.5 + R() * 0.55, w = 0.07 + R() * 0.035, x = Math.cos(a) * r, z = Math.sin(a) * r, l = 1 + h * 0.35; g.tube([[x, -0.05, z], [x * l * 1.1, h * 0.5, z * l * 1.1], [x * l * 1.2, h, z * l * 1.2], [x * l * 1.2, h + 0.012, z * l * 1.2], [x * l * 1.19, h - 0.09, z * l * 1.19]], [w * 0.7, w, w * 1.16, w * 0.88, w * 0.7], 11, [0, 0, 0, 0], 4); } return g.build(); }
+export function sponge(R: Rng) { const g = new Geo(); for (let i = 0; i < 6; i++) { const a = i * 1.1 + R(), r = i ? 0.16 + R() * 0.12 : 0, h = 0.5 + R() * 0.55, w = 0.07 + R() * 0.035, x = Math.cos(a) * r, z = Math.sin(a) * r, l = 1 + h * 0.35; g.tube([[x, -0.05, z], [x * l * 1.1, h * 0.5, z * l * 1.1], [x * l * 1.2, h, z * l * 1.2], [x * l * 1.2, h + 0.012, z * l * 1.2], [x * l * 1.19, h - 0.09, z * l * 1.19]], [w * 0.7, w, w * 1.16, w * 0.88, w * 0.7], 11, [0, 0, 0, 0], 4); } return g.build(); }
 function kelp(R: Rng) { // unit height; stretched per instance
   const g = new Geo(), pts: V3[] = []; for (let i = 0; i <= 10; i++) pts.push([0.012 * Math.sin(i * 1.3), i / 10, 0.012 * Math.cos(i * 1.7)]); g.tube(pts, pts.map((_, i) => 0.0052 - i * 0.0003), 5, [0, 0, 0, 0], 2);
   for (let i = 0; i < 24; i++) { const y = 0.05 + (i / 24) * 0.94, a = i * 2.4 + R() * 0.5, L = (0.085 + R() * 0.045) * (1.15 - y * 0.35), c = Math.cos(a), s = Math.sin(a), b = g.n; g.blob([c * 0.008, y, s * 0.008], [0.0055, 0.008, 0.0055], 3, 4, [1, 0, 0, 0]);

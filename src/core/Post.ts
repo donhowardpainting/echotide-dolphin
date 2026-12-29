@@ -7,7 +7,7 @@ import finalSrc from '../shaders/final.glsl?raw';
 import type { WorldId } from './forms';
 
 export interface Lens { on: boolean; cx: number; cy: number; p: number; inner: WorldId }
-export interface Grade { exposure: number; bloom: number; wet: number; rush: number }
+export interface Grade { exposure: number; bloom: number; wet: number; rush: number; /** Which Photo Mode look to lay over it; see final.glsl. */ look?: number }
 const RIM: Record<WorldId, Color> = { star: new Color(PAL.SOLAR), planet: new Color(PAL.SOLAR).multiplyScalar(1.3), ocean: new Color(PAL.FOAM), micro: new Color(PAL.BIO), atom: new Color(PAL.SOLAR), savanna: new Color(PAL.SOLAR).multiplyScalar(1.4), cretaceous: new Color(PAL.EMBER).multiplyScalar(1.5) };
 
 /**
@@ -41,7 +41,7 @@ export class Post {
       void main(){ gl_FragColor = vec4((s(vec2(-1.)) + s(vec2(1.)) + s(vec2(1., -1.)) + s(vec2(-1., 1.)) + s(vec2(0.))) * .2, 1.); }` }));
     this.uu = { t: { value: null as unknown }, uPx: { value: new Vector2() } };
     this.sU.add(fsQuad({ uniforms: this.uu, transparent: true, blending: AdditiveBlending, fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx; void main(){ vec3 c = texture(t, vUv).rgb * .25; for (int i = 0; i < 8; i++) { float a = float(i) * .7854; c += texture(t, vUv + vec2(cos(a), sin(a)) * uPx * 1.5).rgb * .09375; } gl_FragColor = vec4(c * .8, 1.); }` }));
-    this.uf = { tC: { value: this.rtC.texture }, tBloom: { value: this.mips[0].texture }, uExp: { value: 1 }, uWet: { value: 0 }, uTime: G.uTime, uAsp: { value: 1 }, uBloom: { value: 0.3 }, uRush: { value: 0 } };
+    this.uf = { tC: { value: this.rtC.texture }, tBloom: { value: this.mips[0].texture }, uExp: { value: 1 }, uWet: { value: 0 }, uTime: G.uTime, uAsp: { value: 1 }, uBloom: { value: 0.3 }, uRush: { value: 0 }, uLook: { value: 0 } };
     this.sF.add(fsQuad({ uniforms: this.uf, fragmentShader: GLSL_PALETTE + SANE + finalSrc, blending: NoBlending }));
   }
   setSize(w: number, h: number) {
@@ -64,6 +64,6 @@ export class Post {
     r.setRenderTarget(this.rtC); r.render(this.sJ, flatCam);
     let src = this.rtC; this.mips.forEach((m, i) => { D.t.value = src.texture; D.uPx.value.set(0.75 / src.width, 0.75 / src.height); D.uTh.value = i === 0 ? 1.0 : 0; r.setRenderTarget(m); r.render(this.sD, flatCam); src = m; });
     const ac = r.autoClear; r.autoClear = false; for (let i = this.mips.length - 1; i > 0; i--) { const m = this.mips[i]; U.t.value = m.texture; U.uPx.value.set(1 / m.width, 1 / m.height); r.setRenderTarget(this.mips[i - 1]); r.render(this.sU, flatCam); } r.autoClear = ac;
-    const f = this.uf; f.uExp.value = g.exposure; f.uBloom.value = g.bloom; f.uWet.value = g.wet; f.uRush.value = g.rush; r.setRenderTarget(null); r.render(this.sF, flatCam);
+    const f = this.uf; f.uExp.value = g.exposure; f.uBloom.value = g.bloom; f.uWet.value = g.wet; f.uRush.value = g.rush; f.uLook.value = g.look ?? 0; r.setRenderTarget(null); r.render(this.sF, flatCam);
   }
 }

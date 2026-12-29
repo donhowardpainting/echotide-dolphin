@@ -1,3 +1,4 @@
+import { motion } from '../core/motion';
 import { Vector3 } from 'three';
 import { eraOfWorld, ERAS } from '../core/eras';
 import { G } from '../core/globals';
@@ -30,7 +31,7 @@ export class Sandbox {
 
   // ------------------------------------------------------------ time
   /** Stop the world for `sec`, then let it come back over `slow`. */
-  freeze(sec: number, slow = 0) { if (this.g.staging) return; this.frozen = Math.max(this.frozen, sec); this.slow = this.slowFor = Math.max(slow, 0.001); this.freezes++; }
+  freeze(sec: number, slow = 0) { if (this.g.staging) return; const m = motion(); sec *= m; slow *= m; this.frozen = Math.max(this.frozen, sec); this.slow = this.slowFor = Math.max(slow, 0.001); this.freezes++; }
   get stopped() { return this.frozen > 0; } get slowed() { return this.frozen > 0 || this.slow > 0.001; }
   /** How much of this step the world gets. */
   warp(dt: number) { if (this.frozen > 0) { this.frozen -= dt; return dt * 0.015; } if (this.slow > 0.001) { this.slow -= dt; return dt * lerp(1, 0.22, clamp(this.slow / this.slowFor, 0, 1)); } return dt; }
