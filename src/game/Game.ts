@@ -417,7 +417,7 @@ export class Game {
 
   // ------------------------------------------------------------ frame
   /** Tell the input what sort of body it is steering. */
-  sense() { if (this.trail && !this.trail()) this.trail = null; const land = this.eras.here, i = this.input; i.orbit = (this.dir.world === 'ocean' || !!land) && !this.me.flyer; i.sly = !!land && (land.body.m.gait === 'ground' || land.body.species === 'bat'); i.kit = this.dir.world === 'ocean' || !!land; i.medium = this.controls.medium(); }
+  sense() { if (this.trail && !this.trail()) this.trail = null; const land = this.eras.here, i = this.input; i.orbit = (this.dir.world === 'ocean' || !!land) && !this.me.flyer; i.sly = !!land && (land.body.m.gait === 'ground' || land.body.species === 'bat'); i.kit = this.dir.world === 'ocean' || !!land; i.medium = this.controls.medium(); i.cell = this.dir.world === 'micro'; }
   private loop(now: number) {
     const real = clamp((now - this.last) / 1000, 0, 0.25); this.last = now; if (this.lost) return; this.fps = damp(this.fps, 1 / Math.max(real, 0.001), 2, Math.min(real, 0.1));
     this.sense(); this.input.pad.frame(real); this.input.frame(real); this.controls.frame(real); const c = this.input.poll(real), paused = this.sheet; this.lab.frame(real); this.guard.run('photo', () => this.quest.photo.frame(real)); if (!this.frozen && !paused) this.clock.advance(real, (dt) => this.stepSim(dt, c, this.hold ? 0.045 : 1)); this.adapt(real); if (this.frozen) this.dirty--; if (this.lab.open) this.renderLab(); else if (!this.frozen || this.dirty > 0) this.render(); this.ui(real); this.guard.run('sound', () => this.sound(real)); if (++this.frames >= 2) window.__GAME_READY__ = true;

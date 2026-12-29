@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-/** Version 12: up is up on every device, the settings that change it, one menu for everything, and the lesson. */
+/** Version 12: up is up on keys, mouse and thumb, a controller's left stick flies like a plane, the settings that change it, one menu for everything, and the lesson. */
 type Snap = Record<string, any>;
 const SHOTS = process.env.SHOTS_V12 ?? '/workspace/opus-games-wave2/shots/echotide-v12';
 const LAPTOP = { width: 1280, height: 720 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 640, height: 400 };
@@ -53,7 +53,7 @@ async function ring(p: Page, root: string) {
 }
 
 test('keyboard: Up climbs, Down dives, and both axes work at once', async ({ page }) => {
-  await page.setViewportSize(SMALL); await frozen(page); expect((await snap(page)).settings).toMatchObject({ preset: 'simple', invertY: false });
+  await page.setViewportSize(SMALL); await frozen(page); expect((await snap(page)).settings).toMatchObject({ preset: 'simple', invertY: false, invertPitch: true });
   for (const k of ['ArrowUp', 'KeyW']) { const r = await hold(page, 50, k); expect(r.rose, `${k} climbs`).toBeGreaterThan(1); expect(r.pitch, `${k} lifts the nose`).toBeGreaterThan(0.3); expect(r.moved, 'and swims on').toBeGreaterThan(0.5); expect(Math.abs(r.turned)).toBeLessThan(0.1); }
   for (const k of ['ArrowDown', 'KeyS']) { const r = await hold(page, 30, k); expect(r.rose, `${k} dives`).toBeLessThan(-0.4); expect(r.pitch).toBeLessThan(-0.2); }
   const both = await hold(page, 50, 'ArrowUp', 'ArrowRight'); expect(both.rose).toBeGreaterThan(0.8); expect(both.pitch).toBeGreaterThan(0.25); expect(both.turned, 'right turns right').toBeLessThan(-0.4);
@@ -80,10 +80,10 @@ test('mouse: a drag steers both axes, faster or slower or upside down as asked',
   await settings(page, { mouseSensitivity: 2.5 }); expect((await drag(100, 0)).turned, 'more sensitive').toBeLessThan(up.turned * 1.4); await settings(page, { mouseSensitivity: 1, invertY: true }); expect((await drag(0, -90)).pitch, 'inverted').toBeLessThan(-0.1);
 });
 
-test('Xbox: the left stick swims up, Invert Y flips it, both axes together, and the triggers and faces do as they say', async ({ page }) => {
+test('Xbox: the left stick pulled back climbs, Invert pitch off puts it back, both axes together, and the triggers and faces do as they say', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page); await plug(page);
-  const up = await push(page, 50, 0, -1); expect(up.rose, 'stick up swims up').toBeGreaterThan(1); expect(up.pitch).toBeGreaterThan(0.3); const both = await push(page, 50, 0.8, -0.8); expect(both.rose).toBeGreaterThan(0.6); expect(both.turned).toBeLessThan(-0.3);
-  await settings(page, { invertY: true }); const inv = await push(page, 30, 0, -1); expect(inv.rose, 'inverted, stick up dives').toBeLessThan(-0.4); expect(inv.pitch).toBeLessThan(-0.2); await settings(page, { invertY: false });
+  const back = await push(page, 50, 0, 1); expect(back.rose, 'stick down climbs').toBeGreaterThan(1); expect(back.pitch).toBeGreaterThan(0.3); const fore = await push(page, 30, 0, -1); expect(fore.rose, 'stick up dives').toBeLessThan(-0.4); expect(fore.pitch).toBeLessThan(-0.2); const both = await push(page, 50, 0.8, 0.8); expect(both.rose).toBeGreaterThan(0.6); expect(both.turned).toBeLessThan(-0.3);
+  await settings(page, { invertY: true }); expect((await push(page, 50, 0, 1)).rose, 'Invert Y is for the other devices').toBeGreaterThan(1); await settings(page, { invertY: false, invertPitch: false }); const old = await push(page, 50, 0, -1); expect(old.rose, 'off, stick up climbs').toBeGreaterThan(1); expect(old.pitch).toBeGreaterThan(0.3); expect((await push(page, 30, 0, 1)).rose, 'off, stick down dives').toBeLessThan(-0.4); expect((await hold(page, 40, 'KeyW')).rose, 'keys are as they were').toBeGreaterThan(0.6); await settings(page, { invertPitch: true });
   expect((await swim(page, 40, () => set(page, B, 1), () => set(page, B, 0))).rose, 'B dives').toBeLessThan(-0.4); await step(page, 90);
   const pace = async (b: number, v: number) => { await swim(page, 80, () => set(page, b, v), async () => {}); const v2 = (await snap(page)).speed; await set(page, b, 0); await step(page, 60); return v2; }; const calm = await pace(LT, 0), slow = await pace(LT, 1), fast = await pace(RT, 1); expect(slow, 'LT slows').toBeLessThan(calm * 0.8); expect(fast, 'RT boosts').toBeGreaterThan(calm * 1.1);
   const rumbles = () => page.evaluate(() => (window as any).__RUMBLE__ as number); await step(page, 60); await page.waitForTimeout(700); let n = await rumbles(); await press(page, X); expect(await rumbles(), 'rumble').toBeGreaterThan(n); await step(page, 120); await settings(page, { vibration: false }); await page.waitForTimeout(700); n = await rumbles(); await press(page, X); expect(await rumbles(), 'and none when it is off').toBe(n);
@@ -103,6 +103,33 @@ test('settings: every choice is kept at once and after a reload, and changes how
   await api(page, 'moveTo', 1.5, -8, 17, 0); await step(page, 20); const a = await snap(page); await page.mouse.move(700, 330); await page.mouse.down(); await page.mouse.move(860, 330, { steps: 4 }); await step(page, 20); const b = await snap(page); await page.mouse.up(); expect(Math.abs(wrap(b.cameraYaw - a.cameraYaw)), 'the camera orbits').toBeGreaterThan(0.3); expect(Math.abs(wrap(b.heading - a.heading)), 'the body does not').toBeLessThan(0.25);
   // And a key that has been moved moves the body, and is what the prompts show.
   await settings(page, { preset: 'simple', bindings: { up: 'KeyO' } }); expect((await hold(page, 40, 'KeyO')).rose, 'O climbs').toBeGreaterThan(0.6); await frames(page); await expect(page.locator('#controls-bar kbd').first()).toHaveText('O');
+});
+
+test('flight style reaches everything with a pitch, and nothing without one', async ({ page }) => {
+  await page.setViewportSize(SMALL); await frozen(page); await plug(page);
+  // Becoming a whale again finds the same whale, still climbing from the last time, so every try starts level: in open water with room above and below, or where it is in an era.
+  const level = async (f: string) => { const { position: [x, y, z], era } = await snap(page); expect(await (era === 'modern-ocean' ? api(page, 'moveTo', 94, f === 'bird' ? 12 : -12, 14, 0) : api(page, 'placeAt', x, y, z, 0)), `${f} placed`).toBe(true); };
+  for (const invertPitch of [true, false]) for (const f of ['shark', 'turtle', 'octopus', 'whale', 'bird', 'bat', 'pteranodon', 'mosasaurus']) {
+    await settings(page, { invertPitch }); expect(await api(page, 'becomeForm', f)).toBe(true);
+    for (const y of [1, -1]) {
+      await axes(page, [0, 0, 0, 0]); await level(f); await step(page, 30); const a = await snap(page); await axes(page, [0, y, 0, 0]); await step(page, f === 'whale' ? 75 : 50); const b = await snap(page);
+      const way = invertPitch ? y : -y, did = `${f}, stick ${y > 0 ? 'down' : 'up'}, flight ${invertPitch}`; expect((b.position[1] - a.position[1]) * way, did).toBeGreaterThan(0.15); expect(b.pitch * way, did).toBeGreaterThan(0.1);
+    }
+  }
+  await settings(page, { invertPitch: true }); await axes(page, [0, 0, 0, 0]); await api(page, 'becomeForm', 'lion'); await step(page, 20); const a = await snap(page); await axes(page, [0, -1, 0, 0]); await step(page, 60); const b = await snap(page); await axes(page, [0, 0, 0, 0]);
+  expect(Math.abs(wrap(Math.atan2(-(b.position[0] - a.position[0]), -(b.position[2] - a.position[2])) - a.cameraYaw)), 'on land stick up is still forward').toBeLessThan(0.7);
+});
+
+test('flight style: on for a save from before it, worked and kept from the controller, and every prompt follows', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('echotide.settings.v1')) localStorage.setItem('echotide.settings.v1', JSON.stringify({ preset: 'simple', invertY: false, mouseSensitivity: 1.4, cameraDistance: 'wide', pointerLock: false, vibration: true, bindings: {} })); });
+  await page.setViewportSize(LAPTOP); await frozen(page, '&tutorial=1'); expect((await snap(page)).settings).toMatchObject({ invertPitch: true, mouseSensitivity: 1.4, cameraDistance: 'wide' });
+  await plug(page); await axes(page, [0, 0, 0.6, 0]); await axes(page, [0, 0, 0, 0]); const how = page.locator('#tutorial'), bar = page.locator('#controls-bar'); await expect(how).toContainText('left stick down'); await expect(how).toContainText('pull back to climb'); await expect(bar).toContainText('swim, down climbs');
+  expect((await push(page, 50, 0, 1)).rose, 'an old save flies').toBeGreaterThan(1);
+  await press(page, MENU); await press(page, RIGHT); await press(page, A); const m = page.locator('#settings-modal'), t = m.locator('[data-set=invertPitch]'); await expect(m).toBeVisible(); await expect(t).toHaveAttribute('aria-checked', 'true'); await expect(t).toContainText('down climbs, up dives'); await expect(m.locator('[data-action=up] i')).toHaveAttribute('data-way', '↓');
+  await axes(page, [0, 1, 0, 0]); await axes(page, [0, 0, 0, 0]); await expect(await ring(page, '#settings-modal'), 'stick down is still down in a menu').toHaveAttribute('data-set', 'invertPitch'); await axes(page, [0, -1, 0, 0]); await axes(page, [0, 0, 0, 0]); await expect(await ring(page, '#settings-modal')).toHaveAttribute('data-preset', 'simple'); await press(page, DOWN);
+  await press(page, A); await expect(t).toHaveAttribute('aria-checked', 'false'); await expect(t).toContainText('up climbs, down dives'); await expect(m.locator('[data-action=up] i')).toHaveAttribute('data-way', '↑'); expect(await saved(page)).toMatchObject({ invertPitch: false, mouseSensitivity: 1.4 });
+  await press(page, B); await press(page, B); await expect(page.locator('#pause-hub')).toBeHidden(); await expect(bar).toContainText('swim, up climbs'); await expect(how).toContainText(/left stick up|left stick down, or hold/); expect((await push(page, 50, 0, -1)).rose, 'off, stick up climbs').toBeGreaterThan(1);
+  await frozen(page); expect((await snap(page)).settings.invertPitch, 'and it is remembered').toBe(false);
 });
 
 test('camera distance is close, normal or wide', async ({ page }) => {
