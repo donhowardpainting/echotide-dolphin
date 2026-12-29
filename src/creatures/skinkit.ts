@@ -5,6 +5,21 @@ export const BODY = 0, PEC = 1, DORSAL = 2, FLUKE = 3, EYE = 4, LEG = 5, CLAW = 
 
 export interface SkinDef { local: string; frag: string; shadow: number; /** Lace wings: blended, but still writes depth. */ clear?: boolean; doubleSide?: boolean }
 
+/**
+ * Tools for painting skin. `bumpy` turns a height in metres into a leaning normal and fades out before `feat`, the size of the
+ * detail, gets smaller than the pixels. `cells` is a Voronoi pattern: distance to the nearest edge, the way out from the middle
+ * of the cell, and a number of its own. `ball` paints an eye on a black bead: q runs -1..1 across it. `lids` is the skin round it.
+ */
+export const KIT = `
+vec3 bumpy(vec3 N, float h, float feat){ vec3 dx = dFdx(vW), dy = dFdy(vW), a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a), k = 1. - smoothstep(.18, .60, max(length(dx), length(dy)) / feat); if (abs(det) < 1e-14 || k <= 0.) return N; vec3 g = (dFdx(h) * a + dFdy(h) * b) / det; float l = length(g); g *= min(1., .55 / max(l, 1e-5)) * (1. - smoothstep(.8, 1.7, l)); /* a cliff is the edge of a scale, not a slope */ return normalize(N - g * k); }
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
+vec4 cells(vec2 p){ vec2 id = floor(p), f = p - id, m = vec2(0.), w = vec2(0.); float d = 9., e = 9.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 o = vec2(i, j), k = o + .15 + .70 * vec2(h21(id + o), h21(id + o + 57.3)) - f; float q = dot(k, k); if (q < d) { e = d; d = q; m = k; w = id + o; } else if (q < e) e = q; } return vec4(sqrt(e) - sqrt(d), -m, h21(w + 9.1)); }
+/* overlapping scallops, tips towards +y: height in x, shaft in y, distance to the hem in z, a number of its own in w */
+vec4 scallop(vec2 p){ vec4 o = vec4(0., 0., 1., 0.); float row = floor(p.y); for (int i = 1; i >= 0; i--) { float r = row - float(i), x = p.x + .5 * mod(r, 2.), c = floor(x), u = x - c - .5, v = p.y - r, hem = 1.36 - 1.7 * u * u - v; if (hem > 0.) { o = vec4(min(1., v * .75) * (1. - .8 * u * u) - .0 * hem, u, hem, h21(vec2(c, r))); break; } } return o; }
+void ball(vec2 q, vec3 iris, float pupil, float slit, inout vec3 alb, inout float gloss, inout vec3 emis){ float r = length(q), pu = length(q * vec2(slit, 1.)); float a = atan(q.y, q.x + 1e-5); alb = iris * (.55 + .6 * texture(uNoise, vec2(a * .8, r * .12)).r) * (1. - .55 * smoothstep(.42, .74, r)); alb = mix(vec3(.004), alb, smoothstep(pupil, pupil + .09, pu)); alb = mix(alb, vec3(.006), smoothstep(.70, .82, r)); gloss = .8; emis += vec3(1., .98, .94) * (smoothstep(.17, .07, length(q - vec2(-.26, .30))) * .85 + smoothstep(.10, .04, length(q - vec2(.24, -.26))) * .18); }
+void lids(vec2 q, vec3 skin, vec3 ring, inout vec3 alb, inout vec3 N, inout float ao){ float r = length(q * vec2(.92, 1.08)); alb = mix(alb, skin, smoothstep(2.3, 1.5, r)); alb = mix(alb, ring, smoothstep(1.42, 1.18, r)); ao *= 1. - .45 * smoothstep(1.7, 1.05, r); }
+/* fine scratches running along x */ float rakes(vec2 p){ vec4 n = texture(uNoise, p * vec2(.13, .9)); return smoothstep(.70, .78, n.g) * smoothstep(.45, .6, texture(uNoise, p * .37 + .4).r); }`;
+
 /** Spine wave: amplitude grows tailward, normals follow the slope. `ax` = axis of the beat. */
 export const spine = (z0: number, L: number, ax: 'x' | 'y', k: string, amp: string) => `
   { float s = clamp((p.z - ${z0.toFixed(3)}) / ${L.toFixed(3)}, 0., 1.15), A = uSwim.y * ${amp} * ${L.toFixed(3)}, ph = uSwim.x - s * ${k}; float g = .05 + .95 * pow(max(s, 1e-5), 2.1); float o = A * g * sin(ph) , sl = A * (2. * pow(max(s, 1e-5), 1.1) * sin(ph) - g * ${k} * cos(ph)) / ${L.toFixed(3)};

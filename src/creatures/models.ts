@@ -2,29 +2,32 @@ import { SPECIMEN } from '../core/genome';
 import { beastSkin } from '../eras/beastSkin';
 import { chimera } from '../eras/chimera';
 import { Mesh, Vector4, type BufferGeometry, type ShaderMaterial } from 'three';
-import { noise3 } from '../core/math';
+import { noise3, rng } from '../core/math';
 import { seaMaterial, usePart } from '../core/materials';
 import type { OceanForm } from '../core/forms';
 import { Geo, mirror, type Section, type Station, type V3 } from './Geo';
-import { AURA, GLOW_SEA, VEIL, BODY, CLAW, DACTYL, DORSAL, EYE, EYES, flap, FLUKE, HEAD, LEG, PEC, spine, STALK, WET, type SkinDef } from './skinkit';
+import { AURA, GLOW_SEA, KIT, VEIL, BODY, CLAW, DACTYL, DORSAL, EYE, flap, FLUKE, HEAD, LEG, PEC, spine, STALK, WET, type SkinDef } from './skinkit';
+import { Sculpt } from '../eras/Sculpt';
+import { lightFur } from './lod';
 import { CEPH_GEO, CEPH_SKIN } from './cephalopods';
 import { PLUMAGE, WILD_GEO, WILD_SKIN } from './wild';
 
 // ------------------------------------------------------------------ dolphin
 function dolphinGeo() {
-  const g = new Geo();
+  const g = new Sculpt();
   const st: Station[] = [
     [-1.27, 0.012, 0.010, 0.010, -0.066], [-1.25, 0.032, 0.022, 0.024, -0.066], [-1.17, 0.045, 0.030, 0.034, -0.064], [-1.07, 0.055, 0.036, 0.045, -0.058], [-1.00, 0.068, 0.055, 0.056, -0.052],
     [-0.955, 0.094, 0.112, 0.070, -0.046], [-0.89, 0.126, 0.165, 0.094, -0.038], [-0.78, 0.160, 0.198, 0.132, -0.028], [-0.60, 0.196, 0.222, 0.180, -0.012], [-0.38, 0.220, 0.240, 0.220, 0], [-0.12, 0.226, 0.246, 0.236, 0],
     [0.14, 0.210, 0.236, 0.218, 0], [0.38, 0.172, 0.206, 0.178, 0.004], [0.60, 0.124, 0.164, 0.132, 0.010], [0.79, 0.078, 0.122, 0.096, 0.014], [0.94, 0.046, 0.086, 0.070, 0.016], [1.05, 0.032, 0.054, 0.048, 0.016], [1.13, 0.028, 0.030, 0.030, 0.016], [1.18, 0.010, 0.012, 0.012, 0.016],
   ];
-  g.loft(st, 68, 34, [BODY, 0, 0, 0]);
+  g.loft(st, lightFur() ? 68 : 120, lightFur() ? 34 : 48, [BODY, 0, 0, 0]);
   const pec: Section[] = [[[0.150, -0.105, -0.62], [0.160, -0.115, -0.40], 0.030], [[0.235, -0.165, -0.585], [0.225, -0.160, -0.375], 0.026], [[0.345, -0.235, -0.480], [0.315, -0.215, -0.325], 0.018], [[0.425, -0.290, -0.355], [0.405, -0.275, -0.262], 0.010], [[0.462, -0.316, -0.262], [0.458, -0.313, -0.236], 0.003]];
-  g.foil(pec, 16, 9, [PEC, 0, 0, 1]).foil(mirror(pec), 16, 9, [PEC, 0, 0, -1]);
-  g.foil([[[0, 0.205, -0.13], [0, 0.190, 0.24], 0.030], [[0, 0.300, -0.030], [0, 0.285, 0.205], 0.024], [[0, 0.395, 0.095], [0, 0.380, 0.225], 0.015], [[0, 0.462, 0.205], [0, 0.452, 0.262], 0.008], [[0, 0.486, 0.285], [0, 0.483, 0.298], 0.002]], 16, 9, [DORSAL, 0, 0, 0]);
+  g.push(0, [0.05, 0.030, -0.975], [0.09, 0.035, 0.022], [0, -0.012, 0.006]).push(0, [0, 0.13, -0.86], [0.09, 0.06, 0.07], [0, 0.008, -0.006]).push(0, [0.130, -0.004, -0.812], [0.03, 0.030, 0.045], [0.006, 0, 0]).push(0, [0, -0.09, -0.80], [0.09, 0.05, 0.12], [0, 0.008, 0]);
+  g.foil(pec, 28, 13, [PEC, 0, 0, 1]).foil(mirror(pec), 28, 13, [PEC, 0, 0, -1]);
+  g.foil([[[0, 0.205, -0.13], [0, 0.190, 0.24], 0.030], [[0, 0.300, -0.030], [0, 0.285, 0.205], 0.024], [[0, 0.395, 0.095], [0, 0.380, 0.225], 0.015], [[0, 0.462, 0.205], [0, 0.452, 0.262], 0.008], [[0, 0.486, 0.285], [0, 0.483, 0.298], 0.002]], 28, 13, [DORSAL, 0, 0, 0]);
   const fl: Section[] = [[[0, 0.016, 0.98], [0, 0.016, 1.205], 0.030], [[0.085, 0.016, 1.035], [0.080, 0.016, 1.262], 0.022], [[0.200, 0.016, 1.135], [0.195, 0.016, 1.290], 0.014], [[0.300, 0.016, 1.240], [0.296, 0.016, 1.325], 0.008], [[0.352, 0.016, 1.325], [0.350, 0.016, 1.348], 0.002]];
-  g.foil(fl, 16, 9, [FLUKE, 0, 0, 1]).foil(mirror(fl), 16, 9, [FLUKE, 0, 0, -1]);
-  for (const s of [-1, 1]) g.blob([s * 0.146, -0.012, -0.815], [0.012, 0.018, 0.021], 8, 10, [EYE, 0, 0, s]);
+  g.foil(fl, 28, 13, [FLUKE, 0, 0, 1]).foil(mirror(fl), 28, 13, [FLUKE, 0, 0, -1]);
+  for (const s of [-1, 1]) g.blob([s * 0.1425, -0.012, -0.815], [0.0150, 0.0150, 0.0165], 12, 16, [EYE, 0, 0, s]);
   return g.build();
 }
 
@@ -44,7 +47,9 @@ function whaleGeo() {
   g.foil([[[0, 1.18, 1.35], [0, 0.95, 3.1], 0.22], [[0, 1.46, 1.95], [0, 1.28, 2.75], 0.14], [[0, 1.66, 2.5], [0, 1.58, 2.78], 0.05], [[0, 1.70, 2.74], [0, 1.68, 2.80], 0.01]], 12, 8, [DORSAL, 0, 0, 0]);
   const fl: Section[] = [[[0, 0.2, 6.1], [0, 0.2, 7.12], 0.17], [[0.55, 0.2, 6.35], [0.5, 0.2, 7.55], 0.13], [[1.25, 0.2, 6.75], [1.2, 0.2, 7.72], 0.09], [[1.95, 0.2, 7.20], [1.9, 0.2, 7.82], 0.05], [[2.42, 0.2, 7.72], [2.4, 0.2, 7.98], 0.02], [[2.55, 0.2, 7.98], [2.54, 0.2, 8.04], 0.004]];
   const saw = (s: number) => -0.02 * Math.sin(s * 60); g.foil(fl, 44, 9, [FLUKE, 0, 0, 1], saw).foil(mirror(fl), 44, 9, [FLUKE, 0, 0, -1], saw);
-  for (const s of [-1, 1]) { g.blob([s * 1.44, -0.34, -4.55], [0.055, 0.085, 0.11], 8, 10, [EYE, 0, 0, s]); for (let i = 0; i < 9; i++) g.blob([s * (0.30 + 0.07 * i), 0.20 + 0.035 * i + (i % 2) * 0.05, -7.0 + i * 0.27], [0.065, 0.05, 0.065], 5, 8, [BODY, 0.05, 0, 0]); }
+  /* acorn barnacles on the chin, the lip and the tips of the flippers */
+  { const R = rng(77); for (let i = 0; i < (lightFur() ? 24 : 80); i++) { const s = R() < 0.5 ? -1 : 1, k = i % 3, z = k ? -7.35 + R() * 0.7 : -4.9 + R() * 0.5, u = (z + 7.55) / 3.2, hw = 0.30 + 1.35 * Math.sqrt(Math.max(0, u)), r = 0.030 + 0.045 * R(), a = k ? -0.5 - R() * 0.8 : -0.25 - R() * 0.3, x = s * Math.cos(a) * hw * 0.92, y = -0.16 + Math.sin(a) * (0.30 + 1.2 * Math.sqrt(Math.max(0, u))) * 0.90; g.blob([x, y, z], [r, r, r], 5, 9, [BODY, 0.02, 3, 0], (px, py, pz) => 1 - 0.35 * Math.max(0, px * s * 0.8 - py * 0.5) ** 6 - 0.0 * pz); } }
+  for (const s of [-1, 1]) { g.blob([s * 1.475, -0.34, -4.55], [0.060, 0.085, 0.095], 12, 16, [EYE, 0, 0, s]); for (let i = 0; i < 9; i++) g.blob([s * (0.30 + 0.07 * i), 0.20 + 0.035 * i + (i % 2) * 0.05, -7.0 + i * 0.27], [0.065, 0.05, 0.065], 5, 8, [BODY, 0.05, 0, 0]); }
   for (let i = 0; i < 7; i++) g.blob([0, 0.22 + i * 0.09, -6.95 + i * 0.34], [0.07, 0.055, 0.07], 5, 8, [BODY, 0.05, 0, 0]);
   return g.build();
 }
@@ -61,15 +66,26 @@ function mantaGeo() {
 }
 
 // ------------------------------------------------------------------ turtle
+/** Middles of the shell's plates in shell space, x mirrored: five down the back, four along each side. */
+const SCUTES = [[0, -0.76], [0, -0.40], [0, -0.02], [0, 0.36], [0, 0.72], [0.50, -0.58], [0.60, -0.20], [0.57, 0.19], [0.44, 0.56]];
 function turtleGeo() {
-  const g = new Geo();
-  g.blob([0, 0.02, 0.02], [0.40, 0.21, 0.50], 26, 40, [DORSAL, 0, 0, 0], (x, y, z) => (y < 0 ? 0.985 : 1 + 0.03 * Math.pow(Math.max(0, 1 - Math.abs(x) * 6), 2)) * (1 - 0.10 * Math.max(0, z)) * (y < 0 ? 1 : 1) * (1 + 0.012 * Math.cos(Math.atan2(x, z) * 22) * (1 - Math.abs(y))), 1);
-  g.loft([[-0.80, 0.02, 0.02, 0.02, -0.01], [-0.78, 0.055, 0.050, 0.045, -0.01], [-0.70, 0.085, 0.080, 0.065, 0], [-0.61, 0.088, 0.082, 0.075, 0], [-0.52, 0.075, 0.068, 0.070, -0.02], [-0.40, 0.10, 0.07, 0.08, -0.03], [-0.28, 0.12, 0.05, 0.06, -0.03]], 26, 20, [BODY, 0, 0, 0]);
-  const f: Section[] = [[[0.24, -0.03, -0.38], [0.30, -0.03, -0.16], 0.045], [[0.42, -0.04, -0.47], [0.44, -0.04, -0.25], 0.036], [[0.60, -0.05, -0.43], [0.56, -0.05, -0.22], 0.026], [[0.78, -0.06, -0.27], [0.70, -0.06, -0.09], 0.016], [[0.90, -0.07, -0.05], [0.85, -0.07, 0.02], 0.005]];
-  g.foil(f, 20, 8, [PEC, 0, 0, 1]).foil(mirror(f), 20, 8, [PEC, 0, 0, -1]);
-  const b: Section[] = [[[0.20, -0.04, 0.34], [0.14, -0.04, 0.46], 0.03], [[0.30, -0.05, 0.42], [0.22, -0.05, 0.58], 0.022], [[0.36, -0.05, 0.55], [0.28, -0.05, 0.66], 0.012], [[0.37, -0.05, 0.64], [0.34, -0.05, 0.68], 0.004]];
-  g.foil(b, 12, 7, [FLUKE, 0, 0, 1]).foil(mirror(b), 12, 7, [FLUKE, 0, 0, -1]); g.tube([[0, -0.04, 0.46], [0, -0.05, 0.56], [0, -0.05, 0.62]], [0.03, 0.018, 0.004], 7, [BODY, 1, 0, 0]);
-  for (const s of [-1, 1]) g.blob([s * 0.078, 0.018, -0.70], [0.014, 0.019, 0.019], 7, 9, [EYE, 0, 0, s]);
+  const g = new Sculpt(), light = lightFur(), sm = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  g.blob([0, 0.02, 0.02], [0.40, 0.21, 0.50], light ? 34 : 60, light ? 52 : 104, [DORSAL, 0, 0, 0]);
+  /* a real shell: domed plates with sunk seams, a thin flared rim with a toothed tail end, and a flat belly */
+  g.warp(0, (x, y, z) => {
+    const qx = x / 0.40, qz = (z - 0.02) / 0.50, r = Math.hypot(qx, qz), up = y > 0.02 ? 1 : 0, taper = 1 - 0.24 * sm(0.0, 1.0, qz) - 0.05 * sm(-0.5, -1, qz); let d1 = 9, d2 = 9; for (const [sx, sz] of SCUTES) { const d = Math.hypot(Math.abs(qx) - sx, qz - sz); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } if (Math.abs(qx) < 0.3) for (const [sx, sz] of SCUTES) if (sx) d2 = Math.min(d2, Math.hypot(-Math.abs(qx) - sx, qz - sz));
+    const e = Math.min(d2 - d1, Math.abs(r - 0.85) * 1.6), dome = sm(0, 0.16, e) * 0.013 + 0.008 * (1 - Math.min(1, d1 * 3)), a = Math.atan2(qx, -qz);
+    const rim = sm(0.80, 1, r), scal = 1 + 0.028 * rim * (Math.abs(Math.sin(a * 12)) - 0.5) * (0.6 + 0.9 * sm(0.1, 0.9, qz)); let h = y - 0.02;
+    if (up) { h = h * (0.98 - 0.10 * qz) + dome * (1 - rim) + 0.012 * Math.exp(-((qx / 0.05) ** 2)) * (1 - r); h += 0.020 * rim; } else h = h * 0.52 + 0.012 * rim;
+    return [x * taper * scal * (1 + 0.05 * rim), 0.02 + h - 0.025 * rim, 0.02 + (z - 0.02) * scal * (1 + 0.03 * rim)];
+  });
+  let at = g.n; g.loft([[-0.812, 0.006, 0.006, 0.006, -0.028], [-0.800, 0.026, 0.026, 0.020, -0.022], [-0.765, 0.052, 0.048, 0.040, -0.012], [-0.710, 0.076, 0.066, 0.058, -0.004], [-0.640, 0.087, 0.074, 0.066, 0], [-0.575, 0.080, 0.066, 0.064, -0.006], [-0.500, 0.074, 0.058, 0.064, -0.020], [-0.40, 0.100, 0.064, 0.076, -0.028], [-0.28, 0.13, 0.05, 0.06, -0.03]], light ? 34 : 64, light ? 22 : 36, [BODY, 0, 0, 0]);
+  g.push(at, [0.062, 0.040, -0.712], [0.022, 0.014, 0.034], [0.010, 0.008, 0]).push(at, [0.074, 0.014, -0.716], [0.018, 0.016, 0.020], [-0.010, 0, 0]).push(at, [0.070, -0.022, -0.690], [0.022, 0.014, 0.045], [0.009, 0, 0]).push(at, [0, -0.036, -0.806], [0.022, 0.018, 0.016], [0, -0.016, -0.004]).push(at, [0.012, 0.004, -0.795], [0.006, 0.005, 0.006], [-0.003, 0, 0.005]);
+  const f: Section[] = [[[0.10, -0.028, -0.34], [0.16, -0.030, -0.06], 0.075], [[0.26, -0.03, -0.415], [0.30, -0.03, -0.15], 0.062], [[0.42, -0.04, -0.478], [0.43, -0.04, -0.235], 0.043], [[0.56, -0.05, -0.462], [0.54, -0.05, -0.220], 0.030], [[0.72, -0.06, -0.345], [0.655, -0.06, -0.140], 0.020], [[0.85, -0.068, -0.170], [0.785, -0.068, -0.035], 0.012], [[0.925, -0.074, -0.010], [0.895, -0.074, 0.030], 0.005]];
+  g.foil(f, light ? 24 : 44, light ? 9 : 14, [PEC, 0, 0, 1]).foil(mirror(f), light ? 24 : 44, light ? 9 : 14, [PEC, 0, 0, -1]);
+  const b: Section[] = [[[0.17, -0.036, 0.26], [0.08, -0.036, 0.44], 0.050], [[0.25, -0.045, 0.36], [0.16, -0.045, 0.53], 0.034], [[0.345, -0.05, 0.47], [0.245, -0.05, 0.655], 0.020], [[0.385, -0.05, 0.60], [0.32, -0.05, 0.700], 0.010], [[0.375, -0.05, 0.675], [0.35, -0.05, 0.705], 0.004]];
+  g.foil(b, 20, 9, [FLUKE, 0, 0, 1]).foil(mirror(b), 20, 9, [FLUKE, 0, 0, -1]); g.tube([[0, -0.04, 0.40], [0, -0.05, 0.54], [0, -0.05, 0.61]], [0.040, 0.020, 0.004], 9, [BODY, 1, 0, 0], 3);
+  for (const s of [-1, 1]) g.blob([s * 0.066, 0.016, -0.715], [0.0165, 0.0165, 0.0165], 12, 16, [EYE, 0, 0, s]);
   return g.build();
 }
 
@@ -121,30 +137,48 @@ const SKIN: Record<Exclude<OceanForm, 'custom'>, SkinDef> = { ...WILD_SKIN, ...C
       vec3 dark = vec3(.095, .150, .190), mid = vec3(.26, .36, .41), pale = vec3(.88, .86, .80); alb = mix(mix(mid, dark, cape), pale, belly);
       if (vPart.x < .5) { float ax = abs(vO.x); float eye = length(vec2(z + .815, (y + .010) * 1.5)); alb = mix(alb, dark * .8, smoothstep(.10, .035, eye) * .9 * step(.05, ax)); float mouth = -.058 - .012 * smoothstep(-1.2, -.92, z) + .03 * smoothstep(-.96, -.86, z); alb = mix(alb, vec3(.03), smoothstep(.0065, .0015, abs(y - mouth)) * smoothstep(-.86, -.90, z)); alb = mix(alb, dark, smoothstep(.034, .012, length(vec2(vO.x, z + .72))) * step(.1, y)); alb *= 1. - .12 * smoothstep(.02, .0, abs(y - .02 - z * .06)) * step(-.7, z); }
       else { alb = mix(mid * .72, dark, .7); if (vPart.x > 2.5) alb = mix(dark, alb, .6); }
-      gloss = .62; sss = vPart.x > .5 ? .35 : .08; ao = .78 + .22 * smoothstep(-.3, .1, y); ${EYES}` },
+      gloss = .62; sss = vPart.x > .5 ? .35 : .08; ao = .78 + .22 * smoothstep(-.3, .1, y); if (vPart.x < 3.5) { /* skin like wet rubber: a grey bridle, faint rakes from other teeth, a skin of moving water */ vec4 f1 = texture(uNoise, vO.zy * 2.3 + vO.x * .7), f2 = texture(uNoise, vO.zy * 11. + vO.x * 5.); float rk = rakes(vO.zy * vec2(1.4, 3.4) + vO.x) * (1. - belly * .5); alb = mix(alb, vec3(.46, .52, .55), rk * .30); alb *= .92 + .10 * f1.r + .05 * f2.g; if (vPart.x < .5) alb = mix(alb, dark * .75, smoothstep(.016, .004, abs(y + .010 - (z + .815) * .20)) * smoothstep(-.80, -.83, z) * smoothstep(-1.02, -.94, z) * .55 * step(.04, abs(vO.x))); N = bumpy(N, .0016 * f1.r + .0004 * f2.g - .0006 * rk, .02); alb = mix(alb, vec3(.70, .56, .52), belly * .16 * f1.g); gloss = .50 + .22 * f2.r; }
+      { vec2 q = vec2(vO.z - (-.815), vO.y - (-.012)) / .0155; if (vPart.x > 3.5 && vPart.x < 4.5) { ball(q * .92, vec3(.11, .062, .030), .42, .75, alb, gloss, emis); sss = 0.; } else if (vPart.x < .5 && abs(vO.x) > .05) lids(q, dark * .55, vec3(.012, .014, .018), alb, N, ao); }` },
   whale: { shadow: 2.6,
     local: `${flap('float a = .30 * sin(uSwim.x * .5 + 1.) * uSwim.y * 5. + .12 * uSwim.w * aPart.w; p.y += s * s * 2.0 * a; p.z += s * s * .5 * cos(uSwim.x * .5) * uSwim.y * 4.;')} if (aPart.x > 2.5 && aPart.x < 3.5) { float a = clamp(-3. * uSwim.y * cos(uSwim.x - 4.4), -.5, .5); p.y -= (p.z - 6.3) * a * .8; n.z += a * n.y; } ${spine(-7.5, 15, 'y', '2.7', '.5')}`,
     frag: `float y = vO.y, z = vO.z; vec4 n1 = texture(uNoise, vO.zy * .11 + vO.x * .05), n2 = texture(uNoise, vO.zx * .42); vec3 dark = vec3(.078, .100, .122), pale = vec3(.82, .82, .78);
       float belly = smoothstep(.10, -.65, y + .55 + (n1.r - .5) * 1.1 + .25 * smoothstep(1., 5., z)); alb = mix(dark * (.8 + .7 * n2.r), pale, belly * .88);
       float pl = smoothstep(-.12, -.40, y) * smoothstep(1.4, -1., z) * smoothstep(-7.4, -6.9, z); if (vPart.x < .5) { float gr = .5 + .5 * cos(vUv.x * 376.99); alb *= mix(1., .50 + .50 * smoothstep(.05, .5, gr), pl); ao *= mix(1., .7 + .3 * gr, pl); alb = mix(alb, vec3(.42, .43, .40), smoothstep(.80, .92, n2.g) * .5); float m = -.12 + .10 * smoothstep(-7., -5., z) - .35 * smoothstep(-5.2, -4.4, z); alb = mix(alb, dark * .4, smoothstep(.045, .01, abs(y - m)) * smoothstep(-4.4, -4.8, z)); }
       if (vPart.x > .5 && vPart.x < 1.5) { alb = mix(pale, dark, smoothstep(.35, .75, n1.r * .7 + n2.r * .3 + N.y * .30 - .05)); } if (vPart.x > 2.5 && vPart.x < 3.5) alb = mix(alb, pale, smoothstep(.1, -.4, N.y) * smoothstep(.35, .6, n2.r + .15));
-      alb += .10 * smoothstep(.72, .80, texture(uNoise, vO.zy * vec2(.9, .22)).g) * dark * 5.; gloss = .34; sss = .05; N = normalize(N + vec3(n2.b - .5, 0., n2.a - .5) * .35); ${EYES}` },
+      alb += .10 * smoothstep(.72, .80, texture(uNoise, vO.zy * vec2(.9, .22)).g) * dark * 5.; gloss = .34; sss = .05; N = normalize(N + vec3(n2.b - .5, 0., n2.a - .5) * .35); if (vPart.x < 3.5) { /* a map of a long life: barnacles in clusters, round scars where others were, long rakes, knobbled lips */
+        vec2 bp = vPart.x < .5 ? vO.zy * 5.5 + vO.x * 1.7 : vO.xz * 5.5; vec4 bc = cells(bp); float where_ = vPart.x < .5 ? smoothstep(-5.6, -7.0, z) * smoothstep(.35, -.25, y) + .5 * smoothstep(5.2, 6.2, z) : smoothstep(.55, .95, vPart.y); float clump = smoothstep(.50, .66, n1.g * .5 + n2.r * .5 + where_ * .16) * where_, r = length(bc.yz); float shell = smoothstep(.36, .28, r) * step(.35, bc.w) * clump, mouth_ = smoothstep(.13, .08, r), scar = smoothstep(.05, .0, abs(r - .27)) * step(.80, bc.w) * smoothstep(.45, .6, n1.r);
+        alb = mix(alb, vec3(.64, .61, .53) * (.75 + .25 * sin(atan(bc.z, bc.y + 1e-5) * 9.)), shell); alb = mix(alb, vec3(.06), shell * mouth_); alb = mix(alb, vec3(.50, .52, .51), scar * .45); float rk = rakes(vO.zy * vec2(.20, .7) + vO.x * .1); alb = mix(alb, vec3(.45, .48, .49), rk * .35);
+        N = bumpy(N, .030 * shell * (1. - mouth_ * .7) + .010 * n2.g - .006 * rk, .06); if (vPart.z > 2.5) alb = vec3(.62, .59, .50) * (.6 + .5 * n2.g); gloss = mix(.42 + .16 * n2.r, .10, max(shell, step(2.5, vPart.z))); }
+      { vec2 q = vec2(vO.z - (-4.55), vO.y - (-.34)) / .088; if (vPart.x > 3.5 && vPart.x < 4.5) { ball(q * .92, vec3(.075, .050, .034), .45, .8, alb, gloss, emis); sss = 0.; } else if (vPart.x < .5 && abs(vO.x) > 1.2) lids(q, dark * .6, vec3(.012), alb, N, ao); }` },
   manta: { shadow: 1.6,
     local: `{ float a = abs(p.x) / 2.5; float ph = uSwim.x * .8 - a * 1.15; float o = sin(ph) * a * a * 1.05 * (.35 + uSwim.y * 3.); p.y += o + .10 * a * a; float sl = sign(p.x) * .8 * a * (sin(ph) - .5 * a * cos(ph)) * (.35 + uSwim.y * 3.); n.x -= sl * n.y; p.x *= 1. - .10 * a * a * abs(sin(ph)); p.y += uSwim.w * p.x * .06 * a; } if (aPart.x > 2.5) { p.y += .12 * aPart.y * sin(uSwim.x - aPart.y * 3.); p.x += .2 * aPart.y * aPart.y * sin(uSwim.x * .5 - aPart.y * 2.); }`,
     frag: `float a = abs(vO.x) / 2.5; vec4 n1 = texture(uNoise, vO.xz * .16); vec3 back = vec3(.055, .095, .120), pale = vec3(.82, .83, .80); float top = smoothstep(-.12, .12, N.y + (vN.y > 0. ? .0 : -.05)); top = smoothstep(-.02, .03, vO.y - .015 * (1. - a) + (gl_FrontFacing ? 0. : 0.));
       vec2 c = vO.xz * 5.2 + 9.; vec2 id = floor(c), f = fract(c) - .5; float r = fract(sin(dot(id, vec2(12.98, 78.23))) * 43758.5); vec2 o = vec2(r, fract(r * 57.)) * .5 - .25; float sp = smoothstep(.20 * (.4 + r), .20 * (.4 + r) - .07, length(f - o)) * step(.30, r) * smoothstep(1., .78, a);
       vec3 T = mix(back * (.7 + n1.r), vec3(.78, .84, .82), sp * .92); T = mix(T, pale, smoothstep(.24, .10, abs(length(vec2(abs(vO.x) - .50, (vO.z + .30) * .8)) - .26)) * .50 * smoothstep(-.8, -.4, vO.z) * smoothstep(.2, -.1, vO.z));
       vec3 B = mix(pale, back * 2., smoothstep(.70, 1., a + (n1.r - .5) * .3)); float gl = abs(abs(vO.x) - .22); B *= 1. - .6 * smoothstep(.10, .06, gl) * smoothstep(.6, .75, fract(vO.z * 7.)) * smoothstep(-.6, -.5, vO.z) * smoothstep(.1, .0, vO.z);
-      alb = mix(B, T, top); if (vPart.x > 1.5) alb = back * 1.2; gloss = .4; sss = .30 * a; ${EYES}` },
+      alb = mix(B, T, top); if (vPart.x > 1.5) alb = back * 1.2; gloss = .4; sss = .30 * a; { vec4 m2 = texture(uNoise, vO.xz * 2.9); float rk = rakes(vO.zx * vec2(.8, 1.9)); if (vPart.x < 1.5) { float gx = abs(vO.x), gz = vO.z + .52, slit = 0.; for (int i = 0; i < 5; i++) { float d = abs(gz - float(i) * .115 - (gx - .24) * .30); slit = max(slit, smoothstep(.020, .006, d)); } slit *= smoothstep(.12, .15, gx) * smoothstep(.40, .34, gx) * (1. - top); alb = mix(alb, vec3(.05, .055, .06), slit * .85); alb = mix(alb, vec3(.42, .47, .48), rk * .28 * top); alb = mix(alb, vec3(.16, .18, .19), (1. - top) * smoothstep(.60, .85, m2.r) * .30 * step(.2, vO.z + a)); N = bumpy(N, .0035 * m2.g - .010 * slit, .03); } gloss = .34 + .20 * m2.r; }
+      { vec2 q = vec2(vO.z + .86, vO.y - .03) / .060; if (vPart.x > 3.5 && vPart.x < 4.5) { ball(q * .92, vec3(.13, .10, .06), .40, .55, alb, gloss, emis); sss = 0.; } }` },
   turtle: { shadow: 0.62,
     local: `${flap('float ph = uSwim.x * .75; float a = sin(ph) * (.45 + uSwim.y * 3.); float d = abs(p.x) - .24; p.y += d * a * 1.05; p.z += d * (.35 * cos(ph) + .10); p.x -= sign(p.x) * d * .22 * abs(a); n.x -= sign(p.x) * a * n.y;')} if (aPart.x > 2.5 && aPart.x < 3.5) { p.y += aPart.y * .05 * sin(uSwim.x * .75 + aPart.w); p.x += aPart.y * .05 * uSwim.z; } if (p.z < -.45) { p.x += uSwim.z * (p.z + .45) * -.35; p.y += .02 * sin(uSwim.x * .4); }`,
-    frag: `vec4 n1 = texture(uNoise, vO.xz * 1.1); if (vPart.x > 1.5 && vPart.x < 2.5) { vec2 q = vec2(vO.x / .40, vO.z / .50); float row = abs(q.x) < .36 ? 0. : 1.; vec2 c = row < .5 ? vec2(q.x / .72, q.y * 2.4) : vec2((abs(q.x) - .36) / .50 - .5, q.y * 2.0 + .5); float e = row < .5 ? .36 - abs(q.x) - .10 * abs(fract(c.y) - .5) : abs(q.x) - .36 + .10 * abs(fract(q.y * 2.4) - .5); float l = min(abs(fract(c.y) - .5) < .5 ? .5 - abs(fract(c.y) - .5) : 0., e * 2.2); l = min(l, (.90 - length(q)) * 3.); float line = smoothstep(.018, .055, abs(l)); vec2 fc = vec2(c.x, fract(c.y) - .5); float ray = texture(uNoise, vec2(atan(fc.y, fc.x) * .8, length(fc) * .25)).r;
-        alb = mix(vec3(.090, .040, .014), vec3(.52, .26, .075), smoothstep(.38, .70, ray)) * (.75 + .5 * n1.r); alb = mix(vec3(.62, .47, .26), alb, line); alb = mix(vec3(.80, .70, .48), alb, smoothstep(-.03, .015, vO.y)); gloss = .42; ao = .75 + .25 * smoothstep(-.1, .1, vO.y); }
-      else { vec2 c = vO.xz * (vPart.x < .5 ? 34. : 26.) + n1.ba * 1.5; vec2 id = floor(c); float m = 9.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 o = vec2(i, j); vec2 k = o + fract(sin(vec2(dot(id + o, vec2(127.1, 311.7)), dot(id + o, vec2(269.5, 183.3)))) * 43758.5) - fract(c); m = min(m, dot(k, k)); } float cell = smoothstep(.50, .22, sqrt(m)); alb = mix(vec3(.66, .58, .38), vec3(.155, .165, .070), cell); alb = mix(alb, vec3(.78, .72, .52), smoothstep(.0, -.5, N.y) * .8); gloss = .22; sss = .3; } ${EYES}` },
+    frag: `vec4 n1 = texture(uNoise, vO.xz * 1.1), n3 = texture(uNoise, vO.xz * 6.3 + vO.y * 4.);
+      if (vPart.x > 1.5 && vPart.x < 2.5) { /* shell: nine plates a side, a ring of marginals, growth rings and burnt-sugar rays in each */
+        vec2 q = vec2(vO.x / (.40 * (1. - .24 * smoothstep(0., 1., (vO.z - .02) / .50))), (vO.z - .02) / .50); float r = length(q); vec2 m = vec2(0.); float d1 = 9., d2 = 9., id = 0.;
+        vec2 S[9] = vec2[9](${SCUTES.map(([x, z]) => `vec2(${x.toFixed(3)}, ${z.toFixed(3)})`).join(', ')}); for (int i = 0; i < 9; i++) { vec2 k = vec2(abs(q.x), q.y) - S[i]; float d = length(k); if (d < d1) { d2 = d1; d1 = d; m = k; id = float(i); } else d2 = min(d2, d); if (i > 4) { k.x = -abs(q.x) - S[i].x; d2 = min(d2, length(k)); } }
+        float seam = d2 - d1, marg = smoothstep(.845, .855, r + .012 * n1.b), a = atan(q.x, -q.y), mc = abs(fract(a * 3.8197) - .5); seam = mix(min(seam, (.85 - r) * 1.8), min((r - .85) * 1.8, (.5 - mc) * .40), marg); if (marg > .5) { m = vec2((fract(a * 3.8197) - .5) * .3, r - 1.); id = 20. + floor(a * 3.8197); }
+        float ang = atan(m.y, m.x + 1e-5), len = length(m), ray = texture(uNoise, vec2(ang * .42 + id * .37, len * .16 + id * .11)).r, rays = smoothstep(.40, .62, ray + .10 * n3.g), rings = sin(seam * 95. + n1.r * 5.);
+        vec3 burnt = vec3(.050, .024, .012), amber = vec3(.205, .088, .026), honey = vec3(.36, .185, .058); alb = mix(burnt, mix(amber, honey, n3.r * .6 + .25 * smoothstep(.30, .02, len)), rays) * (.80 + .35 * n1.r); alb *= .93 + .07 * rings; alb = mix(vec3(.155, .115, .066), alb, smoothstep(.006, .026, seam)); alb = mix(alb, vec3(.10, .12, .055), .42 * smoothstep(.50, .74, n1.g + .15 * n3.r));
+        N = bumpy(N, .0022 * smoothstep(0., .07, seam) + .00035 * rings + .0010 * n3.g, .010); float under = smoothstep(.012, -.012, vO.y); alb = mix(alb, vec3(.70, .60, .38) * (.85 + .2 * n1.r), under); gloss = mix(.17 + .14 * n3.r, .12, under); ao = .72 + .28 * smoothstep(0., .05, seam); sss = .05; }
+      else { /* skin: dark plates with pale seams on head and flippers, soft wrinkled folds on the neck */
+        bool head = vPart.x < .5; float neck = head ? smoothstep(-.60, -.53, vO.z) : 0.; vec4 c = cells(head ? vec2(atan(vO.x, vO.y + .03) * 3.6, vO.z * 36.) : vO.xz * 24.);
+        float plate = smoothstep(.03, .17, c.x), up = smoothstep(-.35, .25, vTop); vec3 pale = vec3(.56, .50, .33), olive = mix(vec3(.060, .070, .036), vec3(.115, .100, .050), c.w); vec3 skin = mix(pale * .62, olive, .55 + .45 * n1.r); alb = mix(mix(pale * .85, olive, plate), skin, neck); alb = mix(vec3(.66, .59, .42) * (.88 + .12 * plate), alb, up);
+        float fold = sin(vO.z * 210. + 5. * n3.r + 2.5 * sin(vO.x * 26.)); N = bumpy(N, mix(.0016 * plate, .0011 * fold + .0008 * n3.g, neck), .008); alb *= mix(1., .86 + .14 * fold, neck); ao = mix(.8 + .2 * plate, .85, neck); gloss = .20 + .10 * plate * (1. - neck); sss = head ? .08 : .30;
+        if (head) { float ax = abs(vO.x), beak = smoothstep(-.755, -.785, vO.z); alb = mix(alb, vec3(.30, .24, .13) * (.7 + .5 * n3.r), beak * .85); gloss = mix(gloss, .42, beak); float ml = -.030 - .012 * smoothstep(-.76, -.80, vO.z) + .016 * smoothstep(-.71, -.66, vO.z), mo = smoothstep(.0050, .0012, abs(vO.y - ml)) * smoothstep(-.652, -.675, vO.z); alb = mix(alb, vec3(.020, .015, .010), mo); alb = mix(alb, vec3(.01), smoothstep(.0042, .0022, length(vec2(ax - .013, vO.z + .797))) * step(-.012, vO.y));
+          vec2 q = vec2(vO.z + .715, vO.y - .016) / .0165; if (ax > .035) lids(q, vec3(.12, .11, .065), vec3(.020, .018, .012), alb, N, ao); } }
+      if (vPart.x > 3.5 && vPart.x < 4.5) { vec2 q = vec2(vO.z + .715, vO.y - .016) / .0165; ball(q * .95, vec3(.10, .062, .028), .40, 1., alb, gloss, emis); sss = 0.; float lid = smoothstep(.38, .48, q.y + .10 * q.x * q.x); alb = mix(alb, vec3(.10, .092, .052), lid); gloss = mix(gloss, .2, lid); emis *= 1. - lid; }` },
   fish: { shadow: 0.09,
     local: `${flap('p.x += aPart.w * s * .010 * sin(uTime * 14.); p.z += s * .008 * cos(uTime * 14.);')} ${spine(-0.155, 0.31, 'x', '4.2', '.9').replace('uSwim.z', '0.')}`,
     frag: `float z = vO.z, y = vO.y; vec3 gold = vec3(.98, .52, .055), ink = vec3(.018, .022, .035); float sc = texture(uNoise, vO.zy * vec2(9., 14.)).g; alb = mix(gold, vec3(.96, .90, .74), smoothstep(-.005, -.06, y) * .75); alb *= .82 + .3 * sc; float b1 = smoothstep(.013, .009, abs(z + .110 + y * .10)), b2 = smoothstep(.016, .011, abs(z - .055 - y * .25)); float w1 = smoothstep(.022, .017, abs(z + .108 + y * .10)), w2 = smoothstep(.024, .019, abs(z - .055 - y * .25)); alb = mix(alb, vec3(.92, .95, .92), max(w1, w2)); alb = mix(alb, ink, max(b1, b2)); alb = mix(alb, SURF * 1.1, smoothstep(.70, .80, texture(uNoise, vec2(y * 7., z * 1.2)).g) * .55 * step(-.09, z));
-      if (vPart.x > .5) { sss = .9; float ray = .75 + .25 * sin(vUv.y * 90.); alb *= ray; if (vPart.x > 2.5) alb = mix(gold, vec3(.95, .92, .8), smoothstep(.6, .95, vUv.x)) * ray; } gloss = .5; ${EYES}` },
+      if (vPart.x > .5) { sss = .9; float ray = .75 + .25 * sin(vUv.y * 90.); alb *= ray; if (vPart.x > 2.5) alb = mix(gold, vec3(.95, .92, .8), smoothstep(.6, .95, vUv.x)) * ray; } gloss = .5; if (vPart.x < .5) { vec4 c = scallop(vec2(y * 95., z * 85. + 20.)); float hd = smoothstep(-.085, -.092, z); alb *= mix(.84 + .20 * smoothstep(0., .4, c.z), 1., hd); N = bumpy(N, .0006 * c.x * (1. - hd), .004); alb *= 1. - .5 * smoothstep(.0022, .0006, abs(length(vec2(z + .118, y * .8)) - .034)) * step(-.1, z); vec2 q = vec2(z + .112, y - .012) / .0085; lids(q * 1.05, alb, vec3(.03, .02, .015), alb, N, ao); } if (vPart.x > 3.5 && vPart.x < 4.5) { vec2 q = vec2(z + .112, y - .012) / .0085; ball(q * .9, vec3(.62, .36, .08), .46, 1., alb, gloss, emis); sss = 0.; }` },
   crab: { shadow: 0.11,
     local: `if (aPart.x > 4.5 && aPart.x < 5.5) { float ph = uSwim.x + aPart.z, st = uAct.w; float lift = max(0., cos(ph)) * st, sw = sin(ph) * st; float sd = sign(aPart.w);
         if (aPart.y > .5 || abs(aPart.w) > 1.5) { vec3 q = p - aPivB; float a = lift * .55 * sd; float c = cos(a), s = sin(a); q.xy = mat2(c, s, -s, c) * q.xy; n.xy = mat2(c, s, -s, c) * n.xy; p = q + aPivB; }
@@ -153,11 +187,13 @@ const SKIN: Record<Exclude<OceanForm, 'custom'>, SkinDef> = { ...WILD_SKIN, ...C
         vec3 q = p - aPivA; float a = .10 * sin(uTime * 1.3 + aPart.w * 1.5) + uAct.x * .55; float c = cos(a), s = sin(a); q.yz = mat2(c, -s, s, c) * q.yz; n.yz = mat2(c, -s, s, c) * n.yz; p = q + aPivA; }
       if (aPart.x > 7.5 || (aPart.x > 3.5 && aPart.x < 4.5)) { float k = max(0., p.y - .012); p.x += k * .22 * sin(uTime * .9 + aPart.w); p.z += k * .22 * sin(uTime * 1.3); }
       p.y += .0022 * sin(uTime * 2.1) + .003 * uAct.w * abs(sin(uSwim.x * 2.));`,
-    frag: `vec4 n1 = texture(uNoise, vO.xz * 7.), n2 = texture(uNoise, vO.xz * 24. + vO.y * 20.); vec3 red = vec3(.74, .095, .035), ter = vec3(.93, .30, .13), cream = vec3(.96, .82, .62); alb = mix(red, ter, clamp(n1.r * 1.5 - .3, 0., 1.)); alb = mix(alb, cream, smoothstep(.66, .82, n2.g) * .40);
+    frag: `vec4 n1 = texture(uNoise, vO.xz * 7.), n2 = texture(uNoise, vO.xz * 24. + vO.y * 20.); vec3 red = vec3(.74, .095, .035), ter = vec3(.80, .22, .085), cream = vec3(.96, .82, .62); alb = mix(red, ter, clamp(n1.r * 1.5 - .3, 0., 1.)); alb = mix(alb, cream, smoothstep(.66, .82, n2.g) * .20);
       if (vPart.x < .5) { alb = mix(alb, red * .42, smoothstep(.55, .70, n1.g) * .55 * smoothstep(0., .02, vO.y)); alb = mix(alb, cream, smoothstep(.004, -.012, vO.y)); N = normalize(N + (vec3(n2.b, .5, n2.a) - .5) * 1.1 + (vec3(n1.b, .5, n1.a) - .5) * .6); }
       else if (vPart.x < 5.5 && vPart.x > 4.5) { float band = smoothstep(.35, .5, sin(vUv.y * 26.) * .5 + .5); alb = mix(alb, cream * .9, band * .38); alb = mix(alb, vec3(.16, .05, .03), smoothstep(.90, .99, vUv.y)); }
       else if (vPart.x < 7.5 && vPart.x > 5.5) { alb = mix(alb, vec3(.95, .88, .76), smoothstep(.78, .97, vUv.y) * step(.69, vUv.y)); alb = mix(alb, red * .7, smoothstep(.6, .75, n1.g) * .4); N = normalize(N + (vec3(n2.b, .5, n2.a) - .5) * .8); }
-      gloss = .30; sss = .12; ao = .55 + .45 * smoothstep(-.03, .02, vO.y); ${EYES} emis += SOLAR * uAct.y * .35 * step(5.5, vPart.x) * step(vPart.x, 7.5);` },
+      { /* chitin: pits and grains, a waxy shine, dark joints with a pale membrane, bristles of dirt in the creases */ vec4 k = cells(vPart.x < .5 ? vO.xz * 420. : vec2(vUv.x * 9., vUv.y * 30.)); float grain = smoothstep(.45, .12, length(k.yz)) * (.4 + .6 * k.w); alb = mix(alb, cream, grain * step(.80, k.w) * .40); alb *= .84 + .20 * grain; float mid_ = vPart.x < .5 ? smoothstep(.0035, .0008, abs(abs(vO.x) - .017 - .10 * abs(vO.z + .006))) * step(.012, vO.y) : 0.; alb *= 1. - .45 * mid_; N = bumpy(N, .00042 * grain - .0009 * mid_, .0024);
+        if (vPart.x > 4.5 && vPart.x < 5.5) { float j = min(abs(vUv.y - .45), abs(vUv.y - .80)); alb = mix(alb, vec3(.70, .42, .30), smoothstep(.040, .022, j)); alb = mix(alb, vec3(.09, .022, .014), smoothstep(.018, .006, j)); ao *= 1. - .4 * smoothstep(.05, .0, j); } gloss = .34 + .22 * n2.r; }
+      sss = .12; ao *= .55 + .45 * smoothstep(-.03, .02, vO.y); if (vPart.x > 3.5 && vPart.x < 4.5) { alb = vec3(.022, .014, .012); gloss = .8; sss = 0.; vec2 q = vec2(vUv.x * 60., vUv.y * 30.); alb *= .7 + .6 * smoothstep(.5, .2, length(fract(q) - .5)); emis += vec3(1., .97, .92) * smoothstep(.55, .95, dot(N, normalize(vec3(.1, .8, .0) + V))) * smoothstep(.90, .97, dot(N, normalize(V + vec3(.2, .7, .1)))) * .6; } emis += SOLAR * uAct.y * .35 * step(5.5, vPart.x) * step(vPart.x, 7.5);` },
 };
 
 const cache = new Map<OceanForm, BufferGeometry>();
@@ -168,6 +204,6 @@ export function makeSkin(form: OceanForm): Skin {
   if (form === 'custom') { const M = chimera(SPECIMEN.genome); return beastSkin(M.geo, M.bones, M.unit, M.look, 'sea'); }
   let g = cache.get(form); if (!g) cache.set(form, (g = BUILD[form]()));
   const swim = new Vector4(0, 0.1, 0, 0), act = new Vector4(), dir = new Vector4(1, 0, 0, 0), veil = new Vector4(0, 0, 0, 0) /* a bare Vector4 has w = 1, which is an aura at full strength */, s = SKIN[form];
-  const m = usePart(seaMaterial({ coat: true, uniforms: { uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uVeil: { value: veil }, uPal: PLUMAGE.uPal, uTail: PLUMAGE.uTail }, vhead: `${HEAD} uniform vec4 uDir; varying float vBend; uniform float uTail; varying float vTop; ${form === 'crab' ? 'attribute vec3 aPivA, aPivB;' : ''}`, fhead: VEIL + 'uniform vec4 uSwim, uDir; varying float vBend; uniform vec4 uAct; uniform vec3 uPal[7]; uniform float uTail; varying float vTop;', local: `vTop = normal.y; vBend = 0.; ${s.local}`, frag: `${s.frag} ${form === 'crab' || form in CEPH_SKIN ? '' : WET} ${AURA} ${GLOW_SEA}`, transparent: s.clear })); if (s.clear) m.depthWrite = true;
+  const m = usePart(seaMaterial({ coat: true, uniforms: { uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uVeil: { value: veil }, uPal: PLUMAGE.uPal, uTail: PLUMAGE.uTail }, vhead: `${HEAD} uniform vec4 uDir; varying float vBend; uniform float uTail; varying float vTop; ${form === 'crab' ? 'attribute vec3 aPivA, aPivB;' : ''}`, fhead: VEIL + 'uniform vec4 uSwim, uDir; varying float vBend; uniform vec4 uAct; uniform vec3 uPal[7]; uniform float uTail; varying float vTop;' + KIT, local: `vTop = normal.y; vBend = 0.; ${s.local}`, frag: `${s.frag} ${form === 'crab' || form in CEPH_SKIN ? '' : WET} ${AURA} ${GLOW_SEA}`, transparent: s.clear })); if (s.clear) m.depthWrite = true;
   const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; return { mesh, swim, act, dir, veil, shadow: s.shadow };
 }
