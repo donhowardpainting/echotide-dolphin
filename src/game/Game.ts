@@ -1,4 +1,4 @@
-import { Matrix4, NoToneMapping, PerspectiveCamera, Quaternion, Vector3, WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { DepthTexture, HalfFloatType, Matrix4, NoToneMapping, PerspectiveCamera, Quaternion, Vector3, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { ChaseCamera } from '../core/ChaseCamera';
 import { FixedClock } from '../core/FixedClock';
@@ -40,14 +40,16 @@ import { listen } from './listen';
 import { Sandbox, type GodAct } from './Sandbox';
 import { world } from '../core/WorldState';
 import { Kits } from './Kits';
+import { fail, graphics, Guard, NoWebGL, type Tier } from '../core/boot';
 import { Voices } from './Voices';
 
-type Tier = 'high' | 'mobile' | 'low';
 const TIERS = {
-  high:   { dpr: 1.75, msaa: 4, detail: 1,    shaft: 18, orbital: 44, caustic: 512, shadow: 4096 },
-  mobile: { dpr: 1.5,  msaa: 2, detail: 0.62, shaft: 12, orbital: 26, caustic: 256, shadow: 2048 },
-  low:    { dpr: 0.5,  msaa: 0, detail: 0.4,  shaft: 8,  orbital: 16, caustic: 256, shadow: 1024 },
-} as const;
+  high:   { dpr: 1.75, msaa: 4, detail: 1,    shaft: 18, orbital: 44, caustic: 512, shadow: 4096, pixels: 3.7e6 },
+  medium: { dpr: 1.25, msaa: 2, detail: 0.7,  shaft: 14, orbital: 32, caustic: 256, shadow: 2048, pixels: 2.1e6 },
+  mobile: { dpr: 1.5,  msaa: 2, detail: 0.62, shaft: 12, orbital: 26, caustic: 256, shadow: 2048, pixels: 2.1e6 },
+  lite:   { dpr: 1,    msaa: 0, detail: 0.4,  shaft: 8,  orbital: 16, caustic: 256, shadow: 1024, pixels: 1.1e6 },
+  low:    { dpr: 0.5,  msaa: 0, detail: 0.4,  shaft: 8,  orbital: 16, caustic: 256, shadow: 1024, pixels: 2.1e6 },
+} as const; /* `pixels` is the most the scene is ever drawn at: a full-screen target costs up to 60 bytes a pixel, and a journey needs two. */
 export const EXPOSURE: Record<WorldId, number> = { star: 0.86, planet: 1.08, ocean: 1.12, micro: 1.02, atom: 1.12, savanna: 1.0, cretaceous: 1.0 };
 /** Where the choice of silence is kept. */ const MUTED = 'echotide.muted';
 export const IDLE: Ctl = { x: 0, y: 0, boost: false };
@@ -57,6 +59,13 @@ const LINGER: Record<OceanForm, number> = { dolphin: 4.4, whale: 24, orca: 9, sh
 const TRAIL: Partial<Record<OceanForm, number>> = { crab: 0.75, octopus: 1.5, fish: 2.2 };
 interface Flight { t: number; dur: number; off: Vector3; q: Quaternion; fov: number }
 const SHOVE = new Vector3(), PUSH = new Vector3(), AWAY = new Vector3();
+
+/** A context from the fast GPU if there is one, and from any that will answer if not. */
+function renderer(canvas: HTMLCanvasElement) {
+  const o = { canvas, antialias: false, depth: false, stencil: false } as const; if (!('WebGL2RenderingContext' in window)) throw new NoWebGL();
+  const context = canvas.getContext('webgl2', { alpha: true, depth: false, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }) ?? canvas.getContext('webgl2', { alpha: true, depth: false, stencil: false, antialias: false }); if (!context) throw new NoWebGL();
+  return new WebGLRenderer({ ...o, context });
+}
 
 export class Game {
   // World and systems. Checkpoints and the debug API stage scenes through these, so they are readable from outside.
@@ -72,13 +81,13 @@ export class Game {
   checkpoint = ''; readonly seed: number; hold = false; frozen = false; staging = false; dirty = 3; readonly review: boolean;
   // Feel
   wet = 0; exposure = 1.1; frames = 0; fps = 60; private skyK = 0; private rush = 0; private wasAbove = 0; private tempo = 1; /** Seconds until the signature ability is back, of how many. */ private cool = 0; coolFor = 1; /** Seconds until the next bite. */ private jaw = 0; private leapWatch = 0; private idle = 9; private sinceAir = 9; /** Seconds of hints left; they go soon after you start moving. */ hintT = 14; private aim = { x: 0, y: 0, r: 0, id: -1 };
-  private last = 0; private slow = 0; private rs = 1; private lost = false; private readonly soft: boolean;
+  private last = 0; private slow = 0; private rs = 1; private lost = false; private readonly soft: boolean; private readonly guard = new Guard(); /** Frames in a row that threw. */ private faults = 0; private losses = 0; private lostT = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     const P = new URLSearchParams(location.search), sd = Number(P.get('seed')); this.review = P.get('review') === '1'; const seed = P.has('seed') && Number.isFinite(sd) ? sd >>> 0 : 5612; this.seed = seed; this.voices = new Voices(seed, this.chronicle);
-    this.r = new WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.r.toneMapping = NoToneMapping; this.r.setClearColor(0x0b4b64, 1);
-    const gl = this.r.getContext(), ex = gl.getExtension('WEBGL_debug_renderer_info'), name = ex ? String(gl.getParameter(ex.UNMASKED_RENDERER_WEBGL)) : ''; this.soft = /swiftshader|llvmpipe|software/i.test(name);
-    const ask = P.get('quality') as Tier | null; this.tier = ask && ask in TIERS ? ask : this.soft && !this.review ? 'low' : matchMedia('(pointer: coarse)').matches ? 'mobile' : 'high'; const q = (this.q = TIERS[this.tier]);
+    this.r = renderer(canvas); this.r.toneMapping = NoToneMapping; this.r.setClearColor(0x0b4b64, 1);
+    const gl = this.r.getContext(), ex = gl.getExtension('WEBGL_debug_renderer_info'), name = ex ? String(gl.getParameter(ex.UNMASKED_RENDERER_WEBGL)) : ''; this.soft = /swiftshader|llvmpipe|software|basic render/i.test(name);
+    const ask = P.get('quality') as Tier | null; this.tier = ask && ask in TIERS ? ask : this.soft && !this.review ? 'low' : this.review ? (matchMedia('(pointer: coarse)').matches ? 'mobile' : 'high') : graphics(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number); const q = (this.q = TIERS[this.tier]);
     this.bakes = new Bakes(this.r, q.caustic); this.post = new Post(this.r, q.msaa, q.shaft);
     const land = P.get('country'); this.chosen = isCountry(land) ? land : null; this.reef = new Reef(this.r, this.seed, COUNTRIES[this.chosen ?? 'bahamas'], q, { splash: (c, v, out) => this.onSplash(c, v, out), dashed: (c) => { if (c === this.body && this.dir.world === 'ocean') { this.audio.dash(c.form); this.feel('dash'); this.chase.shake = Math.max(this.chase.shake, 0.22); } }, trick: (c) => this.onTrick(c), landed: (c, s, h) => this.onLanded(c, s, h), thread: (c) => { if (c === this.body && this.dir.world === 'ocean') { this.journal.arches++; this.journal.add(60); this.audio.chime(2 + (this.journal.arches % 6)); this.hud.toast('Threaded the arch', '+60'); } }, wild: {
       struck: (v, caught) => { if (this.dir.world !== 'ocean') return; this.journal.strikes++; this.deed('strike', this.form); this.journal.add(caught ? 40 : 20); this.audio.thud(v.size, 0.7); this.feel('hit'); this.chase.shake = Math.max(this.chase.shake, 0.6); },
@@ -103,9 +112,9 @@ export class Game {
     this.haptics = new Haptics(() => (i.pad.active ? i.pad.now : null)); this.controls = new Controls(this);
     const quiet = (m: boolean) => { H.muted(m); this.map.muted(m); }; try { if (localStorage.getItem(MUTED) === '1') { a.setMuted(true); quiet(true); } } catch { /* private mode */ }
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 150)); document.addEventListener('visibilitychange', () => { this.clock.reset(); if (document.hidden) this.sound(0); });
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.bakes.volume(); this.reef.bakeShadow(); for (const e of this.eras.all) e.bakeShadow(); this.lost = false; });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.drop(); }); canvas.addEventListener('webglcontextrestored', () => this.regain());
 
-    this.resize(); this.start(); this.warm(); const cp = P.get('checkpoint'); if (cp) seek(this, cp); if (this.review) { this.hold = !!cp; this.frozen = P.get('freeze') === '1'; } expose(this); this.quest.news.greet(this.review, P.get('news')); this.last = performance.now(); this.r.setAnimationLoop((t) => this.loop(t));
+    this.resize(); this.start(); if (this.review) this.warm(); const cp = P.get('checkpoint'); if (cp) seek(this, cp); if (this.review) { this.hold = !!cp; this.frozen = P.get('freeze') === '1'; } expose(this); this.guard.run('news', () => this.quest.news.greet(this.review, P.get('news'))); if (this.review) this.run(); else void this.ease();
   }
 
   /** Something covers the sea, and has the keys. */ get sheet() { return this.lab.open || this.map.open || this.quest.open; }
@@ -114,7 +123,7 @@ export class Game {
   focus() { this.canvas.focus({ preventScroll: true }); }
   get country() { return this.reef.country; }
   /** Something to feel, if there is a controller in hand. */
-  feel(f: Feel, k = 1) { if (!this.staging) this.haptics.play(f, k); }
+  feel(f: Feel, k = 1) { if (!this.staging) this.guard.run('haptics', () => this.haptics.play(f, k)); }
   /** Do this as soon as the journey under way is over, instead of anything else that was waiting. */
   queue(f: () => void) { this.queued = f; }
   /** Thumbs on glass: not while there is a controller in hand. */
@@ -156,9 +165,36 @@ export class Game {
   private get portrait() { return clamp((1.25 - innerWidth / innerHeight) / 0.8, 0, 1); }
   /** Compile every shader up front so no scale change ever hitches. */
   private warm() { const w = this.canvas.width, h = this.canvas.height; this.post.setSize(16, 16); this.bakes.caustics(); for (const id of ['star', 'planet', 'micro', 'atom', 'ocean'] as WorldId[]) this.draw(id, this.post.rtA, 1.6); for (const l of [false, true]) this.post.compose({ on: l, cx: 0.5, cy: 0.5, p: 0.5, inner: 'ocean' }, { exposure: 1, bloom: 0.3, wet: 0, rush: 0 }); this.post.setSize(w, h); }
+  private run() { this.last = performance.now(); this.clock.reset(); this.r.setAnimationLoop((t) => this.frame(t)); }
+  /** Compile a world's shaders side by side in the driver, without holding up the page. Whatever is not ready in time is simply waited for when it is drawn. */
+  private async ready(id: WorldId, rt: WebGLRenderTarget) {
+    const w = { star: this.star, planet: this.planet, micro: this.micro, atom: this.atom, ocean: this.reef }[id as 'ocean'], was = this.r.getRenderTarget(); this.r.setRenderTarget(rt); let done: Promise<unknown>; if (this.r.getContext().getExtension('KHR_parallel_shader_compile')) done = this.r.compileAsync(w.scene, w.cam); else { this.r.compile(w.scene, w.cam); done = new Promise((ok) => setTimeout(ok, 50)); } this.r.setRenderTarget(was);
+    await Promise.race([done, new Promise((ok) => setTimeout(ok, 20_000))]);
+  }
+  /**
+   * What `warm` does, for players: the sea first and at once, then the other worlds one at a time while you swim. Compiling them all before
+   * the first frame froze the page for as long as it took, which on Windows is long enough for the browser to call it unresponsive.
+   */
+  private async ease() {
+    try { await this.ready('ocean', this.post.rtA); } catch (e) { console.warn('Echotide: shaders were not ready early', e); } this.run();
+    const rt = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: this.post.rtA.samples, depthTexture: new DepthTexture(16, 16) });
+    try { for (const id of ['planet', 'star', 'micro', 'atom'] as WorldId[]) { while (this.frames < 30 || this.lost || this.busy || document.hidden) await new Promise((ok) => setTimeout(ok, 250)); await this.ready(id, rt); if (!this.busy && !this.lost) { const was = this.r.getRenderTarget(); this.draw(id, rt, 1.6); this.r.setRenderTarget(was); } } } catch (e) { console.warn('Echotide: a world will be prepared when it is visited', e); } finally { rt.depthTexture?.dispose(); rt.dispose(); }
+  }
+  /** The graphics driver has taken everything back. It usually returns it in a moment. */
+  private drop() {
+    this.lost = true; this.losses++; this.hud.root.classList.add('gl-lost'); clearTimeout(this.lostT); if (this.losses > 2) { this.halt('lost'); return; }
+    const wait = () => { if (!this.lost) return; if (document.hidden) this.lostT = window.setTimeout(wait, 2000); else this.halt('lost'); }; this.lostT = window.setTimeout(wait, 8000);
+  }
+  /** Everything baked on the GPU is gone; make it again, and ask for less this time. */
+  private regain() { clearTimeout(this.lostT); if (this.losses > 2) return; try { this.bakes.volume(); this.reef.bakeShadow(); for (const e of this.eras.all) e.bakeShadow(); this.rs = Math.max(0.5, this.rs * 0.8); this.lost = false; this.resize(); this.hud.root.classList.remove('gl-lost'); this.clock.reset(); } catch (e) { this.halt('lost', e); } }
+  private halt(why: 'lost' | 'frame', e?: unknown) { this.r.setAnimationLoop(null); this.lost = true; try { this.sound(0); void this.audio.ctx?.suspend(); } catch { /* it was only the sound */ } fail(why, e); }
+  /** One bad frame is skipped; only when they keep coming is there no point going on. */
+  private frame(now: number) {
+    try { this.loop(now); this.faults = 0; } catch (e) { if (this.lost) return; if (!this.faults++) console.warn('Echotide: skipped a frame', e); try { this.r.autoClear = true; this.r.setRenderTarget(null); } catch { /* the next frame will tell */ } if (this.faults >= 30) this.halt('frame', e); }
+  }
   /** Build an era and compile its shaders without showing it. */
   compile(w: EraWorldId) { const t = this.r.getRenderTarget(); this.eras.world(w); this.draw(w, this.post.rtB, 1.6); this.r.setRenderTarget(t); }
-  private resize() { this.dirty = 3; const d = Math.min(devicePixelRatio || 1, this.q.dpr) * (this.tier === 'low' ? 0.5 / Math.min(devicePixelRatio || 1, 0.5) : 1) * this.rs; this.r.setPixelRatio(d); this.r.setSize(innerWidth, innerHeight, false); const w = this.canvas.width, h = this.canvas.height; this.post.setSize(w, h); G.uPx.value = h; this.chase.portrait = this.portrait; this.micro.portrait(this.portrait); }
+  private resize() { this.dirty = 3; const d = Math.min(devicePixelRatio || 1, this.q.dpr) * (this.tier === 'low' ? 0.5 / Math.min(devicePixelRatio || 1, 0.5) : 1) * this.rs; this.r.setPixelRatio(Math.min(d, Math.sqrt(this.q.pixels / Math.max(1, innerWidth * innerHeight)))); this.r.setSize(innerWidth, innerHeight, false); const w = this.canvas.width, h = this.canvas.height; this.post.setSize(w, h); G.uPx.value = h; this.chase.portrait = this.portrait; this.micro.portrait(this.portrait); }
 
   // ------------------------------------------------------------ becoming
   /** Bigger, faster and higher bodies can reach further. */
@@ -323,7 +359,7 @@ export class Game {
       this.idle = steer || held ? 0 : this.idle + s; const side = this.portrait > 0.5 ? 0.7 : 1; if (b.air) this.chase.swing(s, 0.98 * side, 3); else if (this.idle > 4 && !this.flight) this.chase.swing(s, rig.cine * side, 0.75); else this.chase.swing(s, 0, steer ? 4.5 : 2);
       if (this.flight) { this.flight.t += s / this.flight.dur; if (this.flight.t >= 1) this.flight = null; } const o = D.hop; if (o && (o.from === 'planet' || o.to === 'planet')) this.skyK = 1 - smooth(0.12, 0.97, D.p); else this.skyK = damp(this.skyK, 0, 3, s);
     }
-    this.kits.step(s); this.quest.step(s); if (!isEraWorld(w) || live('ocean')) { this.makeRoom(s); this.poseOcean(); } const wetIn = w === 'ocean' && this.wasAbove && !this.reef.above ? 0 : this.wasAbove < this.reef.above && w === 'ocean' ? 1 : null; if (wetIn !== null) this.wet = Math.max(this.wet, wetIn); this.wasAbove = this.reef.above; this.wet = this.reef.above ? damp(this.wet, 0, 0.8, s) : damp(this.wet, 0, 9, s);
+    this.kits.step(s); this.guard.run('quest', () => this.quest.step(s)); if (!isEraWorld(w) || live('ocean')) { this.makeRoom(s); this.poseOcean(); } const wetIn = w === 'ocean' && this.wasAbove && !this.reef.above ? 0 : this.wasAbove < this.reef.above && w === 'ocean' ? 1 : null; if (wetIn !== null) this.wet = Math.max(this.wet, wetIn); this.wasAbove = this.reef.above; this.wet = this.reef.above ? damp(this.wet, 0, 0.8, s) : damp(this.wet, 0, 9, s);
     const fast = w === 'ocean' && D.world === 'ocean' && !this.body.air ? this.body.boostK * 0.45 + Math.max(this.body.dash * 0.4, this.body.burst.surge * 0.62, this.quest.pace * 0.6) : 0, fl = this.flight ? Math.sin(Math.PI * this.flight.t) : 0, eb = this.eras.here?.body, race = eb ? Math.max(eb.boostK * 0.28, eb.burst.surge * 0.5) : 0; this.rush = damp(this.rush, Math.max(fast, fl, race), 6, s); this.exposure = damp(this.exposure, EXPOSURE[D.world], 3, s);
     if (!this.busy && this.queued) { const q = this.queued; this.queued = null; q(); }
   }
@@ -345,7 +381,7 @@ export class Game {
   // ------------------------------------------------------------ frame
   private loop(now: number) {
     const real = clamp((now - this.last) / 1000, 0, 0.25); this.last = now; if (this.lost) return; this.fps = damp(this.fps, 1 / Math.max(real, 0.001), 2, Math.min(real, 0.1));
-    const land = this.eras.here; this.input.orbit = (this.dir.world === 'ocean' || !!land) && !this.me.flyer; this.input.sly = !!land && (land.body.m.gait === 'ground' || land.body.species === 'bat'); this.input.kit = this.dir.world === 'ocean' || !!land; this.input.medium = this.controls.medium(); this.input.pad.frame(real); this.input.frame(real); this.controls.frame(real); const c = this.input.poll(real), paused = this.sheet; this.lab.frame(real); this.quest.photo.frame(real); if (!this.frozen && !paused) this.clock.advance(real, (dt) => this.stepSim(dt, c, this.hold ? 0.045 : 1)); this.adapt(real); if (this.frozen) this.dirty--; if (this.lab.open) this.renderLab(); else if (!this.frozen || this.dirty > 0) this.render(); this.ui(real); this.sound(real); if (++this.frames >= 2) window.__GAME_READY__ = true;
+    const land = this.eras.here; this.input.orbit = (this.dir.world === 'ocean' || !!land) && !this.me.flyer; this.input.sly = !!land && (land.body.m.gait === 'ground' || land.body.species === 'bat'); this.input.kit = this.dir.world === 'ocean' || !!land; this.input.medium = this.controls.medium(); this.input.pad.frame(real); this.input.frame(real); this.controls.frame(real); const c = this.input.poll(real), paused = this.sheet; this.lab.frame(real); this.guard.run('photo', () => this.quest.photo.frame(real)); if (!this.frozen && !paused) this.clock.advance(real, (dt) => this.stepSim(dt, c, this.hold ? 0.045 : 1)); this.adapt(real); if (this.frozen) this.dirty--; if (this.lab.open) this.renderLab(); else if (!this.frozen || this.dirty > 0) this.render(); this.ui(real); this.guard.run('sound', () => this.sound(real)); if (++this.frames >= 2) window.__GAME_READY__ = true;
   }
   /** Trade resolution for frame rate before anyone notices either. */
   private adapt(real: number) { if (this.review || this.soft || this.frames < 60 || document.hidden) return; this.slow = clamp(this.slow + (real > 0.0215 ? real : real < 0.0175 ? -real * 0.5 : 0), 0, 2.4); if (this.slow > 1.7 && this.rs > 0.5) { this.rs *= 0.85; this.slow = 0; this.resize(); } }
@@ -360,7 +396,7 @@ export class Game {
   }
   /** This very frame, for a photograph. */ redraw() { this.render(); }
   private render() {
-    this.sandbox.combat.prepare(); this.quest.prepare();
+    this.sandbox.combat.prepare(); this.guard.run('dress', () => this.quest.prepare());
     const asp = innerWidth / innerHeight, h = this.dir.hop, P = this.post; this.post.noShafts(); const need = (w: WorldId) => !h ? this.dir.world === w : h.from === w || h.to === w; if (need('ocean') || need('cretaceous')) this.bakes.caustics(); const living = !!this.eras.here || this.dir.world === 'ocean', glow = living ? Math.max(world.fx.bio * Number(this.dir.world === 'ocean'), world.fx.abyss) * 0.16 : 0; let lens = { on: false, cx: 0.5, cy: 0.5, p: 0, inner: 'ocean' as WorldId };
     if (h) { const outer = h.inward ? h.from : h.to, inner = h.inward ? h.to : h.from, p = this.dir.p; if (p < 0.985) this.draw(outer, P.rtA, asp); if (p > 0.01) this.draw(inner, P.rtB, asp); const cam = isEraWorld(outer) ? this.eras.world(outer).cam : { star: this.star, planet: this.planet, micro: this.micro, atom: this.atom, ocean: this.reef }[outer].cam; lens = { on: true, ...this.lensCentre(outer, cam), p, inner }; }
     else this.draw(this.dir.world, P.rtA, asp);
@@ -388,7 +424,7 @@ export class Game {
     return spread(BEACONS.map((b) => { const facing = b.dir.dot(cam.position) > 1.1; v.copy(b.dir).project(cam); return { id: b.id, x: clamp((v.x * 0.5 + 0.5) * W, half + 8, W - side - half), y: clamp((0.5 - v.y * 0.5) * H + 20, top, bottom), show: facing && (!this.voyage || b.id === at), focus: b.id === at }; }), half * 2 - 8, touch ? 50 : 42, top, bottom);
   }
   private ui(dt: number) {
-    if (this.lab.open) return; this.quest.frame(dt); this.hud.god(world.god); this.hud.deck.frame(this.sandbox.deck, this.sandbox.godBar, world.effects, this.input.pad.active); this.hud.place(eraOfWorld(this.dir.world), this.country.name); this.hud.guide(this.notes.count(this.form), this.notes.unread(this.form) && !this.staging); this.guide.frame(this.form);
+    if (this.lab.open) return; this.guard.run('crest', () => this.quest.frame(dt)); this.hud.god(world.god); this.hud.deck.frame(this.sandbox.deck, this.sandbox.godBar, world.effects, this.input.pad.active); this.hud.place(eraOfWorld(this.dir.world), this.country.name); this.hud.guide(this.notes.count(this.form), this.notes.unread(this.form) && !this.staging); this.guide.frame(this.form);
     this.track(dt); if (!this.target) this.aim.id = -1; if (this.eras.here) { this.landUi(dt); return; } const b = this.body, sea = this.dir.world === 'ocean', touch = this.touch; this.hintT -= dt; const guard = sea && this.reef.eco.pod.active && this.form === 'orca'; if (guard && !this.podWatch) this.deed('pod', 'orca'); this.podWatch = guard; const y = b.pos.y, above = y > 0.3, h = y - Math.max(0, this.reef.groundAt(b.pos.x, b.pos.z)); const depth = !sea ? (this.dir.world === 'atom' ? `${this.atom.orbital} orbital` : '') : b.flyer ? `${h.toFixed(h < 10 ? 1 : 0)} m up` : b.form === 'crab' && y > -0.2 ? 'On the beach' : above ? `${y.toFixed(1)} m above the sea` : `${Math.max(0, -y).toFixed(0)} m deep`;
     const bite = this.hunting ? STRIKE_NAME[this.form]! : null; this.hud.hint(this.form, touch, this.hintT > 0 && !this.dir.busy, sea, bite); const F = FORMS[this.form].world === 'ocean';
     this.hud.frame({ form: this.form, name: F ? this.nameOf(this.form, b) : FORMS[this.form].name, log: this.dir.log, ret: this.reticle(dt), journal: this.journal, touch, busy: this.dir.busy, depth, size: F && b.isCalf ? `${b.size.toFixed(1)} m` : undefined, flip: sea && b.air && F, leaper: F && MOTION[b.form].leap > 0, dash: sea ? { charge: b.burst.charge, on: b.burst.active } : null, beacons: this.beacons(), strike: this.sandbox.scale === 'atom' ? { label: 'Smash', ready: true } : bite ? { label: bite, ready: this.jaw <= 0 } : null, vigor: sea ? b.vigor : null, event: sea ? this.reef.eco.event : null, era: eraOfWorld(this.dir.world), kit: this.kits.model, seize: !!this.sandbox.combat.openingFor, chronicle: this.chronicle, nameOf: (f) => this.nameOf(f) }, dt); const s = this.input.stick; this.hud.stick(s.x, s.y, s.dx, s.dy, s.on);

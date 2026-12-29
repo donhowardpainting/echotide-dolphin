@@ -1,4 +1,4 @@
-import { DepthTexture, DoubleSide, Group, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, type Mesh, type WebGLRenderer } from 'three';
+import { DepthTexture, DoubleSide, Group, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, type Mesh, type WebGLRenderer } from 'three';
 import { Creature, type Env } from '../creatures/Creature';
 import { Ecosystem, type Habitat, type WildHooks } from '../creatures/Ecosystem';
 import { Jellies, School } from '../creatures/School';
@@ -57,7 +57,7 @@ export class Reef implements Habitat {
     this.drift = new Drift(s, this.rnd); this.elements = new Elements(s, { height: (x, z) => this.ter.height(x, z), surf: (x, z) => this.ter.surf(x, z, this.t), fx: this.fx, rings: this.rings, pulses: this.pulses }, seed, VENTS, q.detail); this.biomes = new Biomes(s, this.ter, this, seed, q.detail);
 
     this.eco = new Ecosystem(this, seed, on.wild);
-    this.shadowRT = new WebGLRenderTarget(q.shadow, q.shadow, { depthTexture: new DepthTexture(q.shadow, q.shadow, UnsignedIntType) }); this.settle(this.country);
+    /* only its depth is ever read, so the colour it must have is the smallest there is */ this.shadowRT = new WebGLRenderTarget(q.shadow, q.shadow, { format: RedFormat, depthTexture: new DepthTexture(q.shadow, q.shadow, UnsignedIntType) }); this.settle(this.country);
   }
   /** The sun only moves when you change country, so static shadows are photographed once per coast. */
   bakeShadow() {

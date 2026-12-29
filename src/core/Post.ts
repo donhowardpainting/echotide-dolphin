@@ -22,12 +22,15 @@ vec3 sane(sampler2D t, vec2 u){ vec3 c = texture(t, u).rgb; if (!wild(c)) return
 `;
 
 /** Joins adjacent scales through a lens, adds water light shafts, blooms and grades. */
+/** Four samples a pixel are worth their memory up to about 1080p. Beyond that pixels are small enough that two look the same. */
+export const samplesFor = (msaa: number, pixels: number) => (pixels > 2.4e6 ? Math.min(msaa, 2) : msaa);
+
 export class Post {
   readonly rtA: WebGLRenderTarget; readonly rtB: WebGLRenderTarget; private rtC: WebGLRenderTarget; private rtS: WebGLRenderTarget; private rtS2: WebGLRenderTarget; private sB = new Scene(); private mips: WebGLRenderTarget[] = [];
   private sJ = new Scene(); private sS = new Scene(); private sD = new Scene(); private sU = new Scene(); private sF = new Scene();
   private uj; private us; private ub; private ud; private uu; private uf;
 
-  constructor(private r: WebGLRenderer, msaa: number, steps: number) {
+  constructor(private r: WebGLRenderer, private readonly msaa: number, steps: number) {
     const mk = (samples: number, depth: boolean) => { const t = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples, depthBuffer: depth }); if (depth) t.depthTexture = new DepthTexture(4, 4, UnsignedIntType); return t; };
     this.rtA = mk(msaa, true); this.rtB = mk(msaa, true); this.rtC = mk(0, false); this.rtS = mk(0, false); this.rtS2 = mk(0, false); for (let i = 0; i < 6; i++) this.mips.push(mk(0, false));
     this.uj = { tA: { value: null as unknown }, tB: { value: null as unknown }, tShaft: { value: this.rtS2.texture }, uNoise: G.uNoise, uC: { value: new Vector2(0.5, 0.5) }, uR: { value: 0 }, uP: { value: 0 }, uAsp: { value: 1 }, uOn: { value: 0 }, uTime: G.uTime, uShA: { value: 0 }, uShB: { value: 0 }, uShTint: G.uBeam, uRim: { value: new Color() } };
@@ -45,6 +48,7 @@ export class Post {
     this.sF.add(fsQuad({ uniforms: this.uf, fragmentShader: GLSL_PALETTE + SANE + finalSrc, blending: NoBlending }));
   }
   setSize(w: number, h: number) {
+    this.rtA.samples = this.rtB.samples = samplesFor(this.msaa, w * h);
     for (const t of [this.rtA, this.rtB, this.rtC]) t.setSize(w, h); this.rtS.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.rtS2.setSize(this.rtS.width, this.rtS.height); this.ub.uPx.value.set(1 / this.rtS.width, 1 / this.rtS.height);
     this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); this.uj.uAsp.value = this.uf.uAsp.value = w / h;
   }

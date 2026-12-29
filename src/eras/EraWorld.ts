@@ -1,4 +1,4 @@
-import { DepthTexture, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three';
+import { DepthTexture, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Quaternion, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import type { EraVoice } from '../audio/AudioEngine';
 import { ChaseCamera } from '../core/ChaseCamera';
 import { CLIMATES, type EraClimate } from '../core/eras';
@@ -49,7 +49,7 @@ export class EraWorld implements Place {
     for (const d of DENS[era]) for (let i = 0; i < d.n; i++) this.beasts.push(new Beast(d.of, BUILDS[d.of as Exclude<Species, 'custom'>], this.beasts.length, this.rnd, undefined, d.of === 'velociraptor' || d.of === 'gazelle' ? 0.94 + (i % 3) * 0.05 : d.of === 'hadrosaur' && i % 3 === 2 ? 0.62 : 1)); for (const b of this.beasts) s.add(b.skin.mesh);
     this.eco = new EraEcology(this.beasts, this, seed, { struck: (v, caught) => { this.on.sound('thud', v, 1); this.on.shake(0.6 + v.size * 0.05); this.on.score(caught ? 60 : 25); this.on.deed('strike', this.body); if (this.stalked > 0) this.on.deed('stalk', this.body); }, hurt: (_b, cost, routed) => { this.on.shake(1.2 + cost * 2); this.on.hurt(cost); if (routed) this.on.toast('Driven off', 'Keep your distance and your strength returns'); }, dust: (at, size, wet) => this.dust(at, size, wet), roar: (b) => this.on.sound('roar', b, this.near(b.pos, 120)), pride: () => { if (this.body.species === 'lion') this.on.deed('pack', this.body); }, pack: () => this.on.deed('pack', this.body) });
     this.elements = new Elements(s, { height: (x, z) => this.ter.height(x, z), surf: (x, z) => this.surf(x, z), fx: this.fx, rings: this.rings, pulses: this.pulses }, seed, VENTS[era], q.detail);
-    this.shadowRT = new WebGLRenderTarget(q.shadow, q.shadow, { depthTexture: new DepthTexture(q.shadow, q.shadow, UnsignedIntType) }); this.body = this.beasts[0]; this.bakeShadow(); this.reset();
+    this.shadowRT = new WebGLRenderTarget(q.shadow, q.shadow, { format: RedFormat, depthTexture: new DepthTexture(q.shadow, q.shadow, UnsignedIntType) }); this.body = this.beasts[0]; this.bakeShadow(); this.reset();
   }
   get name() { return this.era; }
   /** The sun of an era never moves, so everything that stands still is photographed once. */
