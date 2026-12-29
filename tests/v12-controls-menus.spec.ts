@@ -111,6 +111,12 @@ test('camera distance is close, normal or wide', async ({ page }) => {
   expect(size[0] / size[1]).toBeCloseTo(0.8, 2); expect(size[2] / size[1]).toBeCloseTo(1.28, 2);
 });
 
+test('a drag that begins on the reticle steers, and only a click there becomes', async ({ page }) => {
+  await page.setViewportSize(LAPTOP); await frozen(page); const middle = async () => { await frames(page, 3); const r = (await page.locator('.ret.on').boundingBox())!; return [r.x + r.width / 2, r.y + r.height / 2]; }; const target = (await snap(page)).nearbyTarget; expect(target).toBeTruthy();
+  for (const preset of ['simple', 'classic']) { await settings(page, { preset }); const [x, y] = await middle(), a = await snap(page); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 120, y, { steps: 4 }); await step(page, 20); const b = await snap(page); await page.mouse.up(); expect(b.form, preset).toBe('dolphin'); expect(b.transitioning).toBe(false); expect(wrap(b.cameraYaw - a.cameraYaw), `${preset}: it still turns`).toBeLessThan(-0.05); }
+  await frozen(page); const [x, y] = await middle(); await page.mouse.click(x, y); for (let i = 0; i < 12 && (await snap(page)).form === 'dolphin'; i++) await step(page, 60); expect((await snap(page)).form).toBe(target);
+});
+
 /** Each card, and the sheet it leads to. */
 const SHEETS = [['settings', '#settings-modal'], ['log', '#collection-log'], ['trophies', '#trophy-reef'], ['news', '#whats-new'], ['map', '#controller-map'], ['guide', '#field-guide'], ['travel', '.world'], ['lab', '#creature-lab']] as const;
 

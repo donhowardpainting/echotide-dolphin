@@ -57,7 +57,7 @@ export class Input {
       }
     });
     document.addEventListener('mousemove', (e) => { if (this.locked && !this.blocked()) this.drag(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160), true); }); // some browsers send one huge jump as they take the pointer
-    const up = (e: PointerEvent) => { const m = this.moved.get(e.pointerId); if (m === undefined) return; this.moved.delete(e.pointerId); if (m < 0.14 && e.type === 'pointerup') this.onTap(e.clientX, e.clientY); if (e.pointerId === this.stickId) this.dropStick(); if (e.pointerId === this.lookId) this.dropLook(); };
+    const up = (e: PointerEvent) => { const m = this.moved.get(e.pointerId); if (m === undefined) return; this.moved.delete(e.pointerId); const over = this.over; this.over = null; if (m < 0.14 && e.type === 'pointerup') { if (over) over(); else this.onTap(e.clientX, e.clientY); } if (e.pointerId === this.stickId) this.dropStick(); if (e.pointerId === this.lookId) this.dropLook(); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('wheel', (e) => { // anywhere, including over the reticle; only the sheets keep their own scrolling
       if ((e.target as Element | null)?.closest?.('.world, .book, .rail-list, .cf-log, #creature-lab, #field-guide, .sheet, .photo')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
@@ -65,6 +65,10 @@ export class Input {
     }, { passive: false });
     settings.onChange(() => { if (!settings.pointerLock) this.release(); this.keys.clear(); });
   }
+
+  /** What a press that began on the reticle means, if it turns out to be a click. */ private over: (() => void) | null = null;
+  /** A press on something floating in the picture: a drag from there steers like any other, and only a click is a click. */
+  through(e: PointerEvent, click: () => void) { this.el.dispatchEvent(new PointerEvent('pointerdown', e)); this.over = this.moved.has(e.pointerId) ? click : null; }
 
   /** Up tips the nose up, for everything that swims or flies. */ get direct() { return settings.simple && (this.medium === 'swim' || this.medium === 'air'); }
   /** The last thing used was a thumb on glass. */ get touchMode() { return this.pad.device === 'touch'; }
