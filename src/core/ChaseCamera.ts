@@ -1,3 +1,4 @@
+import { motion } from './motion';
 import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { clamp, damp, lerp, wrapPi } from './math';
 
@@ -56,7 +57,7 @@ export class ChaseCamera {
     this.fov = damp(this.fov, r.fov + boost * 11 + this.portrait * 12, 4, dt); this.shake = damp(this.shake, 0, 4.5, dt); this.pose(r);
   }
   private pose(r: Rig) {
-    const s = this.shake * 0.02, t = this.t;
+    const s = this.shake * 0.02 * motion(), t = this.t;
     this.e.set(this.pitch.x + this.lookY + this.tilt.x + s * Math.sin(t * 61), this.yaw.x + this.cine + this.lookX + s * Math.sin(t * 47 + 1), this.roll.x + s * Math.sin(t * 53)); this.quat.setFromEuler(this.e);
     // The arm swings on pitch alone; tilt only aims the lens, so the body slides down-frame when looking up.
     this.offset.set(this.side.x, 0, this.back.x).applyEuler(this.arm.set(this.pitch.x + this.lookY, this.yaw.x + this.cine + this.lookX, 0)).addScaledVector(Y, this.up.x * lerp(1, 1.1, r.near));

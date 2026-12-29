@@ -27,6 +27,7 @@ export class Pad {
   onConnect = (_: string) => {}; onDisconnect = (_: string) => {}; onDevice = (_: Device) => {}; onGesture = () => {};
   /** A button went down in play. */ onPress = (_: number) => {}; /** The right trigger was pulled all the way. */ onSurge = () => {}; onPing = () => {}; /** The left trigger has been kept down. */ onCall = () => {}; /** How far the left trigger is pulled, 0..1. */ pull = 0; private kept = -1;
   /** A sheet that has taken over, or null while playing. */ sheet: () => HTMLElement | null = () => null; /** A button, or a stick used as a D-pad, in that sheet. */ onSheet = (_: number, __: HTMLElement) => {}; onScroll = (_x: number, _y: number, _dt: number, __: HTMLElement) => {};
+  /** Photo Mode: sticks and triggers are read as they are, and buttons go to it alone. */ roam: () => boolean = () => false; onRoam = (_: number) => {};
   private readonly known = new Map<number, string>(); private index = -1; private was: boolean[] = []; private readonly held = new Map<number, number>(); private pushed = false; private surged = false; private pinged = false; private lastUse = 0; private nav = { b: -1, t: 0 };
 
   constructor() {
@@ -37,6 +38,7 @@ export class Pad {
   get connected() { return this.known.size > 0; } get active() { return this.device === 'gamepad'; } get name() { return this.now ? label(this.now.id) : ''; }
   get looking() { return this.right.x !== 0 || this.right.y !== 0; }
 
+  /** A key was pressed that nobody else will hear of. */ typed() { this.use('keyboard'); }
   private use(d: Device) { if (d === 'gamepad') this.lastUse = performance.now(); if (d === this.device) return; this.device = d; this.onDevice(d); }
   private rest() { this.left.x = this.left.y = this.right.x = this.right.y = this.thrust = this.lift = this.pull = 0; this.kept = -1; this.held.clear(); }
   /** Who is plugged in. Browsers hide a controller until one of its buttons is pressed, so this is asked every frame as well as on the events. */
@@ -56,6 +58,7 @@ export class Pad {
     for (const i of this.held.keys()) if (!down[i]) this.held.delete(i);
     const rt = val(B.RT), lt = val(B.LT), full = !this.surged && rt >= DASH.on, ping = !this.pinged && lt >= PING.on; this.surged = this.surged ? rt > DASH.off : full; this.pinged = this.pinged ? lt > PING.off : ping;
 
+    if (this.roam()) { this.rest(); for (const i of edges) if (i !== B.LT && i !== B.RT) { this.onRoam(i); if (!this.roam()) return; } [this.left.x, this.left.y] = stick(ax, ay, CURVE.move); [this.right.x, this.right.y] = stick(rx, ry, CURVE.look); this.thrust = clamp((rt - REST) / (DASH.on - REST), 0, 1); this.pull = clamp((lt - REST) / (DASH.on - REST), 0, 1); return; }
     const sheet = this.sheet(); if (sheet) { this.rest(); this.browse(dt, sheet, edges, ax, ay, rx, ry); return; } this.nav.b = -1;
     [this.left.x, this.left.y] = stick(ax, ay, CURVE.move); [this.right.x, this.right.y] = stick(rx, ry, CURVE.look); this.thrust = clamp((rt - REST) / (DASH.on - REST), 0, 1); this.pull = clamp((lt - REST) / (DASH.on - REST), 0, 1); if (!this.pinged) this.kept = -1; else if (ping) this.kept = 0; else if (this.kept >= 0 && (this.kept += Math.min(dt, 0.06)) > LONG) { this.kept = -1; this.onCall(); }
     for (const i of edges) { if (i === B.LT || i === B.RT) continue; this.held.set(i, 0); this.onPress(i); if (this.sheet()) { this.rest(); return; } }

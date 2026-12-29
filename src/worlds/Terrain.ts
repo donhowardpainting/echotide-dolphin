@@ -3,6 +3,7 @@ import type { Country } from '../core/countries';
 import { G } from '../core/globals';
 import { clamp, fbm2, lerp, noise2, smooth } from '../core/math';
 import { seaMaterial } from '../core/materials';
+import { BIOMES, canyonX, presence, SITES } from '../core/biomes';
 import { GRID } from './grid';
 import { FOOTPRINT, islandHeight } from './islandShape';
 import { shoal, waveHeight } from './Waves';
@@ -10,6 +11,8 @@ import { shoal, waveHeight } from './Waves';
 export const REEF_R = 118; export const REEF_C = { x: 14, z: -22 };
 /** Where the sunlit plateau breaks into the canyon. */
 export const edgeX = (z: number) => 34 + 9 * Math.sin(z * 0.034) + 4 * Math.sin(z * 0.09 + 1);
+/** Metres from the middle of the playable sea; over `REEF_R` the current leans you home. Each biome extends the edge round itself. */
+export function afar(x: number, z: number) { let d = Math.hypot(x - REEF_C.x, z - REEF_C.z); if (d > REEF_R) for (const b of SITES) d = Math.min(d, REEF_R + Math.max(0, Math.hypot(x - b.x, z - b.z) - b.r - 4)); return d; }
 export const channelX = (z: number) => 7 * Math.sin(z * 0.055 + 0.4) - 1;
 const islet = (x: number, z: number) => { const a = Math.hypot(x + 104, (z + 132) * 1.15), b = Math.hypot(x + 60, z + 176); return 17.5 * Math.exp(-((a / 31) ** 2)) + 13 * Math.exp(-((b / 17) ** 2)); };
 
@@ -21,6 +24,14 @@ function shape(x: number, z: number): { y: number; rock: number } {
   if (d > -5) { const k = smooth(-2, 30, d), ledge = 2.6 * noise2(x * 0.11 + 9, z * 0.08) + 1.8 * Math.sin(d * 0.75 + 3 * noise2(x * 0.05, z * 0.05)) * k * (1 - k) * 3; y = lerp(y, -52 + 4 * noise2(x * 0.03, z * 0.03), k) + ledge * smooth(-4, 6, d) * (1 - k * 0.6); rock = Math.max(rock, smooth(-4, 3, d) * (1 - smooth(26, 34, d))); }
   const far = Math.hypot(x - REEF_C.x, z - REEF_C.z); y -= 9 * smooth(REEF_R - 10, REEF_R + 60, far) * (x < edgeX(z) ? 1 : 0);
   const isl = islet(x, z); y += isl; rock = Math.max(rock * (1 - smooth(2, 9, isl)), smooth(0.2, 0.6, noise2(x * 0.09, z * 0.09)) * smooth(9, 13, isl)); return { y, rock };
+}
+
+/** The kelp canyon and the trench the ship lies in, cut into the finished seabed. */
+function carve(x: number, z: number, o: { y: number; rock: number }) {
+  const k = presence(BIOMES.kelp, x, z), w = presence(BIOMES.wreck, x, z);
+  if (k > 0) { const d = Math.abs(x - canyonX(z)) + 2.6 * noise2(x * 0.09, z * 0.09), wall = smooth(8.5, 17, d), ledge = 1.5 * Math.sin(d * 1.1 + 4 * noise2(x * 0.06, z * 0.06)) * wall * (1 - wall) * 3; o.y = lerp(o.y, -17.5 + 0.8 * noise2(x * 0.12, z * 0.12) + wall * (12.4 + 2.6 * noise2(x * 0.07 + 4, z * 0.07)) + ledge, k); o.rock = lerp(o.rock, smooth(0.04, 0.4, wall), k); }
+  if (w > 0) { const n = noise2(x * 0.06 + 7, z * 0.06), d = Math.hypot(x - BIOMES.wreck.x, z - BIOMES.wreck.z) / BIOMES.wreck.r; o.y = lerp(o.y, -34 + 1.7 * n + 0.3 * noise2(x * 0.3, z * 0.3) + 4 * smooth(0.5, 0.95, d) * noise2(x * 0.1, z * 0.1 + 9), w); o.rock = lerp(o.rock, smooth(0.12, 0.4, n) * 0.5 + smooth(0.62, 0.8, d) * 0.7, w); }
+  return o;
 }
 
 const { N, CELL, X: OX, Z: OZ } = GRID;
@@ -57,6 +68,11 @@ export class Terrain {
         }
         float bs = blobShadow(vW); alb *= mix(.55, 1., bs); ao *= bs;`,
     })); this.mesh.frustumCulled = false;
+  }
+  /** Dig the biomes. Called once, after the reef has been planted on the older ground, so the reef stays exactly where it was. */
+  dig() {
+    const p = this.g.attributes.position; for (let k = 0; k < N * N; k++) { const x = OX + (k % N) * CELL, z = OZ + Math.floor(k / N) * CELL; if (presence(BIOMES.kelp, x, z) + presence(BIOMES.wreck, x, z) <= 0) continue; const o = carve(x, z, { y: this.h0[k], rock: this.rk0[k] }); this.h0[k] = this.h[k] = o.y; this.rk0[k] = this.rk[k] = o.rock; p.setY(k, o.y); }
+    p.needsUpdate = this.g.attributes.aRock.needsUpdate = true; this.normals(0, 0, N - 1, N - 1); this.upload();
   }
   private normals(i0: number, j0: number, i1: number, j1: number) {
     const v = new Vector3(), n = this.g.attributes.normal, at = (a: number, b: number) => this.h[clamp(b, 0, N - 1) * N + clamp(a, 0, N - 1)];

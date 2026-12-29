@@ -20,6 +20,8 @@ const PORT = process.env.PORT ?? '4173';
 export default defineConfig({
   testDir: 'tests',
   timeout: 240_000,
+  /** A software renderer can hold one frame for several seconds, and the HUD only changes with a frame. */
+  expect: { timeout: 25_000 },
   workers: 1,
   reporter: 'list',
   use: {

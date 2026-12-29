@@ -13,9 +13,14 @@ export class PadNav {
   move(b: number) {
     const s = this.sheet, a = this.at; if (!s || !a) return; const dx = b === B.Left ? -1 : b === B.Right ? 1 : 0, dy = b === B.Up ? -1 : b === B.Down ? 1 : 0;
     if (dx && a instanceof HTMLInputElement) { a.value = String(Number(a.value) + dx * Number(a.step) * 2); a.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    const best = this.next(s, a, dx, dy); if (best) this.mark(best);
+  }
+  /** The same for arrow keys, which move the browser's own focus. */
+  walk(s: HTMLElement, b: number) { const f = document.activeElement as HTMLElement | null, a = f && s.contains(f) ? f : null, to = a ? this.next(s, a, b === B.Left ? -1 : b === B.Right ? 1 : 0, b === B.Up ? -1 : b === B.Down ? 1 : 0) : s.querySelector<HTMLElement>('[data-nav-first]') ?? this.items(s)[0]; to?.focus(); }
+  private next(s: HTMLElement, a: HTMLElement, dx: number, dy: number): HTMLElement | null {
     const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let best: HTMLElement | null = null, bs = 1e9;
     for (const e of this.items(s)) { if (e === a) continue; const q = e.getBoundingClientRect(), x = q.left + q.width / 2 - cx, y = q.top + q.height / 2 - cy, along = x * dx + y * dy; if (along < 4) continue; const gap = dx ? Math.max(0, q.top - r.bottom, r.top - q.bottom) : Math.max(0, q.left - r.right, r.left - q.right), off = Math.abs(dx ? y : x), score = along + gap * 4 + off * 0.35; if (score < bs) { bs = score; best = e; } }
-    if (best) this.mark(best);
+    return best;
   }
   scroll(px: number) { let e = this.at?.parentElement ?? this.sheet; while (e && e !== this.sheet?.parentElement) { if (e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += px; return; } e = e.parentElement; } }
 }

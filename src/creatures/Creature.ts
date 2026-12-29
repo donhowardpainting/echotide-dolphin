@@ -6,7 +6,7 @@ import { Spring } from '../core/ChaseCamera';
 import { isCephalopod, isFlyer, isInsect, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
-import { REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
+import { afar, REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
 import { Dash, DASHES } from './Dash';
 import { flyBird, flyerInstinct, flyInsect, flyTo } from './Flight';
 import { Mind } from './Mind';
@@ -142,7 +142,7 @@ export class Creature {
     if (this.air) { this.fly(dt, c, e, surf); return; }
     const w = mine ? this.wish(c, e) : null, D2 = this.burst;
     if (this.form === 'octopus') { const o = w ?? { yaw: this.yaw - c.x, pitch: c.y, go: Math.min(1, Math.hypot(c.x, c.y)) }; if (grips(this, dt, o, boost > 0.6, e)) { creep(this, dt, o, boost, e); this.stance = damp(this.stance, 1, 7, dt); return; } this.stance = damp(this.stance, 0, 6, dt); }
-    this.wet = damp(this.wet, 0, 6, dt); let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
+    this.wet = damp(this.wet, 0, 6, dt); let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = afar(p.x, p.z);
     if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
     const maxP = lerp(1.32, 0.98, m.mass);
     if (w) {

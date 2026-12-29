@@ -1,10 +1,11 @@
 import type { FormId, WorldId } from '../core/forms';
 import { FORMS } from '../core/forms';
+import type { BiomeId } from '../core/biomes';
 import type { KitSound } from '../core/abilities';
 import { clamp, damp } from '../core/math';
 import { VOICES, type VoiceName } from './voices';
 
-export interface AudioFrame { form: FormId; world: WorldId; above: boolean; speed: number; stride: number; depth: number; hidden: boolean; /** 0..1 nearness of breaking surf. */ shore: number; /** 0..1 how hard wings are working. */ wings: number; /** Mid-trick rotation speed. */ whirl: number }
+export interface AudioFrame { form: FormId; world: WorldId; above: boolean; speed: number; stride: number; depth: number; hidden: boolean; /** 0..1 nearness of breaking surf. */ shore: number; /** 0..1 how hard wings are working. */ wings: number; /** Mid-trick rotation speed. */ whirl: number; /** Which water it is, in the modern sea. */ biome?: BiomeId }
 interface Bed { noise: [freq: number, q: number, gain: number]; drone: [f: number[], gain: number, cut: number, type: OscillatorType] }
 const BEDS: Record<WorldId, Bed> = {
   star:   { noise: [95, 0.6, 0.85],  drone: [[32.7, 49, 65.4, 98.6], 0.20, 210, 'sawtooth'] },
@@ -15,6 +16,14 @@ const BEDS: Record<WorldId, Bed> = {
   savanna:    { noise: [620, 0.35, 0.10], drone: [[65.4, 98, 130.8, 196], 0.045, 620, 'triangle'] },
   cretaceous: { noise: [210, 0.45, 0.24], drone: [[43.7, 65.4, 87.3, 130.8], 0.075, 420, 'sawtooth'] },
 };
+/** The sea sounds different in each biome: lapping light, a slow green rumble, a hum with nobody behind it, and old timber. */
+const WATERS: Record<BiomeId, Bed> = {
+  shallows: BEDS.ocean,
+  kelp:  { noise: [165, 0.55, 0.44], drone: [[49, 73.4, 98, 146.8], 0.085, 330, 'triangle'] },
+  abyss: { noise: [110, 0.9, 0.24],  drone: [[41.2, 61.9, 87.3, 123.8], 0.15, 640, 'sine'] },
+  wreck: { noise: [235, 0.6, 0.32],  drone: [[55, 65.4, 98, 130.8], 0.07, 290, 'sawtooth'] },
+};
+const bedOf = (f: AudioFrame) => (f.world === 'ocean' && f.biome ? WATERS[f.biome] : BEDS[f.world]);
 export type EraVoice = 'roar' | 'sonar' | 'thud' | 'step' | 'bite' | 'pack' | 'growl' | 'dash' | 'splash' | 'spent' | 'eat' | 'swoop';
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], hz = (b: number, s: number) => b * Math.pow(2, s / 12), rand = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -27,7 +36,7 @@ const WARNS: Partial<Record<string, VoiceName>> = { lion: 'growl', lioness: 'gro
  * muffles the highs, warms the lows and rings like a cavern; the moment the lens breaks the surface it opens into plain air.
  */
 export class AudioEngine {
-  ctx: AudioContext | null = null; muted = false; private master!: GainNode; private sea!: BiquadFilterNode; private dry!: GainNode; private verb!: ConvolverNode; private buf!: AudioBuffer; private nf!: BiquadFilterNode; private ng!: GainNode; private wind!: GainNode; private osc: OscillatorNode[] = []; private df!: BiquadFilterNode; private dg!: GainNode; private world: WorldId | '' = ''; private next = 0; private song = 3; private stride = 0; private above = false; private gull = 2; private flutter = 0;
+  ctx: AudioContext | null = null; muted = false; private master!: GainNode; private sea!: BiquadFilterNode; private dry!: GainNode; private verb!: ConvolverNode; private buf!: AudioBuffer; private nf!: BiquadFilterNode; private ng!: GainNode; private wind!: GainNode; private osc: OscillatorNode[] = []; private df!: BiquadFilterNode; private dg!: GainNode; private world = ''; private lap = 2; private next = 0; private song = 3; private stride = 0; private above = false; private gull = 2; private flutter = 0;
   private echo!: GainNode; private hydro!: BiquadFilterNode; private warm!: BiquadFilterNode; private ui!: GainNode; private room!: ConvolverNode; private caveG!: GainNode; private roomG!: GainNode; private readonly cache = new Map<string, AudioBuffer[]>(); /** 1 under water, 0 in air, eased. */ private under = 1; private cutoff = UNDER.cut; private called = 0; private readonly heard: { voice: string; at: number }[] = [];
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
@@ -76,13 +85,14 @@ export class AudioEngine {
   frame(dt: number, f: AudioFrame) {
     const wetWorld = f.world === 'ocean' || f.world === 'cretaceous', deep = wetWorld && !f.above ? 1 : 0; this.under = damp(this.under, deep, deep ? 9 : 24, dt); if (Math.abs(this.under - deep) < 0.004) this.under = deep; this.cutoff = Math.exp(Math.log(OVER.cut) + (Math.log(Math.max(1500, UNDER.cut - f.depth * UNDER.deep)) - Math.log(OVER.cut)) * this.under);
     const c = this.ctx; if (!c) return; if (f.hidden) { if (c.state === 'running') void c.suspend(); return; } if (c.state === 'suspended') void c.resume(); const t = c.currentTime;
-    if (f.world !== this.world) { this.world = f.world; const b = BEDS[f.world]; this.nf.frequency.setTargetAtTime(b.noise[0], t, 0.4); this.nf.Q.setTargetAtTime(b.noise[1], t, 0.4); this.dg.gain.setTargetAtTime(b.drone[1], t, 0.7); this.df.frequency.setTargetAtTime(b.drone[2], t, 0.5); this.osc.forEach((o, i) => { o.type = b.drone[3]; o.frequency.setTargetAtTime(b.drone[0][i], t, 0.35); }); this.next = 1; }
+    const place = f.world === 'ocean' ? `ocean ${f.biome ?? 'shallows'}` : f.world; if (place !== this.world) { const slow = this.world.startsWith('ocean') && place.startsWith('ocean') ? 3 : 1; this.world = place; const b = bedOf(f); this.nf.frequency.setTargetAtTime(b.noise[0], t, 0.4 * slow); this.nf.Q.setTargetAtTime(b.noise[1], t, 0.4 * slow); this.dg.gain.setTargetAtTime(b.drone[1], t, 0.7 * slow); this.df.frequency.setTargetAtTime(b.drone[2], t, 0.5 * slow); this.osc.forEach((o, i) => { o.type = b.drone[3]; o.frequency.setTargetAtTime(b.drone[0][i], t, 0.35 * slow); }); this.next = 1; }
     this.hydro.frequency.setTargetAtTime(this.cutoff, t, 0.02); this.warm.gain.setTargetAtTime(UNDER.boost * this.under, t, 0.03); this.caveG.gain.setTargetAtTime(OVER.cavern + (UNDER.cavern - OVER.cavern) * this.under, t, 0.05); this.roomG.gain.setTargetAtTime(OVER.open * (1 - this.under), t, 0.05);
-    const wild = f.world === 'savanna' || f.world === 'cretaceous', sea = f.world === 'ocean' || f.world === 'cretaceous', b = BEDS[f.world]; this.ng.gain.setTargetAtTime(b.noise[2] * (sea ? 0.6 + f.speed * 1.5 : 1), t, 0.15);
+    const wild = f.world === 'savanna' || f.world === 'cretaceous', sea = f.world === 'ocean' || f.world === 'cretaceous', b = bedOf(f); this.ng.gain.setTargetAtTime(b.noise[2] * (sea ? 0.6 + f.speed * 1.5 : 1), t, 0.15);
     this.sea.frequency.setTargetAtTime(!sea || f.above ? 17000 : Math.max(420, 1150 - f.depth * 16), t, f.above && !this.above ? 0.012 : 0.05); this.wind.gain.setTargetAtTime(sea && f.above ? 0.16 + 0.22 * f.shore * (0.7 + 0.3 * Math.sin(t * 0.8)) + 0.24 * f.speed * (f.form === 'bird' ? 1 : 0.4) + 0.3 * f.whirl : 0, t, f.above ? 0.03 : 0.12); if (wild && f.above) this.wind.gain.setTargetAtTime(0.07 + 0.26 * f.speed * (f.wings > 0 ? 1 : 0.35), t, 0.1); this.above = f.above;
     if (f.form === 'crab') { this.stride += f.stride * dt; if (this.stride > 1) { this.stride -= 1; this.hiss(rand(2200, 4200), 1600, 0.022, 0.32, { q: 3, dry: true }); } }
     if (f.world === 'ocean' && f.above) { this.gull -= dt; if (this.gull < 0) { this.gull = rand(3.5, 9); this.gulls(f.form === 'bird' ? 0.05 : 0.022 + 0.02 * f.shore); } }
     if (f.wings > 0.05) { this.flutter -= dt * (f.form === 'bird' || f.form === 'pteranodon' ? 1.5 + f.wings * 2.4 : f.form === 'dragonfly' ? 26 : 9); if (this.flutter < 0) { this.flutter = 1; if (f.form === 'bird' || f.form === 'pteranodon') this.hiss(300, 900, 0.22, 0.22 * f.wings, { atk: 0.07, q: 0.7, dry: true }); else this.hiss(rand(1500, 2300), 1100, 0.045, 0.07, { atk: 0.012, q: 1.5, dry: true }); } }
+    if (f.world === 'ocean' && !f.above) this.water(dt, f.biome ?? 'shallows');
     this.next -= dt; if (f.world === 'ocean') { this.song -= dt; if (this.song < 0) { this.song = rand(13, 24); this.whale(f.form === 'whale' ? 0.10 : 0.028); } }
     if (this.next > 0) return; this.next = 1;
     if (f.world === 'star') { this.next = rand(1.6, 4); this.hiss(160, 60, 1.8, 0.4, { type: 'lowpass', atk: 0.6 }); } else if (f.world === 'planet') { this.next = rand(2.5, 5); this.bell(hz(220, PENTA[(Math.random() * 7) | 0]), 0.035); }
@@ -91,6 +101,42 @@ export class AudioEngine {
     else if (f.world === 'cretaceous') { this.next = rand(0.8, 3.2); if (!f.above) { if (Math.random() < 0.3) this.voice('mosasaur', 0.13); } else if (Math.random() < 0.12) this.voice('trex-growl', 0.12); else if (Math.random() < 0.3) this.voice('pteranodon', 0.10); else this.voice('chirp', 0.22); if (Math.random() < 0.12) this.hiss(90, 45, 2.6, 0.35, { type: 'lowpass', atk: 0.9 }); }
     else if (f.form === 'orca') { this.next = rand(4, 9); if (Math.random() < 0.4) this.clicks(0.10); else if (Math.random() < 0.7) this.orca(0.06); else this.voice('orca-whistle', 0.5); } else if (f.form === 'dolphin') { this.next = rand(3, 8); if (Math.random() < 0.5) this.clicks(0.09); else this.voice('whistle', 0.5); } else if (f.above) this.next = 1; else { this.next = rand(0.5, 2.4); const g = rand(320, 900); this.tone(g, g * 1.7, 0.07, 0.05); }
   }
+
+  /** Now and then, something only this biome would do. */
+  private water(dt: number, b: BiomeId) {
+    if ((this.lap -= dt) > 0) return; if (b === 'shallows') { this.lap = rand(3.5, 7); this.hiss(320, 1250, 2.6, 0.13, { atk: 1.2, q: 0.5 }); this.hiss(1250, 300, 2.8, 0.10, { at: 1.7, atk: 0.7, q: 0.5 }); }
+    else if (b === 'kelp') { this.lap = rand(3, 7); this.hiss(70, 190, 4.2, 0.55, { type: 'lowpass', atk: 1.9 }); if (Math.random() < 0.5) for (let i = 0; i < 5; i++) this.tone(rand(95, 150), rand(70, 100), 0.09, 0.09, { at: i * rand(0.08, 0.15), type: 'triangle', wet: 0.5 }); }
+    else if (b === 'abyss') { this.lap = rand(4, 9); const f = hz(110, [0, 1, 6, 8, 13][(Math.random() * 5) | 0]); this.tone(f, f * rand(0.94, 1.06), 5.2, 0.075, { atk: 2, vib: 0.006, wet: 1.4, dry: true }); this.tone(f * 1.498, f * 1.52, 4.6, 0.035, { at: 0.6, atk: 1.9, wet: 1.4, dry: true }); if (Math.random() < 0.4) this.bell(hz(1174, PENTA[(Math.random() * 6) | 0]), 0.012, 1); }
+    else { this.lap = rand(3, 8); const f = rand(70, 120); this.tone(f, f * rand(1.25, 1.6), rand(0.7, 1.4), 0.17, { type: 'sawtooth', cut: 420, atk: 0.25, vib: 0.05, wet: 0.8 }); if (Math.random() < 0.35) this.bell(rand(300, 380), 0.02, 0.5); }
+  }
+  // ------------------------------------------------------------ versions 9 and 10
+  /** Coming into a biome. */
+  arrive(b: BiomeId) { const r = { shallows: 392, kelp: 294, abyss: 196, wreck: 220 }[b], s = b === 'abyss' ? [0, 6, 13] : b === 'wreck' ? [0, 3, 10] : [0, 4, 9]; s.forEach((k, i) => this.bell(hz(r, k), 0.045, i * 0.16)); this.lap = 1.5; }
+  /** A Leviathan: a chest the size of a ship, then its own colour on top. `dying` falls away to nothing. */
+  roar(id: 'kraken' | 'megalodon' | 'leviathan', dying = false) {
+    const L = dying ? 3.8 : 2.6, k = dying ? 0.55 : 1; this.tone(id === 'leviathan' ? 74 : 58, (id === 'leviathan' ? 38 : 30) * k, L, 0.95, { type: 'sawtooth', cut: 260, atk: 0.12, vib: 0.05, wet: 0.7, ui: true }); this.tone(44, 22, L, 0.8, { ui: true, atk: 0.06 }); this.hiss(1100, 70, L, 0.8, { type: 'lowpass', atk: 0.10, dry: true });
+    if (id === 'kraken') { for (let i = 0; i < 12; i++) { const f = rand(120, 300); this.tone(f, f * 1.8, 0.11, 0.15, { at: 0.2 + i * 0.09, dry: true }); } this.tone(150, 60 * k, 1.7, 0.3, { at: 0.2, type: 'square', cut: 480, vib: 0.12, wet: 0.6, ui: true }); }
+    else if (id === 'megalodon') { this.voice('mosasaur', 0.9, 1.8); this.hiss(2400, 300, 0.7, 0.5, { at: 0.1, q: 0.6, dry: true }); } else { this.tone(196, 740 * k, 1.5, 0.18, { at: 0.15, atk: 0.4, vib: 0.03, wet: 1.4, ui: true }); this.tone(740, 147 * k, 1.8, 0.16, { at: 1.3, atk: 0.2, vib: 0.04, wet: 1.4, ui: true }); }
+  }
+  /** It is about to strike: a growl, and a pulse that quickens for as long as there is to stop it. */
+  titanWarn(id: 'kraken' | 'megalodon' | 'leviathan') { this.tone(id === 'leviathan' ? 90 : 62, id === 'leviathan' ? 190 : 118, 1.9, 0.5, { type: 'sawtooth', cut: 380, atk: 0.7, vib: 0.06, wet: 0.5, ui: true }); [0, 0.46, 0.84, 1.16, 1.42, 1.62, 1.78].forEach((at, i) => { this.tone(92 + i * 8, 46, 0.14, 0.38 + i * 0.05, { at, atk: 0.004, ui: true }); this.tone(880, 890, 0.07, 0.03 + i * 0.006, { at, atk: 0.003, type: 'triangle', ui: true }); }); }
+  /** The blow itself. */
+  titanStrike(m: string) {
+    if (m === 'beam') { this.tone(330, 312, 1.9, 0.22, { type: 'sawtooth', cut: 2100, atk: 0.04, vib: 0.03, wet: 0.8, ui: true }); this.tone(82, 78, 1.9, 0.5, { type: 'square', cut: 420, atk: 0.04, ui: true }); this.hiss(5200, 2600, 1.8, 0.3, { atk: 0.05, q: 1.4, dry: true }); }
+    else if (m === 'vortex' || m === 'surge') { this.hiss(160, 1100, 2.6, 0.8, { atk: 0.7, q: 1.3, dry: true }); this.tone(64, 118, 2.5, 0.45, { atk: 0.6, vib: 0.10, ui: true }); }
+    else { this.hiss(240, 2400, 0.5, 1, { atk: 0.12, q: 0.6, dry: true }); this.hiss(2400, 160, 0.9, 0.7, { at: 0.35, q: 0.6, dry: true }); this.tone(130, 36, 0.8, 0.8, { at: 0.2, atk: 0.01, ui: true }); }
+  }
+  /** A weak point struck. `big` when that broke the blow. */
+  weakPoint(big: boolean) { this.hiss(7600, 600, 0.18, 0.8, { q: 0.5, atk: 0.001, dry: true }); this.tone(big ? 210 : 260, 34, 0.42, 0.85, { ui: true, atk: 0.002 }); (big ? [0, 7, 12, 19, 24] : [12, 19]).forEach((s, i) => this.bell(hz(587, s), big ? 0.075 : 0.055, 0.02 + i * 0.055)); }
+  lock(on: boolean) { this.tone(on ? 740 : 620, on ? 1110 : 440, 0.08, 0.07, { ui: true, atk: 0.003 }); if (on) this.tone(1110, 1112, 0.10, 0.06, { ui: true, at: 0.08, atk: 0.003 }); }
+  shatter(crystal: boolean) { if (crystal) { for (let i = 0; i < 6; i++) this.bell(rand(1400, 3000), 0.026, i * 0.035); this.hiss(9000, 3000, 0.14, 0.4, { q: 1.5, atk: 0.001, dry: true }); } else { for (let i = 0; i < 6; i++) this.hiss(rand(500, 1500), 240, 0.06, 0.6, { at: i * rand(0.02, 0.05), q: 2, dry: true }); this.tone(170, 55, 0.22, 0.7, { atk: 0.002, dry: true }); } }
+  orb() { const k = PENTA[(this.sung = (this.sung + 1) % 8)]; this.tone(hz(784, k), hz(784, k) * 1.01, 0.35, 0.05, { ui: true, atk: 0.003, wet: 0.5 }); } private sung = 0;
+  shutter() { this.hiss(6500, 2600, 0.035, 0.7, { q: 1.2, atk: 0.001, dry: true }); this.hiss(4200, 1500, 0.05, 0.6, { at: 0.085, q: 1.2, atk: 0.001, dry: true }); this.tone(1600, 700, 0.03, 0.06, { ui: true, atk: 0.001 }); }
+  equip() { [0, 7].forEach((s, i) => this.bell(hz(659, s), 0.05, i * 0.07)); this.hiss(1200, 5200, 0.22, 0.14, { atk: 0.05, dry: true }); }
+  /** A trophy earned; longer if it opened something. */
+  fanfare(n: number) { [0, 4, 7, 12].concat(n ? [16, 19] : []).forEach((s, i) => { this.bell(hz(523, s), 0.075, i * 0.10); this.tone(hz(262, s), hz(262, s), 0.5, 0.05, { at: i * 0.10, type: 'triangle', atk: 0.01, wet: 0.7, ui: true }); }); }
+  /** A Leviathan beaten. */
+  triumph() { [[0, 7, 12], [5, 12, 17], [7, 14, 19], [12, 19, 24, 28]].forEach((c, i) => c.forEach((s) => this.tone(hz(131, s), hz(131, s) * 1.002, i === 3 ? 3.2 : 0.7, 0.085, { at: 0.5 + i * 0.32, type: 'sawtooth', cut: 1700, atk: 0.03, wet: 0.9, ui: true }))); [12, 16, 19, 24, 28].forEach((s, i) => this.bell(hz(523, s), 0.05, 1.5 + i * 0.09)); }
 
   /** The second and third abilities: `big` 0..1 is how large the animal is, and lowers everything. */
   kit(k: KitSound, big = 0.3) {

@@ -39,5 +39,5 @@
 
 /* A window that has just become small is laid out before the script hears of it and adds `.compact`. Whatever only fits a wide one steps aside at once, so there is no moment when two pieces overlap. Same limits as ROOMY in Rail.ts. */
 @media (max-width: 768px), (max-height: 559px) {
-  #hud:not(.compact) { --rw: 0px !important; } #hud:not(.compact) :is(.tray, .rail, .globe span, .globe kbd, .deck, .gbar, .wbadge) { display: none; } #hud:not(.compact) .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud:not(.compact) { --rw: 0px !important; } #hud:not(.compact) :is(.tray, .rail, .globe span, .globe kbd, .deck, .gbar, .wbadge, .crest, .boss) { display: none; } #hud:not(.compact) .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

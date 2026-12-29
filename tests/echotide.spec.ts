@@ -34,6 +34,7 @@ for (const [name, form] of Object.entries(CHECKPOINTS)) {
 }
 
 test('checkpoints are deterministic', async ({ page }) => {
+  test.setTimeout(900_000); // thirty-two page loads
   await page.setViewportSize(SMALL); const pick = (s: Snap) => ({ f: s.form, p: s.position, q: s.previousBodyPosition, l: s.logMeters, t: s.nearbyTarget, s: s.speed, c: s.country, k: s.trick });
   for (const name of Object.keys(CHECKPOINTS)) { await frozen(page, name); const a = pick(await snap(page)); await frozen(page, name); expect(pick(await snap(page)), name).toEqual(a); }
 });
@@ -148,7 +149,7 @@ test('an orca pod with a calf swims in formation, sharks patrol, and both can be
 test('a seabird flies over the island, climbs on a wingbeat, dives, and hands over to another', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page, 'bird'); let s = await snap(page); expect(s.airborne).toBe(true); expect(s.breaching).toBe(false); expect(s.formName).toBe('Scarlet Macaw'); const start = s.position; let overLand = 0;
   for (let i = 0; i < 40; i++) { await step(page, 12); s = await snap(page); if (s.groundHeight > 0.5) overLand++; expect(s.position[1], 'never through the ground').toBeGreaterThan(Math.max(0, s.groundHeight)); } expect(overLand).toBeGreaterThan(5); expect(dist(s.position, start)).toBeGreaterThan(20);
-  await frozen(page, 'bird'); let y = (await snap(page)).position[1]; await page.keyboard.press('Space'); await step(page, 45, { y: 1 }); s = await snap(page); expect(s.position[1]).toBeGreaterThan(y + 1); y = s.position[1]; await step(page, 90, { y: -1 }); expect((await snap(page)).position[1]).toBeLessThan(y);
+  await frozen(page, 'bird'); let y = (await snap(page)).position[1]; await page.keyboard.press('Space'); await step(page, 45, { y: 1 }); s = await snap(page); expect(s.position[1]).toBeGreaterThan(y + 1); y = s.position[1]; await step(page, 120, { y: -1 }); /* the wingbeat of version 8 carries on up for a while */ expect((await snap(page)).position[1]).toBeLessThan(y);
   await frozen(page, 'bird'); expect((await snap(page)).nearbyTarget).toBe('bird'); await page.keyboard.press('e'); s = await settle(page); expect(s.form).toBe('bird'); expect(s.previousBodyForm).toBe('bird');
   await page.keyboard.press('4'); s = await settle(page); expect(s.form).toBe('dolphin'); expect(s.previousBodyForm).toBe('bird'); const b = s.previousBodyPosition; await step(page, 60); s = await snap(page); expect(dist(s.previousBodyPosition, b)).toBeGreaterThan(2); expect(s.previousBodyPosition[1]).toBeGreaterThan(0);
 });
@@ -196,7 +197,7 @@ test('mobile 390x844: every control is visible, apart, big enough to press, and 
   await frozen(p, 'dolphin', 'mobile'); await tidy(p, [...THUMBS, '.bec']); for (const q of ['.act', '.dsh', '.bec', '.globe', '.rail-pill', '.more']) { await expect(p.locator(q).first()).toBeVisible(); const b = (await p.locator(q).first().boundingBox())!; expect(Math.min(b.width, b.height), q).toBeGreaterThanOrEqual(44); }
   await expect(p.locator('.bec')).toContainText('Become'); const cdp = await c.newCDPSession(p), touch = (type: string, ...pts: number[][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
   // The stick appears centred under the thumb, wherever it lands on the left half.
-  for (const [x, y] of [[70, 600], [150, 420]]) { await touch('touchStart', [x, y, 1]); await step(p, 1); await expect(p.locator('.stick')).toBeVisible(); const b = (await p.locator('.stick').boundingBox())!; expect(Math.abs(b.x + b.width / 2 - x)).toBeLessThan(3); expect(Math.abs(b.y + b.height / 2 - y)).toBeLessThan(3); await touch('touchMove', [x + 50, y, 1]); const h = (await snap(p)).heading; await step(p, 40); expect(Math.abs((await snap(p)).heading - h)).toBeGreaterThan(0.1); await touch('touchEnd'); }
+  for (const [x, y] of [[70, 700], [150, 420]]) { await touch('touchStart', [x, y, 1]); await step(p, 1); await expect(p.locator('.stick')).toBeVisible(); const b = (await p.locator('.stick').boundingBox())!; expect(Math.abs(b.x + b.width / 2 - x)).toBeLessThan(3); expect(Math.abs(b.y + b.height / 2 - y)).toBeLessThan(3); await touch('touchMove', [x + 50, y, 1]); const h = (await snap(p)).heading; await step(p, 40); expect(Math.abs((await snap(p)).heading - h)).toBeGreaterThan(0.1); await touch('touchEnd'); }
   // Double-tap Dash leaps, and the ability button turns into Flip! while airborne.
   await expect(p.locator('.act')).not.toContainText('Flip!'); await p.locator('.dsh').tap(); await p.locator('.dsh').tap(); await until(p, 'breach', (s) => s.breaching); await step(p, 2); await expect(p.locator('.act')).toContainText('Flip!'); await p.locator('.act').tap(); await step(p, 6); expect((await snap(p)).trick).toBeTruthy(); await tidy(p, ['.trick', '.id', '.act', '.dsh', '.rest']);
   await until(p, 'splashdown', (s) => !s.breaching); await p.locator('.globe').tap(); await expect(p.locator('.world')).toBeVisible(); await apart(p, ['.world', '.id', '.globe', '.more']); await p.locator('.land[data-country=australia]').tap(); await until(p, 'arrive in Australia', (s) => s.country === 'australia' && s.world === 'ocean' && !s.transitioning, {}, 30, 60);
@@ -282,7 +283,7 @@ test('octopus, squid and giant squid are found by the reticle, become with E, an
 
 test('hints name the controls, then get out of the way once you move', async ({ page }) => {
   await page.setViewportSize(DESK); await frozen(page, 'dolphin'); await expect(page.locator('.hint')).toHaveClass(/on/); for (const t of ['WASD', 'dash', 'breach', 'dive, rise']) await expect(page.locator('.hint')).toContainText(t);
-  await apart(page, ['.id', '.tr', '#scale-rail', '.hint']); await page.keyboard.down('w'); await step(page, 10); await page.keyboard.up('w'); await expect(page.locator('.hint')).not.toHaveClass(/on/, { timeout: 8000 });
+  await apart(page, ['.id', '.tr', '#scale-rail', '.hint']); await page.keyboard.down('w'); await step(page, 10); await page.keyboard.up('w'); await expect(page.locator('.hint')).not.toHaveClass(/on/, { timeout: 40_000 });
 });
 
 test('mobile Dash button: labelled, apart from everything, dashes, recharges, and works in landscape', async ({ browser }) => {

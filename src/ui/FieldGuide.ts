@@ -2,6 +2,7 @@ import './guide.css';
 import { FORMS, type FormId } from '../core/forms';
 import { factOf, type FieldNotes } from '../game/FieldNotes';
 import { kitIcon } from './AbilityBar';
+import { TROPHY } from './icons';
 import { portrait, svg } from './glyphs';
 import { kitOf, type Kit } from '../core/abilities';
 import { perkLine, TOP, type Mastery, type Standing } from '../core/mastery';
@@ -13,7 +14,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = '') =>
 
 /** A card for whichever species you are, or picked from your history: what it is, and why it is like that. */
 export class FieldGuide {
-  readonly el = el('section', 'fg'); open = false; species: FormId = 'dolphin'; private pinned = false; private form: FormId = 'dolphin'; private key = ''; private done = 0; onOpen = () => {}; onGesture = () => {};
+  readonly el = el('section', 'fg'); open = false; species: FormId = 'dolphin'; private pinned = false; private form: FormId = 'dolphin'; private key = ''; private done = 0; onOpen = () => {}; onGesture = () => {}; onTrophies = () => {};
   constructor(private root: HTMLElement, private notes: FieldNotes, private nameOf: (f: FormId) => string, private mastery: Mastery) { this.el.id = 'field-guide'; this.el.setAttribute('role', 'complementary'); this.el.setAttribute('aria-label', 'Field guide'); root.append(this.el); }
   toggle() { if (this.open) this.hide(); else this.show(this.form); }
   show(f: FormId) { this.species = f; this.pinned = f !== this.form; this.open = true; this.notes.read(f); this.key = ''; this.root.classList.add('guiding'); this.el.classList.add('on'); this.onOpen(); this.draw(); this.el.scrollTop = 0; }
@@ -33,7 +34,7 @@ export class FieldGuide {
     const stats = el('dl', 'fg-stats'); for (const [k, v] of F.stats) { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); stats.append(d); }
     const power = el('p', 'fg-power'); power.append(el('small', '', 'Evolution superpower'), el('b', '', F.power)); power.dataset.fgPower = F.power; const why = el('div', 'fg-why'); why.append(el('h3', '', 'Why it evolved this way'), el('p', '', F.why));
     const list = el('div', 'fg-notes'), nh = el('h3', '', 'Field notes'), n = el('em', '', `${done} of ${pages.length}`), bar = el('i'), ul = el('ul'); list.dataset.fgNotes = `${done}/${pages.length}`; nh.append(n); bar.style.setProperty('--k', String(done / Math.max(1, pages.length)));
-    for (const p of pages) { const li = el('li', p.done ? 'on' : ''), g = el('i'), d = el('div'); g.innerHTML = p.done ? TICK : LOCK; d.append(el('b', '', p.done ? p.note.title : HOW[p.note.on]), el('span', '', p.done ? p.note.text : 'Do this to write the note')); li.dataset.note = p.note.on; li.append(g, d); ul.append(li); } list.append(nh, bar, ul); if (grew) list.classList.add('grew');
+    for (const p of pages) { const li = el('li', p.done ? 'on' : ''), g = el('i'), d = el('div'); g.innerHTML = p.done ? TICK : LOCK; d.append(el('b', '', p.done ? p.note.title : HOW[p.note.on]), el('span', '', p.done ? p.note.text : 'Do this to write the note')); li.dataset.note = p.note.on; li.append(g, d); ul.append(li); } list.append(nh, bar, ul); const cups = el('button', 'fg-cups'); cups.innerHTML = `${TROPHY}<span>Trophies and cosmetics</span>`; cups.addEventListener('click', () => { this.onGesture(); this.hide(); this.onTrophies(); }); list.append(cups); if (grew) list.classList.add('grew');
     this.el.append(head, power, ...(kit ? [this.kit(f, kit, M)] : []), facts, stats, why, list); this.el.scrollTop = top; this.el.style.setProperty('--tall', FORMS[f].world);
   }
 }
