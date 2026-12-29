@@ -126,6 +126,8 @@ export class AudioEngine {
   titanStrike(m: string) {
     if (m === 'beam') { this.tone(330, 312, 1.9, 0.22, { type: 'sawtooth', cut: 2100, atk: 0.04, vib: 0.03, wet: 0.8, ui: true }); this.tone(82, 78, 1.9, 0.5, { type: 'square', cut: 420, atk: 0.04, ui: true }); this.hiss(5200, 2600, 1.8, 0.3, { atk: 0.05, q: 1.4, dry: true }); }
     else if (m === 'vortex' || m === 'surge') { this.hiss(160, 1100, 2.6, 0.8, { atk: 0.7, q: 1.3, dry: true }); this.tone(64, 118, 2.5, 0.45, { atk: 0.6, vib: 0.10, ui: true }); }
+    else if (m === 'shakeoff' || m === 'roll') { for (let i = 0; i < 3; i++) { this.hiss(260, 1900, 0.4, 0.8, { at: i * 0.38, atk: 0.16, q: 0.7, dry: true }); this.tone(52, 88, 0.42, 0.6, { at: i * 0.38, atk: 0.12, ui: true }); } }
+    else if (m === 'dive' || m === 'sound') { this.hiss(900, 110, 2.6, 0.7, { type: 'lowpass', atk: 0.5, dry: true }); this.tone(92, 34, 2.4, 0.5, { atk: 0.4, ui: true }); }
     else { this.hiss(240, 2400, 0.5, 1, { atk: 0.12, q: 0.6, dry: true }); this.hiss(2400, 160, 0.9, 0.7, { at: 0.35, q: 0.6, dry: true }); this.tone(130, 36, 0.8, 0.8, { at: 0.2, atk: 0.01, ui: true }); }
   }
   /** A weak point struck. `big` when that broke the blow. */
@@ -135,6 +137,31 @@ export class AudioEngine {
   orb() { const k = PENTA[(this.sung = (this.sung + 1) % 8)]; this.tone(hz(784, k), hz(784, k) * 1.01, 0.35, 0.05, { ui: true, atk: 0.003, wet: 0.5 }); } private sung = 0;
   shutter() { this.hiss(6500, 2600, 0.035, 0.7, { q: 1.2, atk: 0.001, dry: true }); this.hiss(4200, 1500, 0.05, 0.6, { at: 0.085, q: 1.2, atk: 0.001, dry: true }); this.tone(1600, 700, 0.03, 0.06, { ui: true, atk: 0.001 }); }
   equip() { [0, 7].forEach((s, i) => this.bell(hz(659, s), 0.05, i * 0.07)); this.hiss(1200, 5200, 0.22, 0.14, { atk: 0.05, dry: true }); }
+  // ---- the hunt. Every blow is a crack you hear and a thud you feel, with the water closing after it.
+  /** Body against body. `k` about 1 for a ram and 2 for everything you have. */
+  ram(k = 1) { this.hiss(3200, 420, 0.07, 0.7 * k, { q: 0.6, atk: 0.001, dry: true }); this.tone(150, 34, 0.34 + 0.1 * k, Math.min(1.1, 0.8 * k), { atk: 0.002, ui: true }); this.tone(62, 27, 0.7, 0.5 * k, { at: 0.02, atk: 0.004, ui: true }); this.hiss(700, 120, 0.55, 0.4 * k, { at: 0.05, type: 'lowpass', atk: 0.02, dry: true }); }
+  /** Coiling, then away. */
+  coil() { this.hiss(220, 1700, 0.32, 0.55, { atk: 0.14, q: 0.8, dry: true }); this.tone(58, 120, 0.3, 0.3, { atk: 0.1, ui: true }); }
+  /** Jaws, shutting. */
+  jaws() { this.hiss(5200, 900, 0.045, 0.85, { q: 0.9, atk: 0.001, dry: true }); this.tone(320, 64, 0.12, 0.6, { type: 'triangle', atk: 0.001, ui: true }); this.tone(88, 40, 0.3, 0.55, { at: 0.02, ui: true, atk: 0.003 }); }
+  /** One shake of the head while holding on; `n` counts them. */
+  shakeHold(n: number) { this.tone(120 + (n % 2) * 26, 52, 0.14, 0.55, { atk: 0.004, ui: true }); this.hiss(1100 + (n % 2) * 500, 320, 0.13, 0.42, { q: 1.1, atk: 0.008, dry: true }); for (let i = 0; i < 3; i++) this.tone(rand(320, 700), rand(800, 1300), 0.06, 0.06, { at: i * 0.03, dry: true }); }
+  /** Flukes, flat, with everything behind them. */
+  tailSlap() { this.hiss(6200, 1200, 0.05, 1, { q: 0.4, atk: 0.001, dry: true }); this.hiss(1500, 140, 0.6, 0.8, { at: 0.02, type: 'lowpass', atk: 0.004, dry: true }); this.tone(196, 38, 0.30, 0.95, { atk: 0.001, ui: true }); }
+  /** Seven tonnes out of the air. */
+  slam() { this.ram(1.5); this.tone(46, 21, 1.5, 1, { at: 0.03, atk: 0.01, ui: true }); this.hiss(5200, 700, 1.3, 0.7, { at: 0.06, q: 0.4, atk: 0.03, dry: true }); this.hiss(420, 70, 1.8, 0.8, { at: 0.1, type: 'lowpass', atk: 0.05, dry: true }); }
+  /** Over and out of the way. */
+  corkscrew() { this.hiss(500, 2600, 0.22, 0.5, { atk: 0.05, q: 1.4, dry: true }); this.hiss(2600, 600, 0.3, 0.36, { at: 0.16, atk: 0.03, q: 1.4, dry: true }); }
+  /** An order, in clicks and a short phrase of its own, and the pod answering. */
+  podCommand(c: 'surround' | 'wave' | 'herd' | 'fallback') { const n = { surround: [0, 3, 7], wave: [0, 0, 7, 12], herd: [0, 5, 12], fallback: [12, 5, 0] }[c]; this.clicks(0.16); n.forEach((k, i) => this.tone(hz(880, k), hz(880, k) * (c === 'fallback' ? 0.86 : 1.12), 0.17, 0.085, { at: 0.05 + i * 0.10, atk: 0.012, wet: 0.9, ui: true })); this.orca(0.05, 0.42); }
+  /** The whole pod, at once. */
+  syncStrike() { this.ram(1.7); [0, 7, 12, 16, 19, 24].forEach((k, i) => this.bell(hz(392, k), 0.075, 0.03 + i * 0.045)); this.tone(98, 392, 0.6, 0.16, { atk: 0.05, wet: 1.2, ui: true }); this.orca(0.08, 0.2); }
+  /** Not much air left. */
+  gasp() { [0, 0.26].forEach((at) => { this.tone(74, 50, 0.2, 0.5, { at, atk: 0.01, ui: true }); this.tone(587, 554, 0.13, 0.045, { at, atk: 0.01, ui: true }); }); }
+  /** The giant sings; `k` is how near it is. */
+  giant(k: number) { this.voice('blue-whale', 0.35 + 1.5 * k); }
+  /** It gives way, and is given its due. */
+  tribute() { this.giant(0.9); [[0, 7], [4, 11], [7, 14], [12, 19, 24]].forEach((c, i) => c.forEach((k) => this.tone(hz(131, k), hz(131, k) * 1.002, 2.6, 0.06, { at: 0.8 + i * 0.7, type: 'triangle', atk: 0.4, wet: 1.2, ui: true }))); [12, 16, 19, 24].forEach((k, i) => this.bell(hz(523, k), 0.045, 3.2 + i * 0.16)); }
   /** A trophy earned; longer if it opened something. */
   fanfare(n: number) { [0, 4, 7, 12].concat(n ? [16, 19] : []).forEach((s, i) => { this.bell(hz(523, s), 0.075, i * 0.10); this.tone(hz(262, s), hz(262, s), 0.5, 0.05, { at: i * 0.10, type: 'triangle', atk: 0.01, wet: 0.7, ui: true }); }); }
   /** A Leviathan beaten. */

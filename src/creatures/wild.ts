@@ -12,19 +12,20 @@ export function setPlumage(c: Country) {
 }
 type Wild = 'orca' | 'shark' | 'bird' | 'butterfly' | 'dragonfly';
 
-// ------------------------------------------------------------------ orca, 6.5 m
-function orcaGeo() {
-  const g = new Sculpt(), st: Station[] = [
+// ------------------------------------------------------------------ orca, sculpted at 6.5 m
+/** `d` asks for a plainer one, for a crowd: rings and segments of the trunk, span and chord of each fin, and whether it has eyes. */
+export function orcaGeo(d?: { rings: number; seg: number; span: number; chord: number; eyes: boolean }) {
+  const g = new Sculpt(), sp = d?.span ?? 20, ch = d?.chord ?? 9, st: Station[] = [
     [-3.32, 0.10, 0.08, 0.10, -0.12], [-3.26, 0.26, 0.20, 0.22, -0.11], [-3.05, 0.43, 0.36, 0.35, -0.08], [-2.72, 0.60, 0.53, 0.49, -0.05], [-2.25, 0.76, 0.70, 0.66, -0.02], [-1.55, 0.90, 0.84, 0.82, 0], [-0.65, 0.97, 0.91, 0.92, 0],
     [0.25, 0.91, 0.87, 0.86, 0], [1.05, 0.72, 0.73, 0.68, 0.02], [1.75, 0.50, 0.55, 0.48, 0.04], [2.30, 0.30, 0.40, 0.33, 0.05], [2.72, 0.17, 0.27, 0.22, 0.05], [3.00, 0.11, 0.14, 0.12, 0.05], [3.16, 0.03, 0.03, 0.03, 0.05],
   ];
-  g.loft(st, lightFur() ? 72 : 120, lightFur() ? 40 : 56, [BODY, 0, 0, 0]); g.push(0, [0.56, 0.0, -2.72], [0.10, 0.12, 0.14], [0.020, 0, 0]).push(0, [0, 0.20, -3.02], [0.4, 0.08, 0.10], [0, -0.025, 0]).push(0, [0, 0.52, -2.60], [0.3, 0.15, 0.25], [0, 0.03, 0]).push(0, [0, 0.80, -2.15], [0.10, 0.10, 0.10], [0, -0.03, 0]);
+  g.loft(st, d?.rings ?? (lightFur() ? 72 : 120), d?.seg ?? (lightFur() ? 40 : 56), [BODY, 0, 0, 0]); g.push(0, [0.56, 0.0, -2.72], [0.10, 0.12, 0.14], [0.020, 0, 0]).push(0, [0, 0.20, -3.02], [0.4, 0.08, 0.10], [0, -0.025, 0]).push(0, [0, 0.52, -2.60], [0.3, 0.15, 0.25], [0, 0.03, 0]).push(0, [0, 0.80, -2.15], [0.10, 0.10, 0.10], [0, -0.03, 0]);
   const pec: Section[] = [[[0.66, -0.42, -1.86], [0.70, -0.46, -1.24], 0.13], [[0.98, -0.58, -1.86], [0.98, -0.60, -1.05], 0.11], [[1.36, -0.77, -1.68], [1.30, -0.76, -0.86], 0.08], [[1.68, -0.92, -1.36], [1.58, -0.88, -0.76], 0.05], [[1.84, -0.99, -1.02], [1.80, -0.97, -0.84], 0.012]];
-  g.foil(pec, 20, 9, [PEC, 0, 0, 1]).foil(mirror(pec), 20, 9, [PEC, 0, 0, -1]);
-  g.foil([[[0, 0.80, -0.62], [0, 0.72, 0.46], 0.13], [[0, 1.22, -0.33], [0, 1.16, 0.40], 0.10], [[0, 1.68, -0.03], [0, 1.62, 0.40], 0.065], [[0, 2.06, 0.22], [0, 2.02, 0.44], 0.035], [[0, 2.24, 0.42], [0, 2.23, 0.50], 0.008]], 20, 9, [DORSAL, 0, 0, 0]);
+  g.foil(pec, sp, ch, [PEC, 0, 0, 1]).foil(mirror(pec), sp, ch, [PEC, 0, 0, -1]);
+  g.foil([[[0, 0.80, -0.62], [0, 0.72, 0.46], 0.13], [[0, 1.22, -0.33], [0, 1.16, 0.40], 0.10], [[0, 1.68, -0.03], [0, 1.62, 0.40], 0.065], [[0, 2.06, 0.22], [0, 2.02, 0.44], 0.035], [[0, 2.24, 0.42], [0, 2.23, 0.50], 0.008]], sp, ch, [DORSAL, 0, 0, 0]);
   const fl: Section[] = [[[0, 0.05, 2.62], [0, 0.05, 3.26], 0.10], [[0.26, 0.05, 2.76], [0.24, 0.05, 3.44], 0.075], [[0.62, 0.05, 3.02], [0.60, 0.05, 3.52], 0.05], [[0.94, 0.05, 3.34], [0.92, 0.05, 3.62], 0.026], [[1.12, 0.05, 3.60], [1.11, 0.05, 3.68], 0.006]];
-  g.foil(fl, 20, 9, [FLUKE, 0, 0, 1]).foil(mirror(fl), 20, 9, [FLUKE, 0, 0, -1]);
-  for (const s of [-1, 1]) g.blob([s * 0.602, 0.0, -2.72], [0.042, 0.042, 0.046], 12, 16, [EYE, 0, 0, s]);
+  g.foil(fl, sp, ch, [FLUKE, 0, 0, 1]).foil(mirror(fl), sp, ch, [FLUKE, 0, 0, -1]);
+  if (d?.eyes !== false) for (const s of [-1, 1]) g.blob([s * 0.602, 0.0, -2.72], [0.042, 0.042, 0.046], d ? 5 : 12, d ? 8 : 16, [EYE, 0, 0, s]);
   return g.build();
 }
 
@@ -88,7 +89,7 @@ function dragonflyGeo() {
   return g.build();
 }
 
-export const WILD_GEO: Record<Wild, () => BufferGeometry> = { orca: orcaGeo, shark: sharkGeo, bird: birdGeo, butterfly: butterflyGeo, dragonfly: dragonflyGeo };
+export const WILD_GEO: Record<Wild, () => BufferGeometry> = { orca: () => orcaGeo(), shark: sharkGeo, bird: birdGeo, butterfly: butterflyGeo, dragonfly: dragonflyGeo };
 
 /** Swing a wing about the body's long axis: `th` radians up, hinge at `r0`. */
 const wing = (r0: string, th: string) => `float sd = sign(p.x), d = max(abs(p.x) - ${r0}, 0.), th = ${th}, ct = cos(th), st = sin(th); float h = p.y; p.x = sd * (${r0} + d * ct - (h - .0) * st * step(.0001, d)); p.y = h * ct + d * st; float nx = n.x * sd; n = vec3(sd * (nx * ct - n.y * st), nx * st + n.y * ct, n.z);`;

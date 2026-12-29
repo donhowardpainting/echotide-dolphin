@@ -29,9 +29,12 @@ export class ChaseCamera {
   /** How fast the body is turning, rad/s: the lens looks a little way into the arc. */ lead = 0; private glance = new Spring();
   /** 0..1: down in the grass with a stalking animal. */ low = 0;
   /** Height of whatever must not be flown through, and how far to stay above it. */ floor: ((x: number, z: number) => number) | null = null; gap = 0.42; private rise = new Spring(); private readonly focus = new Vector3();
+  /** Extra metres of room for a giant close by; the lens eases back and opens a little. See `computeGiantCameraPullback`. */ giant = 0; private readonly room = new Spring(); /** What a landed blow does to the lens: sharp, and over in a fifth of a second. */ private jab = 0; private jabT = 0;
+  /** Knock the lens. `k` about 1 for a ram, 2 for a whole body coming down. */
+  punch(k: number) { this.jab = Math.min(2.4, Math.max(this.jab, k)); this.jabT = 0; }
   readonly offset = new Vector3(); readonly quat = new Quaternion();
 
-  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.fit(r); this.shake = this.brawl = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = this.offY = 0; this.lookT = 9; this.homing = 0; this.mood = this.pace = this.lead = this.low = 0; this.glance.set(0); this.rise.set(0); this.pose(r); }
+  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.fit(r); this.shake = this.brawl = this.jab = 0; this.room.set(this.giant); this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = this.offY = 0; this.lookT = 9; this.homing = 0; this.mood = this.pace = this.lead = this.low = 0; this.glance.set(0); this.rise.set(0); this.pose(r); }
   /** Stand where this rig stands, at once. */
   fit(r: Rig) { this.back.set(r.back * settings.reach * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; }
   /** Swing toward an angle; fast when you take the reins, slow when you let go. */
@@ -70,8 +73,9 @@ export class ChaseCamera {
   }
   private rig(dt: number, r: Rig, pitch: number, stiff: number, roll: number, boost: number, wide: number) {
     this.t += dt; this.pitch.step(pitch, stiff, dt); this.roll.step(roll * 0.19, 4, dt); this.glance.step(clamp(this.lead * 0.11, -0.2, 0.2), 3.2, dt); this.mood = damp(this.mood, clamp(this.pace, -1, 1.4), 3.2, dt); this.side.step(roll * r.back * 0.09, 3.4, dt);
-    this.back.step(r.back * settings.reach * (1 + boost * 0.16 + wide + this.brawl * 0.75 + this.portrait * 0.45 - this.low * 0.13), wide ? 5 : 3.6, dt); this.up.step(r.up * (1 + this.brawl * 0.8) * (1 - this.low * 0.42), 4, dt); this.tilt.step(r.tilt, 4, dt);
-    this.fov = damp(this.fov, r.fov + (boost * 11 + this.mood * (this.mood > 0 ? 7 : 4.5)) * motion() + this.portrait * 12, 4, dt); this.shake = damp(this.shake, 0, 4.5, dt); this.clear(dt); this.pose(r);
+    this.room.step(this.giant, 1.5, dt); this.jabT += dt; this.jab = damp(this.jab, 0, 11, dt);
+    this.back.step(r.back * settings.reach * (1 + boost * 0.16 + wide + this.brawl * 0.75 + this.portrait * 0.45 - this.low * 0.13) + this.room.x, wide ? 5 : 3.6, dt); this.up.step(r.up * (1 + this.brawl * 0.8) * (1 - this.low * 0.42), 4, dt); this.tilt.step(r.tilt, 4, dt);
+    this.fov = damp(this.fov, r.fov + (boost * 11 + this.mood * (this.mood > 0 ? 7 : 4.5)) * motion() + this.portrait * 12 + Math.min(6, this.room.x * 0.7), 4, dt); this.shake = damp(this.shake, 0, 4.5, dt); this.clear(dt); this.pose(r);
   }
   /** Rise over ground that is about to be in the way, quickly, and settle again slowly. The arm is felt at the lens and halfway along. */
   private clear(dt: number) {
@@ -80,8 +84,8 @@ export class ChaseCamera {
     need = Math.min(need, this.back.x * 0.9); this.rise.step(need, need > this.rise.x ? 15 : 3.2, dt);
   }
   private pose(r: Rig) {
-    const s = this.shake * 0.02 * motion(), t = this.t, dip = Math.atan2(this.rise.x, Math.max(0.05, this.back.x)) * 0.6;
-    this.e.set(this.pitch.x + this.lookY + this.tilt.x - dip + s * Math.sin(t * 61), this.yaw.x + this.cine + this.lookX + this.glance.x * motion() + s * Math.sin(t * 47 + 1), this.roll.x + s * Math.sin(t * 53)); this.quat.setFromEuler(this.e);
+    const j = this.jab * 0.03 * motion(), kick = j * Math.cos(this.jabT * 78), s = this.shake * 0.02 * motion(), t = this.t, dip = Math.atan2(this.rise.x, Math.max(0.05, this.back.x)) * 0.6;
+    this.e.set(this.pitch.x + this.lookY + this.tilt.x - dip + kick + s * Math.sin(t * 61), this.yaw.x + this.cine + this.lookX + this.glance.x * motion() + s * Math.sin(t * 47 + 1), this.roll.x + kick * 0.6 + s * Math.sin(t * 53)); this.quat.setFromEuler(this.e);
     // The arm swings on pitch alone; tilt only aims the lens, so the body slides down-frame when looking up.
     this.offset.set(this.side.x, 0, this.back.x).applyEuler(this.arm.set(this.pitch.x + this.lookY, this.yaw.x + this.cine + this.lookX, 0)).addScaledVector(Y, this.up.x * lerp(1, 1.1, r.near) + this.rise.x);
   }

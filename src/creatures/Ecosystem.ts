@@ -6,6 +6,7 @@ import type { Creature, Env } from './Creature';
 import type { AIState } from './Mind';
 import { OPEN, type Guard } from './Guard';
 import { PodDefense } from './PodDefense';
+import { computeSpawnSpacing } from './ScaleTable';
 import { PodHunt } from './PodHunt';
 import type { School } from './School';
 
@@ -71,8 +72,13 @@ export class Ecosystem {
   constructor(readonly home: Habitat, private seed: number, readonly on: WildHooks) { this.rnd = rng(seed ^ 0xec0); this.pod = new PodDefense(this); this.ring = new PodHunt(this); }
 
   reset() {
-    this.rnd = rng(this.seed ^ 0xec0); this.event = null; this.log.length = 0; this.seen.clear(); this.told.clear(); this.hit.clear(); this.now = this.tick = this.spooked = 0; this.gap = 11; this.hunts = { started: 0, caught: 0, escaped: 0 }; this.strikes = this.hits = this.eaten = 0; this.pod.stop(); this.ring.stop(); this.event = null; this.log.length = 0; this.told.clear(); this.crowd = 0; this.truce = 6; this.homes.clear(); this.flock.clear();
+    this.rnd = rng(this.seed ^ 0xec0); this.event = null; this.log.length = 0; this.seen.clear(); this.told.clear(); this.hit.clear(); this.now = this.tick = this.spooked = 0; this.gap = 11; this.hunts = { started: 0, caught: 0, escaped: 0 }; this.strikes = this.hits = this.eaten = 0; this.pod.stop(); this.ring.stop(); this.event = null; this.log.length = 0; this.told.clear(); this.crowd = 0; this.truce = 6; this.homes.clear(); this.flock.clear(); this.settleApart();
     for (const c of this.home.creatures) { c.mind.reset(8 + this.rnd() * 34); this.homes.set(c, c.anchor.clone()); }
+  }
+  /** At their true sizes some of the big ones would begin inside each other: ease any such pair apart, and their homes with them. A pod keeps its own formation. */
+  private settleApart() {
+    const loose = this.home.creatures.filter((c) => !c.flyer && c.form !== 'crab' && c.form !== 'octopus' && c.form !== 'fish' && c.form !== 'custom'), flat = new Vector3();
+    for (let pass = 0; pass < 4; pass++) for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) { const a = loose[i], b = loose[j]; if (a.podId && a.podId === b.podId) continue; const need = computeSpawnSpacing(a.form, b.form), d = a.pos.distanceTo(b.pos); if (d >= need) continue; flat.subVectors(a.pos, b.pos).setY(0); if (flat.lengthSq() < 1e-4) flat.set(1, 0, 0); flat.normalize().multiplyScalar((need - d) * 0.5); a.pos.add(flat); a.anchor.add(flat); b.pos.sub(flat); b.anchor.sub(flat); }
   }
   /** The player moves from one body to another: neither keeps an old grudge. */
   handover(from: Creature, to: Creature) { from.mind.rest(); to.mind.rest(); to.vigor = 1; this.hit.clear(); if (this.pod.active && (this.pod.foe === from || to.podId)) this.pod.stop(); if (this.ring.active && (to.podId || from.podId || this.ring.prey === to)) this.ring.stop(); this.crowd = 0; for (const c of this.home.creatures) if (c.mind.foe === from || c.mind.foe === to) c.mind.rest(); }

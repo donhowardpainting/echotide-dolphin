@@ -24,7 +24,7 @@ export class Geo {
   pivots(a: V3, b: V3) { this.pa = a; this.pb = b; return this; }
   v(x: number, y: number, z: number, u: number, v: number, p: number[]) { this.pos.push(x, y, z); this.uv.push(u, v); this.part.push(p[0], p[1], p[2], p[3]); this.pivA.push(...this.pa); this.pivB.push(...this.pb); return this.n - 1; }
   /** Parts are closed solids, so the sign of their volume tells us whether to turn them right side out. */
-  private fix(i0: number) {
+  fix(i0: number) {
     const I = this.idx, P = this.pos; let cx = 0, cy = 0, cz = 0, vol = 0; const k = I.length - i0; for (let i = i0; i < I.length; i++) { cx += P[I[i] * 3] / k; cy += P[I[i] * 3 + 1] / k; cz += P[I[i] * 3 + 2] / k; }
     for (let i = i0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], ax = P[a] - cx, ay = P[a + 1] - cy, az = P[a + 2] - cz, bx = P[b] - cx, by = P[b + 1] - cy, bz = P[b + 2] - cz, dx = P[c] - cx, dy = P[c + 1] - cy, dz = P[c + 2] - cz; vol += ax * (by * dz - bz * dy) + ay * (bz * dx - bx * dz) + az * (bx * dy - by * dx); }
     if (vol < 0) for (let i = i0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } return this;

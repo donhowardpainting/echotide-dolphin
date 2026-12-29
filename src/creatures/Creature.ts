@@ -13,6 +13,7 @@ import { FEEL, type Moment, type Verb } from './Feel';
 import { flyBird, flyerInstinct, flyInsect, flyTo } from './Flight';
 import { Mind } from './Mind';
 import { makeSkin, type Skin } from './models';
+import { SCALE_TABLE, type ScaleId } from './ScaleTable';
 import { creep, grips, octopusInstinct } from './Octopus';
 import { Tricks, type TrickId } from './Tricks';
 
@@ -53,6 +54,14 @@ export const RIGS: Record<OceanForm, Rig> = {
   'giant-squid': { back: 13.5, up: 3.3, tilt: -0.12, fov: 62, follow: 2.3, near: 0.25, cine: 0.75 },
   custom:    { back: 4.6, up: 1.25, tilt: -0.10, fov: 62, follow: 3, near: 0.06, cine: 0.62 },
 };
+/** The length each animal was sculpted at. A crab's is its reach, claws and all, round a shell that is already true to life. */
+const SCULPTED = Object.fromEntries(Object.entries(MOTION).map(([f, m]) => [f, m.size])) as Record<OceanForm, number>;
+/** Everybody at their real size: the body, what it bumps into, the water it needs under it, and how far back it is filmed from. */
+for (const f of Object.keys(MOTION) as OceanForm[]) {
+  if (f === 'custom' || f === 'crab') continue; const s = SCALE_TABLE[f as ScaleId], m = MOTION[f], r = RIGS[f], k = s.metres / m.size; m.size = s.metres; m.radius = s.bodyRadius; m.clear *= k; r.back *= k; r.up *= k;
+}
+/** From sculpted to true size. The Lab writes its own size and sculpts to match. */
+export const unitOf = (f: OceanForm) => (f === 'custom' ? 1 : MOTION[f].size / SCULPTED[f]);
 /** The camera distance follows the body: a calf is filmed closer than its mother. */
 export const rigOf = (c: Creature): Rig => { const r = RIGS[c.form], k = c.scale; return k === 1 ? r : { ...r, back: r.back * k, up: r.up * k }; };
 
@@ -93,11 +102,11 @@ export class Creature {
   /** Stamina, 0..1. */ vigor = 1; /** Eaten: seconds until another of its kind turns up in its place. */ away = 0;
 
   constructor(readonly form: OceanForm, readonly id: number, rnd: Rng) {
-    this.mind = new Mind(form);
+    this.mind = new Mind(form); this.unit = unitOf(form);
     this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.soft = isCephalopod(form); this.burst = new Dash(DASHES[form]); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3;
   }
   get size() { return this.m.size * this.scale; }
-  /** Size as born, times whatever carbon has done to it since. */ get scale() { return this.born * this.grown; } set scale(v: number) { this.born = v; } private born = 1; grown = 1;
+  /** Size as born, times whatever carbon has done to it since. */ get scale() { return this.born * this.grown; } set scale(v: number) { this.born = v; } private born = 1; grown = 1; /** What the mesh is drawn at to be that size. */ private readonly unit: number; /** A turn of the body that is only seen, radians: a tail brought round to strike. */ whirl = 0;
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   place(x: number, y: number, z: number, yaw: number) {
     this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear(); this.burst.clear(); this.crabYaw = yaw; this.gripping = false; this.stance = 0; this.jolt.set(0, 0, 0); this.stun = this.bite = this.biting = 0; this.loose = 9; this.normal.set(0, 1, 0);
@@ -339,11 +348,11 @@ export class Creature {
     const o = this.skin.mesh, s = this.skin; o.position.copy(this.pos);
     if (this.form === 'crab') { QU.setFromUnitVectors(UP, this.normal); o.quaternion.copy(QU).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(ZZ, -s.dir.x * Math.min(1, this.speed * 0.7) * 0.17)); if (this.buried > 0.001) o.position.addScaledVector(this.normal, -0.085 * this.buried); s.swim.set(this.phase, 0, 0, 0); s.act.set(this.act, this.snapK, this.glow, damp(s.act.w, this.grounded ? Math.min(1, this.speed * 2.6) : 0.5, 12, dt)); return; }
     if (this.soft) {
-      o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll); if (this.stance > 0.001) { QU.setFromUnitVectors(UP, this.normal).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(XX, Math.PI / 2)); o.quaternion.slerp(QU, smooth(0, 1, this.stance)); }
+      o.scale.setScalar(this.scale * this.unit); o.rotation.set(this.pitch, this.yaw, this.roll); if (this.stance > 0.001) { QU.setFromUnitVectors(UP, this.normal).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(XX, Math.PI / 2)); o.quaternion.slerp(QU, smooth(0, 1, this.stance)); }
       s.swim.set(this.phase, this.pulse, damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.3, 1.3), 4, dt), this.roll); s.act.set(this.act, this.stance, this.glow, damp(s.act.w, clamp(this.speed * 1.4, 0, 1), 8, dt)); s.dir.x = damp(s.dir.x, clamp(this.speed / this.m.cruise, 0, 1.6), 4, dt); return;
     }
     if (this.form === 'custom') { this.poseCustom(dt); return; }
-    o.scale.setScalar(this.scale); o.rotation.set(this.pitch, this.yaw, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const wild = this.player ? this.bite : Math.max(this.bite, this.mind.roused * 0.45), flex = damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.6, 1.6) + Math.sin(this.phase * 2.3) * this.bite * 0.7, 4 + 14 * this.bite, dt);
+    o.scale.setScalar(this.scale * this.unit); o.rotation.set(this.pitch, this.yaw + this.whirl, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const wild = this.player ? this.bite : Math.max(this.bite, this.mind.roused * 0.45), flex = damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.6, 1.6) + Math.sin(this.phase * 2.3) * this.bite * 0.7, 4 + 14 * this.bite, dt);
     if (this.flyer) { s.swim.set(this.phase, this.beat, flex, this.roll); s.act.set(this.act, this.tuck, this.glow, 0); return; }
     const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); const creeping = this.mind.state === 'stalking' && !this.player ? 0.55 : 1; s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k) * creeping * (1 - 0.6 * this.still) * (1 + 0.4 * wild), flex, this.roll); s.act.set(this.act, this.bite, this.glow, this.wet); s.dir.z = this.isCalf ? 1 : 0;
   }
