@@ -107,9 +107,14 @@ test('settings: every choice is kept at once and after a reload, and changes how
 
 test('flight style reaches everything with a pitch, and nothing without one', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page); await plug(page);
-  for (const invertPitch of [true, false]) for (const f of ['shark', 'turtle', 'octopus', 'whale', 'bird', 'bat', 'pteranodon', 'mosasaurus']) { // a new body each time, so nothing is left of the last climb
-    await settings(page, { invertPitch }); await axes(page, [0, 0, 0, 0]); expect(await api(page, 'becomeForm', f)).toBe(true); await step(page, 30); const a = await snap(page); await axes(page, [0, 1, 0, 0]); await step(page, f === 'whale' ? 75 : 50); const b = await snap(page);
-    const way = invertPitch ? 1 : -1; expect((b.position[1] - a.position[1]) * way, `${f} pulled back, flight ${invertPitch}`).toBeGreaterThan(0.15); expect(b.pitch * way, f).toBeGreaterThan(0.1);
+  // Becoming a whale again finds the same whale, still climbing from the last time, so every try starts level: in open water with room above and below, or where it is in an era.
+  const level = async (f: string) => { const { position: [x, y, z], era } = await snap(page); expect(await (era === 'modern-ocean' ? api(page, 'moveTo', 94, f === 'bird' ? 12 : -12, 14, 0) : api(page, 'placeAt', x, y, z, 0)), `${f} placed`).toBe(true); };
+  for (const invertPitch of [true, false]) for (const f of ['shark', 'turtle', 'octopus', 'whale', 'bird', 'bat', 'pteranodon', 'mosasaurus']) {
+    await settings(page, { invertPitch }); expect(await api(page, 'becomeForm', f)).toBe(true);
+    for (const y of [1, -1]) {
+      await axes(page, [0, 0, 0, 0]); await level(f); await step(page, 30); const a = await snap(page); await axes(page, [0, y, 0, 0]); await step(page, f === 'whale' ? 75 : 50); const b = await snap(page);
+      const way = invertPitch ? y : -y, did = `${f}, stick ${y > 0 ? 'down' : 'up'}, flight ${invertPitch}`; expect((b.position[1] - a.position[1]) * way, did).toBeGreaterThan(0.15); expect(b.pitch * way, did).toBeGreaterThan(0.1);
+    }
   }
   await settings(page, { invertPitch: true }); await axes(page, [0, 0, 0, 0]); await api(page, 'becomeForm', 'lion'); await step(page, 20); const a = await snap(page); await axes(page, [0, -1, 0, 0]); await step(page, 60); const b = await snap(page); await axes(page, [0, 0, 0, 0]);
   expect(Math.abs(wrap(Math.atan2(-(b.position[0] - a.position[0]), -(b.position[2] - a.position[2])) - a.cameraYaw)), 'on land stick up is still forward').toBeLessThan(0.7);
