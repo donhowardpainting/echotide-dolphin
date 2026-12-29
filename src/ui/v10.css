@@ -53,7 +53,7 @@
 .id p .rank-title { font-style: normal; font-weight: 600; color: var(--sol); } .compact .id p .rank-title { display: none; } @media (max-width: 1159px) { .id p .rank-title { display: none; } }
 
 /* Sheets, and Photo Mode, put everything else away. */
-.sheeted > *:not(.sheet.on, .photo.on, .xtoast), .sheeted > *:not(.sheet.on, .photo.on, .xtoast) * { visibility: hidden !important; pointer-events: none !important; } #hud.sheeted::before { display: none; }
+.sheeted > *:not(.sheet.on, .photo.on, .xtoast), .sheeted > *:not(.sheet.on, .photo.on, .xtoast) * { visibility: hidden !important; pointer-events: none !important; transition: none !important; } #hud.sheeted::before { display: none; }
 .sheet { position: absolute; inset: 0; z-index: 22; display: none; place-items: center; padding: 14px; background: rgba(4, 18, 30, .46); text-shadow: none; pointer-events: auto; } .sheet.on { display: grid; animation: xmap-in .2s ease-out; }
 .sheet-card { width: min(980px, 100%); max-height: 100%; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 16px 22px; border-radius: 20px; background: linear-gradient(165deg, rgba(12, 46, 64, .96), rgba(5, 24, 38, .98)); border: 1px solid rgba(191, 246, 255, .18); touch-action: pan-y; } .sheet-card::-webkit-scrollbar { display: none; }
 .sheet-card > header { display: flex; align-items: center; gap: 11px; } .sheet h2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; } #hud .sheet-card > header > svg { flex: none; width: 24px; height: 24px; color: var(--sol); } .sheet .close { flex: none; width: 40px; height: 40px; margin: 0 -8px 0 auto; border-radius: 50%; font-size: 26px; line-height: 1; } .sheet .close:hover { background: rgba(247, 251, 249, .12); }
