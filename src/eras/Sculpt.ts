@@ -124,5 +124,7 @@ export class Sculpt extends Geo {
     g.setAttribute('aCol', new BufferAttribute(new Float32Array(this.tint), 4)); if (this.cards.length) g.userData.cuts = cuts; return g;
   }
 }
+/** Squares off one side of a loft (`up` 1 the top, -1 the bottom), so that upper and lower jaw meet along lips instead of two round edges. */
+export const lip = (a: number, up: 1 | -1) => Math.sin(a) * up > 0 ? Math.pow(Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5, -0.2) : 1;
 /** Blotchy variation for a painted coat. */
 export const mottle = (c: RGB, x: number, y: number, z: number, f: number, k = 0.22): RGB => scaled(c, 1 + k * noise3(x * f, y * f, z * f));
