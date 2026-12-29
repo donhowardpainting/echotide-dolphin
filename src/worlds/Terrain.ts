@@ -7,6 +7,8 @@ import { BIOMES, canyonX, presence, SITES } from '../core/biomes';
 import { GRID } from './grid';
 import { FOOTPRINT, islandHeight } from './islandShape';
 import { shoal, waveHeight } from './Waves';
+import { GROUND_FRAG, LAMP_GLSL, LAMPS } from './lamps';
+import type { GroundFn } from './regionGround';
 
 export const REEF_R = 118; export const REEF_C = { x: 14, z: -22 };
 /** Where the sunlit plateau breaks into the canyon. */
@@ -46,7 +48,7 @@ export class Terrain {
     const g = this.g; g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N * N * 3), 3)); g.setAttribute('aRock', new BufferAttribute(this.rk, 1)); g.setAttribute('uv', new BufferAttribute(new Float32Array(N * N * 2), 2)); g.setIndex(new BufferAttribute(idx, 1)); this.normals(0, 0, N - 1, N - 1);
     this.tex = new DataTexture(new Uint16Array(N * N), N, N, RedFormat, HalfFloatType); this.tex.minFilter = this.tex.magFilter = LinearFilter; G.uHeight.value = this.tex; this.upload();
     this.mesh = new Mesh(g, seaMaterial({
-      vhead: 'attribute float aRock; varying float vRock;', local: 'vRock = aRock;', fhead: `varying float vRock; vec4 tri(vec3 w, float k, float o){ return texture(uNoise, vW.xz * k + o) * w.y + texture(uNoise, vW.zy * k + o) * w.x + texture(uNoise, vW.xy * k + o) * w.z; }`,
+      vhead: 'attribute float aRock; varying float vRock;', local: 'vRock = aRock;', uniforms: LAMPS, fhead: LAMP_GLSL + `varying float vRock; vec4 tri(vec3 w, float k, float o){ return texture(uNoise, vW.xz * k + o) * w.y + texture(uNoise, vW.zy * k + o) * w.x + texture(uNoise, vW.xy * k + o) * w.z; }`,
       frag: `vec2 q = vW.xz; float dist = distance(vW, cameraPosition); vec4 n1 = texture(uNoise, q * .043), n2 = texture(uNoise, q * .21), n3 = texture(uNoise, q * 1.3), n4 = texture(uNoise, q * 5.7);
         float slope = 1. - N.y; float rock = smoothstep(.30, .62, vRock + (n2.r - .5) * .8 + slope * .7);
         /* sand: wind-row ripples, then fine ripples and grains once you are small enough to see them */
@@ -66,7 +68,7 @@ export class Terrain {
           float bare = smoothstep(.20, .36, slope + (n2.r - .5) * .16) * smoothstep(.6, 1.8, vW.y), snow = smoothstep(uLandK.x - 3., uLandK.x + 4., vW.y + (n1.r - .5) * 14.) * smoothstep(.50, .28, slope);
           float k = smoothstep(-1.2, -.3, vW.y); alb = mix(alb, mix(mix(mix(dry, gn, veg), crag, bare), vec3(.88, .91, .95), snow), k); vec3 Nb = normalize(N + vec3(k2.b - .5, k1.a - .5, k2.a - .5) * 1.7 + vec3(k1.b - .5, 0., k1.a - .5) * 1.6), Nv = normalize(mix(Ns, vec3(0., 1., 0.), .0) + vec3(n3.b - .5, 0., n3.a - .5) * 2.4 * veg); N = normalize(mix(N, mix(Nv, Nb, bare), k)); gloss = mix(gloss, .55, wetl * k * (1. - bare)); ao = mix(ao, .72 + .4 * k1.g, bare * k);
         }
-        float bs = blobShadow(vW); alb *= mix(.55, 1., bs); ao *= bs;`,
+        ${GROUND_FRAG} float bs = blobShadow(vW); alb *= mix(.55, 1., bs); ao *= bs;`,
     })); this.mesh.frustumCulled = false;
   }
   /** Dig the biomes. Called once, after the reef has been planted on the older ground, so the reef stays exactly where it was. */
@@ -85,6 +87,11 @@ export class Terrain {
     const p = this.g.attributes.position, r = this.g.attributes.aRock, col = (v: number, o: number) => Math.round((v - o) / CELL), i0 = col(FOOTPRINT.x0, OX), i1 = col(FOOTPRINT.x1, OX), j0 = col(FOOTPRINT.z0, OZ), j1 = col(FOOTPRINT.z1, OZ);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, s = islandHeight(c, OX + i * CELL, OZ + j * CELL, this.h0[k]); this.h[k] = s ? s.y : this.h0[k]; this.rk[k] = s ? this.rk0[k] * smooth(-3, -7, s.y) : this.rk0[k]; p.setY(k, this.h[k]); }
     p.needsUpdate = r.needsUpdate = true; this.normals(i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.upload();
+  }
+  /** Lay down another region's seabed whole, or (null) put the home reef and its coast back exactly as they were. */
+  reshape(f: GroundFn | null, c: Country) {
+    const p = this.g.attributes.position; for (let k = 0; k < N * N; k++) { if (f) { const o = f(OX + (k % N) * CELL, OZ + Math.floor(k / N) * CELL); this.h[k] = o.y; this.rk[k] = o.rock; } else { this.h[k] = this.h0[k]; this.rk[k] = this.rk0[k]; } p.setY(k, this.h[k]); }
+    this.normals(0, 0, N - 1, N - 1); if (!f) { this.sculpt(c); return; } p.needsUpdate = this.g.attributes.aRock.needsUpdate = true; this.upload();
   }
   /** Water surface over this ground, with waves shoaling toward the beach. */
   surf(x: number, z: number, t: number) { return waveHeight(x, z, t) * shoal(-this.height(x, z)); }

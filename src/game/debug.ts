@@ -15,6 +15,9 @@ import { MUTATIONS, world, type Element, type Mutation } from '../core/WorldStat
 import { INK } from '../worlds/Effects';
 import type { Zoom } from '../ui/Feed';
 import { waveHeight } from '../worlds/Waves';
+import { discovery } from '../core/discoveries';
+import { isRegion, QUALITIES, type Quality } from '../core/regions';
+import type { MapTab } from '../ui/WorldMapModal';
 import { isTitan } from './Leviathan';
 import { isCommand, simulateHuntFight, simulateHuntMatrix, type AttackKind, type FightSetup, type HuntTarget } from './OrcaCombat';
 import { SCALE_TABLE } from '../creatures/ScaleTable';
@@ -35,6 +38,7 @@ const SET = Object.defineProperties({} as SettingsData, {
 /** Live state as getters, plus helpers that put the game somewhere exactly. */
 export function expose(g: Game) {
   const sea = () => g.dir.world === 'ocean', land = () => g.eras.here, eco = () => land()?.eco ?? g.reef.eco, eye = () => land()?.chase ?? g.chase;
+  const afloat = () => { g.settle(); if (!sea()) g.jump('ocean', g.body.form); };
   const census = () => { const o: Record<string, { count: number; nearest: number }> = {}; for (const c of g.reef.creatures) { const e = (o[c.form] ??= { count: 0, nearest: 1e9 }); e.count++; if (c !== g.body) e.nearest = Math.min(e.nearest, +c.pos.distanceTo(g.body.pos).toFixed(2)); } return o; };
   const d = {
     get form() { return g.form; }, get formName() { return g.nameOf(g.form, FORMS[g.form].world === 'ocean' ? g.me : null); }, get scaleId() { return FORMS[g.form].rung; }, get scaleMeters() { return FORMS[g.form].metres; }, get logMeters() { return g.dir.log; }, get world() { return g.dir.world; },
@@ -102,7 +106,7 @@ export function expose(g: Game) {
     /** The current animal's three abilities and passive: names, cooldowns, what the last one did and what is in effect. */ get kit() { return g.kits.state; },
     /** XP and rank for the current animal, and for any other. */ get mastery() { return { form: g.form, ...g.kits.mastery.of(g.form) }; }, masteryOf(f: string) { return g.kits.mastery.of(f as FormId); },
     /** Slot 1, 2 or 3 exactly as its key would, cooldown and all. @returns whether it went off. */ useSlot(n: number) { g.dirty = 3; if (n === 2 || n === 3) return g.kits.use((n - 1) as 1 | 2); const u = g.kits.uses[0]; g.hud.bar.onUse(0); return g.kits.uses[0] > u; }, /** Earn mastery for the current animal. */ grantXp(n: number) { g.kits.earn(n); g.dirty = 3; return d.mastery; },
-    /** Be in a biome at once: shallows, kelp, abyss or wreck. */ warpBiome(id: string) { return isBiome(id) && g.quest.warp(id, true); },
+    /** Be in a biome at once: shallows, kelp, abyss or wreck. */ warpBiome(id: string) { if (!isBiome(id)) return false; g.earth.home(); return g.quest.warp(id, true); },
     /** Where you are in the sea, how strongly each biome is felt, and what can be broken. */ get biome() { return g.reef.biomes.state; },
     /** Call up a Leviathan now: kraken, megalodon or leviathan, or whichever belongs here. */ spawnBoss(kind?: string) { return g.quest.summon(isTitan(kind) ? kind : undefined); }, dismissBoss() { g.quest.hunt.dismiss(); g.dirty = 3; },
     /** The Leviathan: health, phase, and where its weak points are on the screen. */ get boss() { return g.quest.hunt.state; }, /** Move it on to a moment: windup, stagger, circle. */ bossPhase(p: 'windup' | 'stagger' | 'circle') { return g.quest.hunt.pause(p); }, /** Strike it as an ability slot (1 to 3) or a bite (4) would. */ hitBoss(n = 1) { g.dirty = 3; return g.quest.hunt.hit(n - 1); }, setBossHealth(k: number) { const h = g.quest.hunt; h.hp = Math.max(1, h.max * k); if (h.tactile) { h.tactile.hp = h.hp; h.tactile.wear(0); } g.dirty = 3; }, aimBoss() { return g.quest.hunt.aim(); },
@@ -110,7 +114,7 @@ export function expose(g: Game) {
     // ---- version 11: things to do, things to find, and the log of both
     /** How much has been found and done: in all, by biome and era, and by animal. */ get collection() { return g.quest.wild.summary; }, /** Every hidden thing, and where it is. */ collectibleList() { return g.quest.wild.items; }, landmarkList() { return g.quest.wild.places; },
     /** What an animal has to do, and how far along each one is; the one you are, if none is named. */ activityList(form?: string) { return g.quest.wild.deeds(form ? ALIAS[form] ?? (form as FormId) : g.form); }, /** Rings and prey set out here now, and the next ring. */ get activityMarks() { return g.quest.wild.marks; },
-    /** Be right on top of one, in its own world, in a body that can be there. The next step picks it up. */ teleportToCollectible(id: string) { return COLLECTIBLES.some((c) => c.id === id) && g.quest.wild.goto(id); }, teleportToLandmark(id: string) { return LANDMARKS.some((l) => l.id === id) && g.quest.wild.goto(id); },
+    /** Be right on top of one, in its own world, in a body that can be there. The next step picks it up. */ teleportToCollectible(id: string) { return COLLECTIBLES.some((c) => c.id === id) && (g.earth.home(), g.quest.wild.goto(id)); }, teleportToLandmark(id: string) { return LANDMARKS.some((l) => l.id === id) && (g.earth.home(), g.quest.wild.goto(id)); },
     openCollection(on = true) { g.quest.wild.panel.toggle(on); }, closeCollection() { g.quest.wild.panel.toggle(false); }, /** Move an activity along, exactly as doing it would. Takes a full id, or just its ending for the animal you are. */ triggerActivityProgress(id: string, amount = 1) { return g.quest.wild.push(id, amount); },
     // ---- true scale, and the pod hunt
     /** How big everything is, in metres, and what follows from it. */ scaleTable: SCALE_TABLE,
@@ -126,6 +130,10 @@ export function expose(g: Game) {
     step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; g.sense(); for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
     /** Render the view and count NaN, infinite and negative pixels, before and after the safety pass. */ auditPixels() { return g.auditPixels(); },
     /** Size of the wild feed: off, whisper or stream. */ setFeed(z: Zoom) { g.hud.feed.set(z); }, setFeedTab(t: 'all' | 'events' | 'voices') { g.hud.feed.channel(t); }, toggleRail(on?: boolean) { g.hud.rail.toggle(on); },
+    // ---- the whole Earth: other seas, the depths, and what is hidden in them
+    /** Be in a sea at once. */ travelRegion(id: string) { if (!isRegion(id)) return false; afloat(); g.earth.arrive(id); return true; }, /** Be this many metres down, over the nearest ground deep enough. @returns the depth reached. */ diveTo(metres: number) { afloat(); return g.earth.diveTo(metres); },
+    /** Face a landmark: just outside the distance it is found from, or (the default) in front of it, finding it. */ gotoDiscovery(id: string, discover = true) { const k = discovery(id); if (!k) return false; afloat(); g.earth.face(k, discover ? k.view[1] : k.r + 4); if (discover) g.earth.discover(k); return true; },
+    openWorldMap(tab?: MapTab) { g.earth.open(true, tab ?? 'map'); }, closeWorldMap() { g.earth.map.toggle(false); }, get worldMapOpen() { return g.earth.map.open; }, setQuality(q: Quality) { return QUALITIES.includes(q) ? g.earth.setQuality(q) : null; }, worldStats() { return g.earth.stats(); },
     // ---- version 12: menus and the lesson
     /** Which menu is up, by id, and whether the tutorial is, and at which step. */ get menus() { const m = g.menu; return { open: m ? m.id || m.className.split(' ')[0] : g.quest.photo.open ? 'photo' : null, tutorial: g.tutorial.on ? g.tutorial.at + 1 : null }; }, openHub() { g.openHub(); }, openSettings() { g.quest.settings.toggle(true); }, closeMenus() { g.shut(); }, startTutorial() { g.tutorial.start(); },
     /** Put an animal somewhere exact: the player with id omitted, or anyone from `wildlife`. */ moveTo(x: number, y: number, z: number, yaw = 0, id?: number) { const c = id === undefined ? g.body : g.reef.creatures.find((k) => k.id === id); if (!sea() || !c) return false; c.place(x, y, z, yaw); if (c === g.body) g.snapCam(); else { c.anchor.set(x, 0, z); c.depth = y; } g.target = g.findTarget(); g.dirty = 3; return true; },
@@ -136,7 +144,7 @@ export function expose(g: Game) {
     setCountry(id: CountryId) { if (!isCountry(id)) return false; g.settle(); g.enter(id); g.planet.faceHome(); g.snapCam(); g.target = g.findTarget(); g.dirty = 3; return true; },
     /** Be in another era at once, as its lead animal or whoever you last were there. */
     setEra(id: string) { if (!isEra(id)) return false; g.settle(); const w = ERAS[id].world; if (!isEraWorld(w)) { if (land()) d.becomeForm(g.body.form); return true; } if (g.dir.world !== w) g.arrive(w, g.eras.visited.has(w) ? g.eras.world(w).body.form ?? ERAS[id].lead : ERAS[id].lead); return true; },
-    /** Send an echolocation pulse from the current body. */ triggerSonar() { const e = land(); g.settle(); if (e) { const n = e.sonar(); g.deed('ability', g.form); g.dirty = 3; return n; } if (!sea()) return 0; const n = g.reef.ability(g.body); g.deed('ability', g.form); g.dirty = 3; return n; },
+    /** Send an echolocation pulse from the current body. In the sea, returns the landmark that answered. */ triggerSonar() { const e = land(); g.settle(); if (e) { const n = e.sonar(); g.deed('ability', g.form); g.dirty = 3; return n; } if (!sea()) return null; g.reef.ability(g.body); g.deed('ability', g.form); return g.earth.ping(true); },
     /** The current body's own ability, as Space. */ useAbility() { g.useAbility(); g.dirty = 3; }, /** Lie low, as N. */ stalk(on = true) { return land()?.crouch(on) ?? false; }, /** Hyenas try the pride. */ startChallenge() { return land()?.eco.challenge() ?? false; },
     /** Put the current era body somewhere exact. */ placeAt(x: number, y: number, z: number, yaw = 0) { const e = land(); if (!e) return false; e.body.place(x, y, z, yaw, e); e.snap(); g.target = g.findTarget(); g.dirty = 3; return true; },
     openFieldGuide(id?: string) { const f = id ? ALIAS[id] ?? (id as FormId) : g.form; if (!ALL_FORMS.includes(f)) return false; g.guide.show(f); return true; }, closeFieldGuide() { g.guide.hide(); },

@@ -28,10 +28,12 @@ Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the
 | `H` / animal button | The rail: every size and every animal, with a guide button each |
 | `V` / feed button | Wild feed: Whisper, Stream, Off |
 | `I` `L` `J` `K` `O` | Field guide, Creature Lab, journal, Trophy Reef, What's New |
-| `M` `Backspace` | Sound on or off (remembered), reset |
+| `M` / region name | World Map: travel, Discovery Codex, graphics quality |
+| `0` `Backspace` | Sound on or off (remembered), reset |
 | `` ` `` | God mode. `,` and `.` choose on its bar, `Enter` uses |
 | `B` | Abyssal dark, on and off |
-| `P` | Photo Mode. Right after a perfect dodge, become the animal that missed you |
+| `P` / sonar button | Sonar ping towards the nearest thing not yet found. Right after a perfect dodge, become the animal that missed you |
+| `9` | Photo Mode |
 | `Y` | Call a Leviathan. `U` aims at its weak points in turn |
 | Atom, planet, star | `Space` is the power of the place, `[` and `]` choose another, `F` or a click uses it, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
 
@@ -96,6 +98,16 @@ Touch: put a thumb anywhere on the left half to move, drag on the right to look 
 **Sound** (`src/audio/voices.ts`): voices are modelled as a source (vocal folds, clicks, song) sent through the resonances of a throat. Everything is heard through a hydrophone that is muffled and warm under water and opens as you surface.
 
 Use abilities at all seven scales, less than a minute apart, for the full resonance.
+
+## The whole Earth
+
+**Seas** (`src/core/regions.ts`, `src/worlds/WorldRegions.ts`). Caribbean, Chesapeake Bay, Mediterranean, Pacific, Antarctica, Arctic, Great Barrier Reef and Mariana Trench. Swim over the edge of one to enter the next, or pick it on the World Map. Only the sea you are in is loaded; the last one's geometry and materials are given back first. The animals come with you. Biomes, activities, collectibles and Leviathans stay at the home reef in the Caribbean.
+
+**Depth** (`src/core/depthZones.ts`). Sunlit to 20 m, Twilight to 55 m, Midnight to 110 m, Abyssal Trench below. Fog, light and living glow follow your depth all the way down; the Mariana Trench is the only sea deep enough for all four.
+
+**Discoveries** (`src/core/discoveries.ts`, `src/worlds/landmarks.ts`). Fifteen ruins, fossils, wrecks and wonders, found by swimming within 14 to 18 m. Once found, the codex tells its story and can take you back. Kept with the seas you have visited and the graphics choice in `localStorage` (`echotide.world.v1`).
+
+**Graphics**. High, Medium and Low set resolution, scenery density and drawing distance. Auto steps down when the frame rate stays under 45.
 
 ## Biomes, Leviathans, trophies and photos
 
@@ -209,6 +221,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
 - `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
 - `useSlot(1|2|3)`, `grantXp(n)`, `masteryOf(formId)`; read `kit` (names, passive, cooldowns, uses, last hit count, what is in effect) and `mastery`
+- `travelRegion(id)`, `diveTo(metres)`, `gotoDiscovery(id, discover = true)`, `openWorldMap('map'|'codex'?)`, `closeWorldMap()`, `setQuality('auto'|'high'|'medium'|'low')`, `worldStats()`; `triggerSonar()` returns the landmark that answered
 - `warpBiome('shallows'|'kelp'|'abyss'|'wreck')`; read `biome`
 - `spawnBoss('kraken'|'megalodon'|'leviathan'?)`, `bossPhase('windup'|'stagger'|'circle')`, `hitBoss(slot)`, `setBossHealth(0..1)`, `aimBoss()`, `dismissBoss()`; read `boss`
 - `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`
