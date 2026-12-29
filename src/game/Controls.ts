@@ -26,12 +26,12 @@ export class Controls {
     p.onSurge = () => { const s = g.sandbox.scale; if (s === 'atom') g.sandbox.use(); else if (s !== 'planet') g.input.surge(); }; p.onPing = () => { if (g.sandbox.scale !== 'planet') g.ping(); }; p.onCall = () => g.sandbox.combat.whistle(); p.onPress = (b) => this.press(b);
   }
   private press(b: number) {
-    const g = this.g, i = g.input, H = g.hud, chord = !!this.bumper, kit = i.kit; if (chord && (b === B.Y || b === B.RB || b === B.View || b === B.Menu)) this.bumper = 'spent'; const god = world.god && !g.guide.open; if (b === B.L3 && world.god) { g.sandbox.do(); return; } switch (b) {
+    const g = this.g, i = g.input, H = g.hud, chord = !!this.bumper, kit = i.kit; if (chord && (b === B.Y || b === B.RB || b === B.View || b === B.Menu || b === B.R3)) this.bumper = 'spent'; const god = world.god && !g.guide.open; if (b === B.L3 && world.god) { g.sandbox.do(); return; } switch (b) {
       case B.A: g.leap(); break;
       case B.B: if (g.guide.open || H.reading || H.trayed || (H.rail.compact && H.rail.open)) { i.pad.spend(B.B); i.onEscape(); } else g.sink(); break;
       case B.X: g.act(); break; case B.Y: if (g.sandbox.scale === 'atom') g.sandbox.forge(); else if (chord || !kit || g.sandbox.combat.openingFor) i.onBecome(); else g.kits.use(1); break; case B.L3: g.sandbox.god(); break;
       case B.LB: this.bumper = 'held'; break; case B.RB: if (chord || !kit) this.cycle(1); else g.kits.use(2); break;
-      case B.View: if (chord) i.onTrophies(); else this.view = 0; break; case B.Menu: if (chord) i.onMute(); else g.map.toggle(); break; case B.R3: if (g.dir.world === 'ocean' && g.quest.hunt.aim()) break; if (!g.sandbox.cycle(1)) g.centre(); break;
+      case B.View: if (chord) i.onTrophies(); else this.view = 0; break; case B.Menu: if (chord) i.onMute(); else g.map.toggle(); break; case B.R3: if (chord) { i.onLog(); break; } if (g.dir.world === 'ocean' && g.quest.hunt.aim()) break; if (!g.sandbox.cycle(1)) g.centre(); break;
       case B.Up: if (g.guide.open) this.page(-1); else i.onRise(); break; case B.Down: if (g.guide.open) this.page(1); else i.onDive(); break;
       case B.Left: if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (god) g.sandbox.aim(1); else i.onWorld(); break;
     }
@@ -55,7 +55,7 @@ export class Controls {
     const k = kitOf(g.form), kit = k && { two: k.slots[1].name, three: k.slots[2].name }; const s = g.sandbox.scale; if (s) { const x = s === 'atom' ? 'smash' : 'use power'; return { move: s === 'atom' ? 'steer the electron' : s === 'star' ? 'move the well' : F.move, look: null, a: s === 'atom' ? 'magnetic pulse' : ab, b: null, x, lt: s === 'planet' ? 'pull the Moon' : s === 'atom' ? 'magnetic pulse' : ab, rt: s === 'planet' ? 'push the Moon' : s === 'atom' ? 'speed, smash' : 'faster', become: false, kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger' }; }
     return {
       move: F.move, look: M === 'cosmos' ? null : M === 'swim' ? 'aim' : 'look', a: M === 'cosmos' ? ab : leaps ? 'breach, then flip' : M === 'walk' ? (hops ? 'jump' : 'charge') : M === 'air' ? 'burst, hold to climb' : 'burst, hold to rise',
-      b: M === 'swim' ? 'dive' : M === 'air' ? 'descend' : era ? 'stalk low' : null, x: bite ? `${bite.toLowerCase()} + ${ab}` : sea ? `dash + ${ab}` : ab, lt: M === 'cosmos' ? ab : `${ab}, hold to rally`, rt: M === 'cosmos' ? 'faster' : 'speed, dash', become: M !== 'cosmos', kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger',
+      b: M === 'swim' ? 'dive' : M === 'air' ? 'descend' : era ? 'stalk low' : g.form === 'crab' ? 'burrow in sand' : null, x: bite ? `${bite.toLowerCase()} + ${ab}` : sea ? `dash + ${ab}` : ab, lt: M === 'cosmos' ? ab : `${ab}, hold to rally`, rt: M === 'cosmos' ? 'faster' : 'speed, dash', become: M !== 'cosmos', kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger',
     };
   }
 }

@@ -1,9 +1,10 @@
 import { COSMETICS, MILESTONES, SLOTS, type Slot, type Stat, type Trophies } from '../core/trophies';
+import { COLLECTIBLES, LANDMARKS } from '../core/collectibles';
 import { TROPHY } from './icons';
 import { svg } from './glyphs';
 import { navHint } from './xbox';
 
-const GROUPS: [Stat, string, (n: number) => string][] = [['biomes', 'Biomes discovered', (n) => `${n} of 4`], ['leviathans', 'Leviathans defeated', String], ['rank', 'Best mastery rank', (n) => `Rank ${n}`], ['abilities', 'Abilities landed', (n) => n.toLocaleString('en')], ['photos', 'Photos snapped', String]];
+const GROUPS: [Stat, string, (n: number) => string][] = [['biomes', 'Biomes discovered', (n) => `${n} of 4`], ['leviathans', 'Leviathans defeated', String], ['rank', 'Best mastery rank', (n) => `Rank ${n}`], ['abilities', 'Abilities landed', (n) => n.toLocaleString('en')], ['photos', 'Photos snapped', String], ['collectibles', 'Collectibles found', (n) => `${n} of ${COLLECTIBLES.length}`], ['landmarks', 'Landmarks discovered', (n) => `${n} of ${LANDMARKS.length}`], ['activities', 'Activities completed', String]];
 const TITLE: Record<Slot, string> = { trail: 'Trail', aura: 'Aura', crown: 'Crown', title: 'Title' }, LOCK = svg('<rect x="6" y="11" width="12" height="8.500" rx="2"/><path d="M8.500 11V8.500a3.500 3.500 0 0 1 7 0V11"/>'), TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>');
 
 /** The Trophy Reef: what you have done down one side, what it lets you wear down the other. */

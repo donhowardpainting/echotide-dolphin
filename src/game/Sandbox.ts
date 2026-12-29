@@ -2,7 +2,7 @@ import { motion } from '../core/motion';
 import { Vector3 } from 'three';
 import { eraOfWorld, ERAS } from '../core/eras';
 import { G } from '../core/globals';
-import { clamp, lerp } from '../core/math';
+import { clamp, lerp, smooth } from '../core/math';
 import { ELEMENTS, MUTATIONS, world, type Element } from '../core/WorldState';
 import type { DeckModel, GodItem } from '../ui/Deck';
 import { RECIPES } from '../worlds/Forge';
@@ -27,14 +27,19 @@ export class Sandbox {
   }
   /** Listen to every living world that exists; called again when one is built. */
   land() { const g = this.g, hit = (at: Vector3) => { const k = clamp(1.3 - at.distanceTo(g.me.pos) / 80, 0.3, 1); if (!this.combat.living) return; world.flash = 0.9 * k; this.freeze(0.07, 0.3); (g.eras.here?.chase ?? g.chase).shake = 2.4 * k; g.audio.impact(k); g.feel('quake', k); }; g.reef.elements.onImpact = hit; for (const e of g.eras?.all ?? []) e.elements.onImpact = hit; this.combat.hook(); }
-  reset() { world.calm(true); this.combat.reset(); this.picked.atom = this.picked.planet = this.picked.star = this.cursor = 0; this.frozen = this.slow = this.tremor = this.debt = this.freezes = this.glare = this.pulling = 0; this.haul = null; this.news = null; }
+  reset() { world.calm(true); this.combat.reset(); this.picked.atom = this.picked.planet = this.picked.star = this.cursor = 0; this.frozen = this.slow = this.tremor = this.debt = this.freezes = this.glare = this.pulling = this.lull = this.lullWait = this.dips = 0; this.haul = null; this.news = null; }
 
   // ------------------------------------------------------------ time
   /** Stop the world for `sec`, then let it come back over `slow`. */
   freeze(sec: number, slow = 0) { if (this.g.staging) return; const m = motion(); sec *= m; slow *= m; this.frozen = Math.max(this.frozen, sec); this.slow = this.slowFor = Math.max(slow, 0.001); this.freezes++; }
   get stopped() { return this.frozen > 0; } get slowed() { return this.frozen > 0 || this.slow > 0.001; }
   /** How much of this step the world gets. */
-  warp(dt: number) { if (this.frozen > 0) { this.frozen -= dt; return dt * 0.015; } if (this.slow > 0.001) { this.slow -= dt; return dt * lerp(1, 0.22, clamp(this.slow / this.slowFor, 0, 1)); } return dt; }
+  warp(dt: number) { this.lullWait -= dt; if (this.frozen > 0) { this.frozen -= dt; return dt * 0.015; } if (this.slow > 0.001) { this.slow -= dt; return dt * lerp(1, 0.22, clamp(this.slow / this.slowFor, 0, 1)); } if (this.lull > 0) { const u = 1 - this.lull / this.lullFor; this.lull -= dt; return dt * lerp(1, this.lullTo, u < 0.2 ? smooth(0, 0.2, u) : 1 - smooth(0.2, 1, u)); } return dt; }
+
+  /** Turn the stylish slow motion off here; hit-stop is separate. */ cinematic = true; /** Moments savoured so far. */ dips = 0; private lull = 0; private lullFor = 1; private lullTo = 1; private lullWait = 0;
+  /** A breath held over something splendid: time dips to `to` at once and eases all the way back within `sec`. Never two close together. */
+  savour(sec = 0.32, to = 0.42) { if (!this.cinematic || this.g.staging || this.lullWait > 0 || this.slowed) return false; this.lull = this.lullFor = clamp(sec, 0.2, 0.4); this.lullTo = lerp(1, clamp(to, 0.4, 1), motion()); this.lullWait = 2.6; this.dips++; return true; }
+  get savouring() { return this.lull > 0; }
 
   step(dt: number, real: number) {
     const g = this.g, w = g.dir.world; world.step(dt); this.combat.step(dt); if (this.news && (this.news.t -= real) < 0) { if (!g.staging) { g.hud.toast(this.news.a, this.news.b); g.audio.cosmic(); } this.news = null; }

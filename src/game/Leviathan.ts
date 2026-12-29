@@ -81,7 +81,7 @@ export class Leviathan {
   // ------------------------------------------------------------ hitting back
   /** Land a blow on the player, unless they are shielded, hidden or mid-dash. It wounds; it never finishes. */
   private strike(k: number, push: Vector3) {
-    const g = this.g, me = g.body, C = g.sandbox.combat; if (C.invulnerable || C.veiled || me.burst.active || me.air) { if (!this.landed) { this.landed = true; g.audio.dodge(); g.kits.earn(6); g.hud.trick('Slipped past', MOVES[this.move ?? 'sweep'].name, g.frozen); } return; }
+    const g = this.g, me = g.body, C = g.sandbox.combat; if (C.invulnerable || C.hidden || me.burst.active || me.air) { if (!this.landed) { this.landed = true; g.audio.dodge(); g.kits.earn(6); g.hud.trick('Slipped past', MOVES[this.move ?? 'sweep'].name, g.frozen); } return; }
     this.landed = true; const cost = k * (this.level === 2 ? 1.15 : 1); me.vigor = Math.max(FLOOR, me.vigor - cost); me.jolt.addScaledVector(push, 11 / Math.max(1, Math.sqrt(me.size / 2.5))); me.stun = Math.max(me.stun, 0.25); this.shake(1.6 + cost * 2); g.hud.feed.hurt(cost); g.feel('hurt', 0.8 + cost); g.audio.thud(9, 1);
   }
   private blow(dt: number, me: { pos: Vector3; size: number }) {

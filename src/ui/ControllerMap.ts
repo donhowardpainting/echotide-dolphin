@@ -2,7 +2,7 @@ import { B } from '../core/Pad';
 import { world } from '../core/WorldState';
 import { GOD_ICON } from './Deck';
 import { svg } from './glyphs';
-import { BEAST, CAMERA, TROPHY } from './icons';
+import { BEAST, CAMERA, COMPASS, TROPHY } from './icons';
 import { glyph, navHint, type Glyph, type PadVerbs } from './xbox';
 
 interface Row { g: Glyph[]; /** Button numbers that light this row up; -1 and -2 are the left and right stick. */ on: number[]; title: string; note: (v: PadVerbs) => string }
@@ -24,7 +24,7 @@ const ROWS: [Row[], Row[]] = [[
   { g: ['B'], on: [B.B], title: 'Dive, or close', note: (v) => (v.b ? `${cap(v.b)}; closes anything open` : 'Closes anything open') },
   { g: ['A'], on: [B.A], title: 'Leap and tricks', note: (v) => cap(v.a) },
   { g: ['RS'], on: [-2], title: 'Camera', note: () => 'Orbit and pitch' },
-  { g: ['R3'], on: [B.R3], title: 'Centre, or aim', note: () => 'Aims at a Leviathan’s weak points' },
+  { g: ['R3'], on: [B.R3], title: 'Centre, or aim', note: () => 'Leviathan weak points. With LB, log' },
 ]];
 /** The controller itself, in the game's line style. Parts light up as they are pressed. */
 const ART = `<svg class="xmap-art" viewBox="0 0 300 208" aria-hidden="true">
@@ -40,14 +40,14 @@ const ICON = { dark: svg('<path d="M3 12c4-6 14-6 18 0-4 6-14 6-18 0z"/><circle 
 
 /** Every binding at a glance, and a way to the few things that have no button of their own. The game waits while it is open. */
 export class ControllerMap {
-  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onLab = () => {}; onJournal = () => {}; onMute = () => {}; onGod = () => {}; onDark = () => {}; onPhoto = () => {}; onTrophies = () => {}; onBoss = () => {}; onNews = () => {}; onGesture = () => {};
+  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onLab = () => {}; onJournal = () => {}; onMute = () => {}; onGod = () => {}; onDark = () => {}; onPhoto = () => {}; onTrophies = () => {}; onBoss = () => {}; onNews = () => {}; onLog = () => {}; onGesture = () => {};
   private readonly notes: [HTMLElement, Row][] = []; private readonly lights: [Element, number[]][] = []; private readonly state: HTMLElement; private lit = '';
   constructor(root: HTMLElement) {
     const e = this.el; e.id = 'controller-map'; e.className = 'xmap'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Controller map');
     const row = (r: Row, i: number, side: number) => `<li data-on="${r.on.join(' ')}" data-row="${side * 8 + i}"><span class="xmap-g">${r.g.map(glyph).join('')}</span><div><b>${r.title}</b><small></small></div></li>`;
-    e.innerHTML = `<div class="xmap-card"><header><h2>Controller map</h2><p class="xmap-state"></p><button class="close" aria-label="Close the controller map">×</button></header><div class="xmap-body"><ul>${ROWS[0].map((r, i) => row(r, i, 0)).join('')}</ul>${ART}<ul>${ROWS[1].map((r, i) => row(r, i, 1)).join('')}</ul></div><footer><div class="xmap-go"><button data-go="play" data-nav-first>${ICON.play}Resume</button><button data-go="lab">${ICON.lab}Creature Lab</button><button data-go="journal">${ICON.book}Journal</button><button data-go="god">${GOD_ICON}<span>God mode</span></button><button data-go="dark">${ICON.dark}<span>Abyss</span></button><button data-go="mute">${ICON.sound}<span>Sound on</span></button><button data-go="photo">${CAMERA}Photo</button><button data-go="cups">${TROPHY}Trophies</button><button data-go="boss">${BEAST}Leviathan</button><button data-go="news">What’s new</button></div></footer></div>`;
+    e.innerHTML = `<div class="xmap-card"><header><h2>Controller map</h2><p class="xmap-state"></p><button class="close" aria-label="Close the controller map">×</button></header><div class="xmap-body"><ul>${ROWS[0].map((r, i) => row(r, i, 0)).join('')}</ul>${ART}<ul>${ROWS[1].map((r, i) => row(r, i, 1)).join('')}</ul></div><footer><div class="xmap-go"><button data-go="play" data-nav-first>${ICON.play}Resume</button><button data-go="lab">${ICON.lab}Creature Lab</button><button data-go="journal">${ICON.book}Journal</button><button data-go="god">${GOD_ICON}<span>God mode</span></button><button data-go="dark">${ICON.dark}<span>Abyss</span></button><button data-go="mute">${ICON.sound}<span>Sound on</span></button><button data-go="photo">${CAMERA}Photo</button><button data-go="cups">${TROPHY}Trophies</button><button data-go="boss">${BEAST}Leviathan</button><button data-go="news">What’s new</button><button data-go="log">${COMPASS}Log</button></div></footer></div>`;
     e.querySelector('footer')!.append(navHint()); this.state = e.querySelector('.xmap-state')!; e.querySelectorAll<HTMLElement>('[data-row]').forEach((li) => this.notes.push([li.querySelector('small')!, ROWS.flat()[Number(li.dataset.row)]])); e.querySelectorAll('[data-on]').forEach((n) => this.lights.push([n, n.getAttribute('data-on')!.split(' ').map(Number)]));
-    const press = (q: string, f: () => void) => e.querySelector(q)!.addEventListener('click', () => { this.onGesture(); f(); }); press('.close', () => this.toggle(false)); press('[data-go=play]', () => this.toggle(false)); press('[data-go=lab]', () => { this.toggle(false); this.onLab(); }); press('[data-go=journal]', () => { this.toggle(false); this.onJournal(); }); for (const [k, f] of [['photo', () => this.onPhoto()], ['cups', () => this.onTrophies()], ['boss', () => this.onBoss()], ['news', () => this.onNews()]] as [string, () => void][]) press(`[data-go=${k}]`, () => { this.toggle(false); f(); }); press('[data-go=mute]', () => this.onMute()); press('[data-go=god]', () => { this.toggle(false); this.onGod(); }); press('[data-go=dark]', () => { this.toggle(false); this.onDark(); });
+    const press = (q: string, f: () => void) => e.querySelector(q)!.addEventListener('click', () => { this.onGesture(); f(); }); press('.close', () => this.toggle(false)); press('[data-go=play]', () => this.toggle(false)); press('[data-go=lab]', () => { this.toggle(false); this.onLab(); }); press('[data-go=journal]', () => { this.toggle(false); this.onJournal(); }); for (const [k, f] of [['photo', () => this.onPhoto()], ['cups', () => this.onTrophies()], ['boss', () => this.onBoss()], ['news', () => this.onNews()], ['log', () => this.onLog()]] as [string, () => void][]) press(`[data-go=${k}]`, () => { this.toggle(false); f(); }); press('[data-go=mute]', () => this.onMute()); press('[data-go=god]', () => { this.toggle(false); this.onGod(); }); press('[data-go=dark]', () => { this.toggle(false); this.onDark(); });
     e.addEventListener('pointerdown', (ev) => { if (ev.target === e) this.toggle(false); }); root.append(e);
   }
   toggle(on = !this.open) { if (on === this.open) return; this.open = on; this.el.classList.toggle('on', on); if (on) this.el.querySelector('.xmap-card')!.scrollTop = 0; this.onToggle(on); }

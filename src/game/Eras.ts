@@ -32,6 +32,7 @@ export class Eras {
     const g = this.g, on = () => g.dir.world === w && !g.staging, A = g.audio; return {
       sound: (k, b: Beast, near) => { if (!on()) return; A.era(k, b.species, b.size, near); const f = b.player && near > 0.3 ? FEEL[k] : undefined; if (f) g.feel(f, k === 'roar' && b.size > 6 ? 1.6 : 1); }, shake: (k) => { if (g.dir.world === w) { const c = this.world(w).chase; c.shake = Math.max(c.shake, k); } },
       toast: (t, s) => { if (on()) g.hud.toast(t, s); }, deed: (d, b) => { if (g.dir.world === w && b.player && b.form) g.deed(d, b.form); }, score: (n) => { if (g.dir.world === w) g.journal.add(n); }, hurt: (c) => { if (on()) { g.hud.feed.hurt(c); g.feel('hurt', 0.7 + c); } },
+      cue: (k, much) => { if (on()) { A.cue(k, much); if (k === 'pounce') g.feel('strike'); else if (k === 'plunge') g.feel('splash'); } }, savour: (sec) => { if (on()) g.sandbox.savour(sec); },
     };
   }
 }
