@@ -4,6 +4,7 @@ import { COSMETICS, SLOTS } from '../core/trophies';
 import { isCountry, type CountryId } from '../core/countries';
 import { ALL_FORMS, FORMS, isEraWorld, type FormId, type OceanForm } from '../core/forms';
 import { G } from '../core/globals';
+import { settings, type ActionId, type Bindings, type SettingsData } from '../core/Settings';
 import type { Ctl } from '../core/Input';
 import { eraOfWorld, ERAS, isEra } from '../core/eras';
 import type { GenomeInput } from '../core/genome';
@@ -21,6 +22,12 @@ import { GOD, type GodAct } from './Sandbox';
 
 /** Friendly aliases so a reviewer can ask for what they see. */
 const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', giantSquid: 'giant-squid', giantsquid: 'giant-squid', kraken: 'giant-squid', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro', tyrannosaurus: 'trex', 't-rex': 'trex', tRex: 'trex', raptor: 'velociraptor', pterodactyl: 'pteranodon', mosasaur: 'mosasaurus', lab: 'custom' };
+
+/** The player's settings, to read or to assign to one at a time; `set`, `bind`, `resetBindings` and `reset` do what the sheet does. */
+const SET = Object.defineProperties({} as SettingsData, {
+  ...Object.fromEntries((Object.keys(settings.data) as (keyof SettingsData)[]).map((k) => [k, { enumerable: true, get: () => settings.data[k], set: (v: unknown) => { settings.set({ [k]: v }); } }])),
+  get: { value: () => settings.data }, set: { value: (p: Partial<Omit<SettingsData, 'bindings'>> & { bindings?: Partial<Bindings> }) => settings.set(p) }, bind: { value: (a: ActionId, code: string) => settings.bind(a, code) }, resetBindings: { value: () => settings.resetBindings() }, reset: { value: () => settings.reset() },
+});
 
 /** Live state as getters, plus helpers that put the game somewhere exactly. */
 export function expose(g: Game) {
@@ -60,6 +67,8 @@ export function expose(g: Game) {
 
     /** The controller: who is connected, which device the prompts are for, the sticks after their dead zones, and what has been felt. */
     get gamepad() { const p = g.input.pad; return { connected: p.connected, id: p.now?.id ?? null, index: p.now?.index ?? null, mapping: p.now?.mapping ?? null, name: p.name || null, device: p.device, move: { ...p.left }, look: { ...p.right }, thrust: p.thrust, lift: p.lift, pressed: p.down.flatMap((d, i) => (d ? [i] : [])), mapOpen: g.map.open, rumbles: g.haptics.log.map((r) => ({ ...r })), lastRumble: g.haptics.log.at(-1) ?? null }; },
+
+    /** How the player likes to play. */ get settings() { return SET; }, /** What the body was last told to do. */ get steering() { const c = g.told; return { x: c.x, y: c.y, lift: c.lift ?? 0, boost: c.boost, slow: c.slow ?? 0, direct: !!c.direct }; },
 
     /** How the body is moving, read only: the verb is what it is doing with itself in a word. */
     get movement() {
@@ -102,9 +111,11 @@ export function expose(g: Game) {
     openCollection(on = true) { g.quest.wild.panel.toggle(on); }, closeCollection() { g.quest.wild.panel.toggle(false); }, /** Move an activity along, exactly as doing it would. Takes a full id, or just its ending for the animal you are. */ triggerActivityProgress(id: string, amount = 1) { return g.quest.wild.push(id, amount); },
     openPhoto() { return g.quest.photo.toggle(true); }, closePhoto() { g.quest.photo.toggle(false); }, /** Natural, vivid, golden, noir or neon, by name or number. */ setPhotoFilter(f: string | number) { return g.quest.photo.look(typeof f === 'number' ? f : Math.max(0, FILTERS.findIndex((k) => k.id === f))); }, /** Turn the photo camera at once, in radians, and multiply its distance. */ swingPhoto(yaw: number, pitch = 0, zoom = 1) { return g.quest.photo.swing(yaw, pitch, zoom); }, snapPhoto() { return g.quest.photo.snap(); }, get photo() { return g.quest.photo.state; },
     openNews() { g.quest.news.toggle(true); }, closeNews() { g.quest.news.toggle(false); }, get newsOpen() { return g.quest.news.open; }, setMuted(m: boolean) { if (g.audio.muted !== m) g.input.onMute(); return g.audio.muted; },
-    step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
+    step(n: number, c: Partial<Ctl> = {}) { g.dirty = 2; g.sense(); for (let i = 0; i < n; i++) g.stepSim(1 / 60, { ...g.input.poll(), ...c }); g.target = g.findTarget(); },
     /** Render the view and count NaN, infinite and negative pixels, before and after the safety pass. */ auditPixels() { return g.auditPixels(); },
     /** Size of the wild feed: off, whisper or stream. */ setFeed(z: Zoom) { g.hud.feed.set(z); }, setFeedTab(t: 'all' | 'events' | 'voices') { g.hud.feed.channel(t); }, toggleRail(on?: boolean) { g.hud.rail.toggle(on); },
+    // ---- version 12: menus and the lesson
+    /** Which menu is up, by id, and whether the tutorial is, and at which step. */ get menus() { const m = g.menu; return { open: m ? m.id || m.className.split(' ')[0] : g.quest.photo.open ? 'photo' : null, tutorial: g.tutorial.on ? g.tutorial.at + 1 : null }; }, openHub() { g.openHub(); }, openSettings() { g.quest.settings.toggle(true); }, closeMenus() { g.shut(); }, startTutorial() { g.tutorial.start(); },
     /** Put an animal somewhere exact: the player with id omitted, or anyone from `wildlife`. */ moveTo(x: number, y: number, z: number, yaw = 0, id?: number) { const c = id === undefined ? g.body : g.reef.creatures.find((k) => k.id === id); if (!sea() || !c) return false; c.place(x, y, z, yaw); if (c === g.body) g.snapCam(); else { c.anchor.set(x, 0, z); c.depth = y; } g.target = g.findTarget(); g.dirty = 3; return true; },
     /** Tire the body you are in, or rest it: 0..1. */ setVigor(v: number) { g.me.vigor = Math.min(1, Math.max(0, v)); },
     /** Bite, as F or the Bite button would. */ strike() { return g.strike(); },

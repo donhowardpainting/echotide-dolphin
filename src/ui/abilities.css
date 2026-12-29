@@ -20,7 +20,7 @@
 .kit-slot b { align-self: end; max-width: 100%; font-size: 13.5px; font-weight: 700; line-height: 1.12; } .kit-slot kbd { font-size: 11px; padding: 3px 5px; }
 .kit-slot.live { border-color: var(--bio); box-shadow: 0 0 0 1px var(--bio), 0 0 18px rgba(108, 246, 255, .42); }
 .busy .kit { opacity: .55; } :is(.picking, .reading, .browsing) .kit { visibility: hidden; } .guiding .hint { display: none !important; }
-.tag.chord::before { content: 'LB +'; display: none; font-size: 12px; font-weight: 700; opacity: .85; } .xbox .tag.chord::before { display: inline; }
+
 
 /* Too narrow for two columns: one above the other. */
 @media (max-width: 1159px) { #hud:not(.compact) .dock { grid-template-columns: minmax(0, 1fr); } .kit { margin-left: 0; } .streaming:not(.compact) .hint { display: none !important; } .streaming:not(.compact) .cf-log { height: 110px; } }
@@ -39,5 +39,5 @@
 
 /* A window that has just become small is laid out before the script hears of it and adds `.compact`. Whatever only fits a wide one steps aside at once, so there is no moment when two pieces overlap. Same limits as ROOMY in Rail.ts. */
 @media (max-width: 768px), (max-height: 559px) {
-  #hud:not(.compact) { --rw: 0px !important; } #hud:not(.compact) :is(.tray, .rail, .globe span, .globe kbd, .deck, .gbar, .wbadge, .crest, .boss, .feat) { display: none; } #hud:not(.compact) .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud:not(.compact) { --rw: 0px !important; } #hud:not(.compact) :is(.rail, .deck, .gbar, .wbadge, .crest, .boss, .feat) { display: none; } #hud:not(.compact) .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }

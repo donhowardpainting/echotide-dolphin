@@ -1,21 +1,23 @@
-import { COMPASS, KIND, SPARKLE, TROPHY } from './icons';
+import { COMPASS } from './icons';
+import { PAD_ICON } from './PadToast';
+import { GEAR } from './PauseHub';
 import { svg } from './glyphs';
 import { glyph } from './xbox';
 
-const KEY = 'echotide.news', VERSION = '11';
+const KEY = 'echotide.news', VERSION = '12';
 const ITEMS: [string, string, string][] = [
-  [svg('<path d="M3 17c3-3 5-3 8 0s6 3 10 0M7 13c-1.500-3 0-5-1-8M12 13c1.500-3-.5-5 .5-9M17 13c-1-3 1-4.500 0-7"/>'), 'Every body moves its own way', 'Sharks burst and glide, turtles coast, wings ride warm air, and the camera follows more naturally.'],
-  [SPARKLE, 'Signature activities', 'Ring jumps, reef hunts, dive-bombs, stalks and more: two to four for every animal. The line under your name says what to try. Press it for another.'],
-  [KIND.shell, 'Hidden collectibles and landmarks', 'Shells, treasure, fossils, feathers and glowing creatures, in every biome and both eras. They shimmer when you are close.'],
-  [COMPASS, 'Explorer’s Log', 'How much you have seen, place by place and animal by animal, with a hint for everything still out there.'],
-  [TROPHY, 'New in the Trophy Reef', 'Pearl Shimmer Trail, Explorer’s Compass Aura, Sunburst Crown and the title Wild Sovereign.'],
+  [svg('<path d="M12 3v18M6 9l6-6 6 6M6 15l6 6 6-6"/>'), 'Up is up', 'Press Up and every swimmer and flier climbs. Press Down and it dives. Turn at the same time, on keys, stick, mouse or thumb.'],
+  [PAD_ICON, 'Made for an Xbox controller too', 'The left stick flies the body and the right stick looks around it. Y becomes, the bumpers change animal, Menu opens everything.'],
+  [GEAR, 'Controls & Settings', 'Every key can be moved. Invert Y, look sensitivity, camera distance, mouse aim and vibration are yours to set. Classic controls are still there.'],
+  [svg('<path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/>'), 'One menu for everything', 'The Menu button, Esc or Start. Arrow keys, a D-pad or a thumb all work, and Esc or B always goes back.'],
+  [COMPASS, 'A goal tracker that points the way', 'The line under your name shows what to try, and an arrow to the nearest thing still hidden.'],
 ];
 /** What changed in this version. Shown once to each browser, then whenever the badge is pressed. */
 export class News {
   readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onGesture = () => {};
   constructor(root: HTMLElement) {
-    const e = this.el, key = (k: string, g: Parameters<typeof glyph>[0], t: string) => `<span><kbd class="k">${k}</kbd><span class="x">${glyph(g)}</span>${t}</span>`; e.id = 'whats-new'; e.className = 'sheet news'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', "What's New in ECHOTIDE v11");
-    e.innerHTML = `<div class="sheet-card"><header><h2>What's New in ECHOTIDE v11</h2><button class="close" aria-label="Close what's new">×</button></header><ul>${ITEMS.map(([i, t, d]) => `<li>${i}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul><p class="news-keys"><span><kbd class="k">G</kbd><span class="x">${glyph('LB')}${glyph('R3')}</span>explorer’s log</span>${key('C', 'right', 'travel')}${key('Y', 'menu', 'call a Leviathan')}<span><kbd class="k">K</kbd><span class="x">${glyph('LB')}${glyph('view')}</span>trophies</span><span><kbd class="k">P</kbd><span class="x">hold ${glyph('view')}</span>photo</span><span><kbd class="k">M</kbd><span class="x">${glyph('LB')}${glyph('menu')}</span>mute</span></p><footer><button class="go" data-nav-first>Dive in</button></footer></div>`;
+    const e = this.el, key = (k: string, g: Parameters<typeof glyph>[0], t: string) => `<span><kbd class="k">${k}</kbd><span class="x">${glyph(g)}</span>${t}</span>`; e.id = 'whats-new'; e.className = 'sheet news'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', "What's New in ECHOTIDE v12");
+    e.innerHTML = `<div class="sheet-card"><header><h2>What's New in ECHOTIDE v12</h2><button class="close" aria-label="Close what's new">×</button></header><ul>${ITEMS.map(([i, t, d]) => `<li>${i}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul><p class="news-keys">${key('Esc', 'menu', 'menu')}${key('G', 'view', 'explorer’s log')}${key('N', 'right', 'travel')}${key('E', 'Y', 'become')}${key('Q', 'X', 'signature ability')}</p><footer><button class="go" data-nav-first>Dive in</button></footer></div>`;
     const shut = () => { this.onGesture(); this.toggle(false); }; e.querySelector('.close')!.addEventListener('click', shut); e.querySelector('.go')!.addEventListener('click', shut); e.addEventListener('pointerdown', (v) => { if (v.target === e) shut(); }); root.append(e);
   }
   get seen() { try { return localStorage.getItem(KEY) === VERSION; } catch { return true; } }

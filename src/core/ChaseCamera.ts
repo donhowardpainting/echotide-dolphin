@@ -1,6 +1,7 @@
 import { motion } from './motion';
 import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { clamp, damp, lerp, wrapPi } from './math';
+import { settings } from './Settings';
 
 /** Critically damped spring. */
 export class Spring {
@@ -30,7 +31,9 @@ export class ChaseCamera {
   /** Height of whatever must not be flown through, and how far to stay above it. */ floor: ((x: number, z: number) => number) | null = null; gap = 0.42; private rise = new Spring(); private readonly focus = new Vector3();
   readonly offset = new Vector3(); readonly quat = new Quaternion();
 
-  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.back.set(r.back * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; this.shake = this.brawl = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = 0; this.lookT = 9; this.homing = 0; this.mood = this.pace = this.lead = this.low = 0; this.glance.set(0); this.rise.set(0); this.pose(r); }
+  snap(r: Rig, yaw: number, pitch: number) { this.yaw.set(yaw); this.pitch.set(pitch); this.roll.set(0); this.side.set(0); this.fit(r); this.shake = this.brawl = 0; this.cine = this.cv = this.lookX = this.lookY = this.aim = this.swingV = this.offY = 0; this.lookT = 9; this.homing = 0; this.mood = this.pace = this.lead = this.low = 0; this.glance.set(0); this.rise.set(0); this.pose(r); }
+  /** Stand where this rig stands, at once. */
+  fit(r: Rig) { this.back.set(r.back * settings.reach * (1 + this.portrait * 0.45)); this.up.set(r.up); this.tilt.set(r.tilt); this.fov = r.fov + this.portrait * 12; }
   /** Swing toward an angle; fast when you take the reins, slow when you let go. */
   swing(dt: number, target: number, rate: number) { this.cv = damp(this.cv, rate, 3, dt); this.cine = damp(this.cine, target, this.cv, dt); }
   private homing = 0;
@@ -55,9 +58,19 @@ export class ChaseCamera {
     const near = this.yaw.x + Math.atan2(Math.sin(yaw - this.yaw.x), Math.cos(yaw - this.yaw.x));
     this.yaw.step(near, r.follow, dt); this.swingV = 0; this.rig(dt, r, pitch * 0.8, r.follow * 0.9, roll, boost, wide);
   }
+  /** How far round the body the view has been turned by hand, radians. */ private offY = 0;
+  /**
+   * Behind a body that is steered directly. It follows the heading and most of the slope, softly, so a climb is seen as a climb; the right
+   * stick or a thumb turns the view round the body without turning the body, and it comes back when they let go.
+   */
+  follow(dt: number, r: Rig, o: { yaw: number; pitch: number; roll: number; boost: number; turn: { x: number; y: number }; held: boolean }) {
+    const dy = clamp(this.aim + o.turn.y, -0.95, 0.85) - this.aim; this.aim += dy; this.pitch.x += dy; this.offY = wrapPi(this.offY + o.turn.x); this.yaw.x += o.turn.x; this.lookT = o.held || Math.abs(o.turn.x) + Math.abs(o.turn.y) > 1e-4 ? 0 : this.lookT + dt;
+    if (this.homing > 0) this.homing = this.lookT ? this.homing - dt : 0; const home = this.homing > 0 ? 9 : this.lookT > 0.7 ? 2.2 : 0; if (home) { const k = Math.exp(-home * dt); this.offY *= k; this.aim *= k; }
+    const to = o.yaw + this.offY; this.swingV = 0; this.yaw.step(this.yaw.x + wrapPi(to - this.yaw.x), this.homing > 0 ? 9 : r.follow * 1.9, dt); this.rig(dt, r, clamp(o.pitch * 0.72 + this.aim, -1.25, 1.2), r.follow * 1.15, o.roll, o.boost, 0);
+  }
   private rig(dt: number, r: Rig, pitch: number, stiff: number, roll: number, boost: number, wide: number) {
     this.t += dt; this.pitch.step(pitch, stiff, dt); this.roll.step(roll * 0.19, 4, dt); this.glance.step(clamp(this.lead * 0.11, -0.2, 0.2), 3.2, dt); this.mood = damp(this.mood, clamp(this.pace, -1, 1.4), 3.2, dt); this.side.step(roll * r.back * 0.09, 3.4, dt);
-    this.back.step(r.back * (1 + boost * 0.16 + wide + this.brawl * 0.75 + this.portrait * 0.45 - this.low * 0.13), wide ? 5 : 3.6, dt); this.up.step(r.up * (1 + this.brawl * 0.8) * (1 - this.low * 0.42), 4, dt); this.tilt.step(r.tilt, 4, dt);
+    this.back.step(r.back * settings.reach * (1 + boost * 0.16 + wide + this.brawl * 0.75 + this.portrait * 0.45 - this.low * 0.13), wide ? 5 : 3.6, dt); this.up.step(r.up * (1 + this.brawl * 0.8) * (1 - this.low * 0.42), 4, dt); this.tilt.step(r.tilt, 4, dt);
     this.fov = damp(this.fov, r.fov + (boost * 11 + this.mood * (this.mood > 0 ? 7 : 4.5)) * motion() + this.portrait * 12, 4, dt); this.shake = damp(this.shake, 0, 4.5, dt); this.clear(dt); this.pose(r);
   }
   /** Rise over ground that is about to be in the way, quickly, and settle again slowly. The arm is felt at the lens and halfway along. */

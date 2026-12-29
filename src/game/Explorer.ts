@@ -5,14 +5,14 @@ import { Collection, COLLECTIBLES, LANDMARKS, REGION_IDS, REGIONS, type Collecti
 import type { Deed } from '../core/facts';
 import { isEraWorld, isInsect, type EraForm, type FormId } from '../core/forms';
 import { G } from '../core/globals';
-import { clamp } from '../core/math';
+import { clamp, wrapPi } from '../core/math';
 import type { Trophies } from '../core/trophies';
 import type { Creature } from '../creatures/Creature';
 import { isHunter } from '../creatures/Ecosystem';
 import type { Moment } from '../creatures/Feel';
 import { HOME, type Beast } from '../eras/Beast';
 import { CAVE } from '../eras/EraTerrain';
-import { ActivityPill } from '../ui/ActivityPill';
+import { ActivityPill, type Way } from '../ui/ActivityPill';
 import { CollectionLog } from '../ui/CollectionLog';
 import { Marks, type Field } from '../worlds/Activities';
 import { Collectibles, spot } from '../worlds/Collectibles';
@@ -22,6 +22,7 @@ import type { Game } from './Game';
 
 /** Mastery for a find, a landmark, and each step of a run. */ const XP = { item: 20, place: 30, step: 2 }; /** Seconds a combo waits for its next link. */ const LINK = 11; const UP = new Vector3(0, 1, 0), P = new Vector3();
 interface View { items: Collectibles; marks: Marks; field: Field; places: { l: Landmark; at: Vector3 }[] }
+/** What a hint may give away. */ const HIDDEN: Record<Collectible['category'], string> = { shell: 'Hidden shell', treasure: 'Hidden treasure', fossil: 'Hidden fossil', feather: 'Hidden feather', creature: 'Glowing creature' };
 interface Word { t: string; s: string; kind: 'toast' | 'big' | 'trick'; ttl: number }
 const isBeast = (b: Creature | Beast): b is Beast => 'crouch' in b;
 
@@ -51,13 +52,13 @@ export class Explorer {
     if (a.play.kind === 'rings' && a.play.push) g.me.dash = Math.max(g.me.dash, 0.8); this.feats.add(a);
   }
   private done(a: Activity, first: boolean, times: number) {
-    const g = this.g, xp = first ? a.xp : Math.round(a.xp / 2); for (const v of this.views.values()) v.marks.finish(a); this.hold = 4; if (this.picked.get(a.form) === a.id) { const next = activitiesOf(a.form).find((k) => !this.feats.done(k)); if (next) this.picked.set(a.form, next.id); } this.trophies.tally('activities', this.feats.finished); this.panel.refresh(); g.dirty = 3; if (g.staging) return;
+    const g = this.g, xp = first ? a.xp : Math.round(a.xp / 2); for (const v of this.views.values()) v.marks.finish(a); this.hold = 4; if (this.picked.get(a.form) === a.id) { const next = activitiesOf(a.form).find((k) => !this.feats.done(k)); if (next) this.picked.set(a.form, next.id); } this.trophies.tally('activities', this.feats.finished); this.panel.refresh(); g.dirty = 3; if (g.staging) return; this.pill.cheer();
     this.fresh ||= first; g.kits.earn(xp); g.journal.add(first ? 200 : 80); this.burst(g.me.pos, '#6CF6FF', 40, clamp(g.me.size, 0.2, 6)); g.audio.fanfare(first ? 1 : 0); g.feel('rank', 0.7); g.sandbox.savour(0.36); this.word(a.name, first ? `Activity complete. +${xp} mastery` : `Done again, ${times} times. +${xp} mastery`, 'toast', 8);
   }
   /** Pick something up. */
-  private find(c: Collectible, at: Vector3) { const g = this.g; if (!this.log.find(c.id)) return; this.fresh = true; g.kits.earn(XP.item); g.journal.add(150); g.audio.orb(); g.audio.fanfare(1); g.feel('eat', 0.7); this.burst(at, c.color, 60, 1.6); this.word(`Found: ${c.name}`, `${this.log.found} of ${COLLECTIBLES.length}${g.hud.rail.compact ? '' : `. ${c.about}`}`, 'toast', 12); this.trophies.tally('collectibles', this.log.found); this.panel.refresh(); }
+  private find(c: Collectible, at: Vector3) { const g = this.g; if (!this.log.find(c.id)) return; this.fresh = true; this.seek = 0; this.pill.cheer(); g.kits.earn(XP.item); g.journal.add(150); g.audio.orb(); g.audio.fanfare(1); g.feel('eat', 0.7); this.burst(at, c.color, 60, 1.6); this.word(`Found: ${c.name}`, `${this.log.found} of ${COLLECTIBLES.length}${g.hud.rail.compact ? '' : `. ${c.about}`}`, 'toast', 12); this.trophies.tally('collectibles', this.log.found); this.panel.refresh(); }
   private reach(l: Landmark) {
-    const g = this.g, C = (g.eras.here ?? g).chase; if (!this.log.reach(l.id)) return; this.fresh = true; g.kits.earn(XP.place); g.journal.add(300); g.audio.cue('swell', 1.3); g.audio.fanfare(2); g.feel('song'); C.shake = Math.max(C.shake, 0.35); g.sandbox.savour(0.4); const F = g.eras.here ?? g.reef; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, 1, 10 + i * 5, 2.2, REGIONS[l.region].color, i * 0.25, 0.3); F.pulses.fire(g.me.pos, 20, 60, REGIONS[l.region].color, 1.1);
+    const g = this.g, C = (g.eras.here ?? g).chase; if (!this.log.reach(l.id)) return; this.fresh = true; this.seek = 0; this.pill.cheer(); g.kits.earn(XP.place); g.journal.add(300); g.audio.cue('swell', 1.3); g.audio.fanfare(2); g.feel('song'); C.shake = Math.max(C.shake, 0.35); g.sandbox.savour(0.4); const F = g.eras.here ?? g.reef; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, 1, 10 + i * 5, 2.2, REGIONS[l.region].color, i * 0.25, 0.3); F.pulses.fire(g.me.pos, 20, 60, REGIONS[l.region].color, 1.1);
     this.word(l.name, `Landmark discovered${g.hud.rail.compact ? '' : `. ${l.about}`}`, 'big', 12); this.trophies.tally('landmarks', this.log.reached); this.panel.refresh();
   }
   /** Words wait their turn, so nothing worth reading is cut short. */
@@ -101,16 +102,26 @@ export class Explorer {
   private heading(a: Activity) { const b = this.g.me; if (a.play.kind !== 'rings' || a.play.shape !== 'current') return b.flyer || b.speed < 0.3 ? b.yaw : b.course; const here = this.sense.biome; let x = 4, z = 8, d = here === 'shallows' ? 1e9 : Math.hypot(4 - b.pos.x, 8 - b.pos.z); for (const s of SITES) { const q = Math.hypot(s.x - b.pos.x, s.z - b.pos.z); if (s.id !== here && q < d) { d = q; x = s.x; z = s.z; } } return Math.atan2(b.pos.x - x, b.pos.z - z); }
   /** What the pill is showing: whatever moved last, or was picked, or has not been done yet. */
   get tracked(): Activity | null { const f = this.g.form, l = this.list(f); if (!this.world || !l.length) return null; const id = this.picked.get(f); return l.find((a) => a.id === id) ?? l.find((a) => !this.feats.done(a)) ?? l[0]; }
+  /** The nearest thing here that has not been found. Looked for a few times a second, so it does not dither between two; the arrow itself turns with you. */
+  private goal: { at: Vector3; what: string } | null = null; private seek = 0; private seen: View | null = null;
+  private way(dt: number): Way | null {
+    const v = this.view(), g = this.g, p = g.me.pos; if (!v) return null; if ((this.seek -= dt) < 0 || this.seen !== v) {
+      this.seek = 0.3; const was = this.seen === v ? this.goal : null; this.seen = v; this.goal = null; let best = 1e9; const see = (at: Vector3, what: string) => { const d = at.distanceTo(p) - (was?.at === at ? 4 : 0); if (d < best) { best = d; this.goal = { at, what }; } };
+      for (const k of v.items.pieces) if (!this.log.has(k.c.id)) see(k.at, HIDDEN[k.c.category]); for (const l of v.places) if (!this.log.has(l.l.id)) see(l.at, 'Secret landmark');
+    }
+    const q = this.goal; if (!q) return null; const C = (g.eras.here ?? g).chase; return { what: q.what, metres: q.at.distanceTo(p), rise: q.at.y - p.y, turn: -wrapPi(Math.atan2(p.x - q.at.x, p.z - q.at.z) - C.yaw.x - C.cine) };
+  }
+  get compass() { const w = this.world ? this.way(0) : null; return w && { ...w }; }
   private next() { const a = this.tracked; if (!a) return; const l = this.list(a.form); this.picked.set(a.form, l[(l.indexOf(a) + 1) % l.length].id); this.g.audio.tick(); }
   /** Once a frame, by the clock on the wall. */
   frame(dt: number) {
-    const g = this.g, a = g.staging ? null : this.tracked; this.pill.frame(a && { a, at: this.feats.progress(a), done: this.feats.done(a), combo: this.combo }); if (g.quest.open) return; for (const w of this.say) w.ttl -= dt; while (this.say.length && this.say[0].ttl < 0) this.say.shift(); if (!this.say.length || g.hud.speaking || g.busy) return;
+    const g = this.g, a = g.staging ? null : this.tracked; this.pill.frame(a && { a, at: this.feats.progress(a), done: this.feats.done(a), combo: this.combo }, a && this.way(dt)); if (g.quest.open) return; for (const w of this.say) w.ttl -= dt; while (this.say.length && this.say[0].ttl < 0) this.say.shift(); if (!this.say.length || g.hud.speaking || g.busy) return;
     const w = this.say.shift()!; if (w.kind === 'trick') g.hud.trick(w.t, w.s); else g.hud.toast(w.t, w.s, w.kind === 'big');
   }
 
   // ------------------------------------------------------------ for tests and review
   get summary() {
-    const L = this.log, F = this.feats; return { found: L.found, total: COLLECTIBLES.length, pct: this.panel.pct, landmarksFound: L.reached, landmarksTotal: LANDMARKS.length, activitiesDone: F.finished, activitiesTotal: ACTIVITIES.length, byBiome: Object.fromEntries(REGION_IDS.map((r) => [r, L.region(r)])), byAnimal: Object.fromEntries(ACTIVE_FORMS.map((f) => [f, F.of(f)])), open: this.panel.open, tracked: this.tracked?.id ?? null, combo: this.combo };
+    const L = this.log, F = this.feats; return { found: L.found, total: COLLECTIBLES.length, pct: this.panel.pct, landmarksFound: L.reached, landmarksTotal: LANDMARKS.length, activitiesDone: F.finished, activitiesTotal: ACTIVITIES.length, byBiome: Object.fromEntries(REGION_IDS.map((r) => [r, L.region(r)])), byAnimal: Object.fromEntries(ACTIVE_FORMS.map((f) => [f, F.of(f)])), open: this.panel.open, tracked: this.tracked?.id ?? null, compass: this.compass, combo: this.combo };
   }
   /** Where a hidden thing is; eras nobody has built yet are built to find out. */
   private where(c: Collectible | Landmark) { const w = REGIONS[c.region].world, e = w === 'ocean' ? null : this.g.eras.world(w), R = this.g.reef; return spot(c, e ? { ground: (x, z) => e.ground(x, z), surf: (x, z) => e.surf(x, z) } : { ground: (x, z) => R.groundAt(x, z), surf: () => 0 }); }
