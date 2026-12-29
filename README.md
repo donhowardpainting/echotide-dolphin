@@ -7,43 +7,52 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 
 ## Play
 
+Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the mouse only have to point it: `W` climbs, `S` dives, `A` and `D` turn, and they work together. `Esc` is the menu, where everything else is.
+
 | Key | Does |
 | --- | --- |
-| `WASD` / arrows | Move the way the key points on the screen: `W` is away from the camera, `D` is screen right |
-| Mouse drag | Turn the camera. Swimmers follow its slope, so looking down and pressing `W` dives |
-| `Space` `Q` `R` | The three abilities of the animal you are: signature, tactical, ultimate |
-| `N` or `Page Down` / `T` | Dive / rise (swimmers). `F` also rises for anything that does not hunt |
-| `F` | Bite (shark, orca) or lash (giant squid). Dashing into prey strikes too |
-| `Shift` | Dash. Hold for speed (crab: run). Tap twice to breach |
-| `Space` | Dash plus the ability of the current form. In the air: flip |
+| `W` `S` / up, down | Swim or fly up and down. On land, forward and back |
+| `A` `D` / left, right | Turn, at the same time |
+| Mouse drag | Steer both ways by hand. With *Mouse aim* on, click once and just move the mouse; `Esc` lets go |
+| `Space` | Leap out of the water from near the surface, flip in the air, rise from deeper down. On land, jump |
+| `C` or `Ctrl` | Straight down. On land, crouch and stalk; as a crab, burrow |
+| `Shift` | Dash. Hold for speed. Tap twice to breach |
+| `Q` `R` `T` | The three abilities of the animal you are: signature, tactical, ultimate |
+| `F` | Bite, lash or pounce, for anything that hunts; the ultimate for the rest |
 | `E` / click the reticle | Become the highlighted creature |
+| `G` / compass button | Explorer's Log: collectibles, landmarks and activities |
+| `Esc` / Menu button | Close whatever is open, or open the menu |
 | `Z` / `X` / wheel | Dive to a smaller scale / rise to a larger one |
 | `1`-`7` / click the rail | Star, planet, whale, dolphin, crab, plankton, atom |
-| `C` / Globe or biome button | Tap to travel to another era, biome or country (`1`-`5` a country, `6` savanna, `7` Cretaceous). Hold `C` to whistle for your pod or pack |
-| `H` / chevron | Widen the rail: full names, every size, a guide button each |
+| `N` / biome button | Tap to travel to another era, biome or country (`1`-`5` a country, `6` savanna, `7` Cretaceous). Hold `N` to whistle for your pod or pack |
+| `H` / animal button | The rail: every size and every animal, with a guide button each |
 | `V` / feed button | Wild feed: Whisper, Stream, Off |
-| `I` / book or `i` on the rail | Field guide for the animal you are |
-| `L` / Lab button | Creature Lab |
-| `J` `M` `Backspace` | Journal, sound on or off (remembered), reset |
-| `G` / compass button | Explorer's Log: collectibles, landmarks and activities |
-| `` ` `` | God mode (it was `G` before version 11). `,` and `.` choose on its bar, `Enter` uses |
+| `I` `L` `J` `K` `O` | Field guide, Creature Lab, journal, Trophy Reef, What's New |
+| `M` `Backspace` | Sound on or off (remembered), reset |
+| `` ` `` | God mode. `,` and `.` choose on its bar, `Enter` uses |
 | `B` | Abyssal dark, on and off |
-| `P` / camera button | Photo Mode. Right after a perfect dodge, become the animal that missed you |
+| `P` | Photo Mode. Right after a perfect dodge, become the animal that missed you |
 | `Y` | Call a Leviathan. `U` aims at its weak points in turn |
-| `K` / cup button | Trophy Reef: milestones, trails, auras, crowns and titles |
-| `O` / `v11` badge | What's New |
-| Atom, planet, star | `F` or click uses the chosen power (atom: smash), `[` and `]` choose one, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
+| Atom, planet, star | `Space` is the power of the place, `[` and `]` choose another, `F` or a click uses it, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
 
-**Savanna and Cretaceous**: `Space` is the ability alone (roar, echolocation, ground roar, pack call, dive-swoop, ambush surge), `Shift` dashes and then sprints, and `F` pounces, bites, leaps or snatches.
+**Controls & Settings** (`src/core/Settings.ts`, `src/ui/SettingsModal.ts`), from the menu: Simple or Classic, Invert Y, look sensitivity, camera distance, mouse aim, vibration, and a new key for any of the first eleven actions. It is all kept in the browser. *Classic* is how version 11 played: `W` swims away from the camera, a drag turns the camera, `N` and `T` dive and rise, `Space` `Q` `R` are the abilities and `C` travels.
+
+**The menu** (`src/ui/PauseHub.ts`) holds everything: settings, the log, trophies, Photo Mode, the guide, the Lab, travel, the controller map, What's New and the tutorial. In every sheet the arrows or `Tab` move, `Enter` or `Space` chooses and `Esc` goes back.
+
+**The tutorial** (`src/ui/Tutorial.ts`) is five things to try, offered once, and never stops the game. `Esc` or *Skip* sends it away.
+
+A browser will not let a page take `Ctrl`+`W`, which closes the tab. With `Ctrl` held the page asks first; `C` is the safer dive.
+
+**Savanna and Cretaceous**: `Q` is the ability alone (roar, echolocation, ground roar, pack call, dive-swoop, ambush surge), `Space` jumps, `Shift` dashes and then sprints, and `F` pounces, bites, leaps or snatches.
 
 | Animal | Do this |
 | --- | --- |
-| Lion | `N` to crouch and stalk, again to stand (on a phone, push the stick gently), `F` to pounce, `Space` to roar: prey bolts and the pride rallies |
-| Bat | `Space`, `F` or `N` sends an echo that lights the cave and its moths. Fly into a lit moth to eat it |
-| T-Rex | `F` clamps the jaws, `Space` shakes the ground |
-| Velociraptor | `F` leaps, `Space` calls the pack onto your target |
-| Pteranodon | Circle over the volcano for lift, `Space` folds the wings and falls |
-| Mosasaurus | `N` / `T` dive and rise, `F` strikes, `Space` surges |
+| Lion | `C` to crouch and stalk, again to stand (on a phone, push the stick gently), `F` to pounce, `Q` to roar: prey bolts and the pride rallies |
+| Bat | `Q` sends an echo that lights the cave and its moths. Fly into a lit moth to eat it |
+| T-Rex | `F` clamps the jaws, `Q` shakes the ground |
+| Velociraptor | `F` leaps, `Q` calls the pack onto your target |
+| Pteranodon | Circle over the volcano for lift, `Q` folds the wings and falls |
+| Mosasaurus | `F` strikes, `Q` surges |
 
 **Field guide**: era, habitat, diet, real numbers, the evolutionary superpower and why it evolved, for every form. Notes in it are written by doing: roar, catch a moth by echo, hunt with the pack.
 
@@ -56,7 +65,7 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 **Wildlife**: the reef has a food web (`src/creatures/Ecosystem.ts`). Now and then a shark stalks the reef fish, a gull dives, an octopus inks and flees; the rest of the time they cruise, feed and school. Hits cost stamina; run out and you are driven off.
 
 - *Eating*: as a shark, orca, giant squid or engineered predator, bite prey to eat it. Small prey takes one bite, turtles and mantas two. It restores stamina and the dash, and another of its kind moves in far away later.
-- *Orcas*: a hungry pod rings its prey, closes in, then takes turns while the others hold the gaps (`PodHunt.ts`). As an orca, `Space` calls the pod to hunt with you. Sharks add up what they are facing: near orcas they drop a hunt, keep their distance or run.
+- *Orcas*: a hungry pod rings its prey, closes in, then takes turns while the others hold the gaps (`PodHunt.ts`). As an orca, `Q` calls the pod to hunt with you. Sharks add up what they are facing: near orcas they drop a hunt, keep their distance or run.
 - *The calf*: loiter near it as a shark and the pod flanks and blocks you; stay, and it rams. Bite, and there is no warning (`PodDefense.ts`). The matriarch keeps herself between you and the calf. `?checkpoint=shark-pod` starts you behind it.
 - *On land* (`src/eras/EraEcology.ts`): lionesses and raptors pick a straggler, spread out round it and only then charge. Raptors break off when a T-Rex comes close; hyenas give up when the pride outweighs them.
 
@@ -80,7 +89,7 @@ Touch: put a thumb anywhere on the left half to move, drag on the right to look 
 | Planet | Haul the Moon, spin a hurricane, drop a meteor, crack the plates, ice age or tropical bloom | Rogue waves and higher leaps, storm light and rain, burning sky, vents and tremors, new weather and colour everywhere |
 | Star | Slingshot its worlds, whip a flare at the planet, build pressure to a supernova | Auroras and supercharged animals; the supernova rains the gold into the atom |
 
-**Fights** (`src/game/Combat.ts`): a hunter at the top coils before it strikes, with a ring closing on it. Dash (`Shift`, `Space` or `B` on the controller) as it lands and time stops: click to counter, or `P` to become it. Lose, and it takes your Echo Mark and a name; hit your Nemesis three times to get it back. Hold `C` to call bonded animals and your own kind in to help. *Mutations* come from all of this, and God mode lends you every one.
+**Fights** (`src/game/Combat.ts`): a hunter at the top coils before it strikes, with a ring closing on it. Dash (`Shift` or `C`; `RT`, `X` or `B` on the controller) as it lands and time stops: click to counter, or `E` to become it. Lose, and it takes your Echo Mark and a name; hit your Nemesis three times to get it back. Hold `N` (or `X`) to call bonded animals and your own kind in to help. *Mutations* come from all of this, and God mode lends you every one.
 
 **Abyssal dark**: the light goes out and each ping draws the world in contours.
 
@@ -121,7 +130,7 @@ Shake and stopped time are cut to a trace for anyone who has asked their system 
 
 ## Abilities and mastery
 
-Every animal has three abilities and a passive, shown in the bar at the foot of the screen. Click or tap a slot, or use `Space` `Q` `R`, or `X` `Y` `RB`. The ring fills as an ability comes back, and the dot beside the passive is lit while it is at work.
+Every animal has three abilities and a passive, shown in the bar at the foot of the screen. Click or tap a slot, or use `Q` `R` `T`, or `X`, `LB`+`X` and `RB`+`X`. The ring fills as an ability comes back, and the dot beside the passive is lit while it is at work.
 
 | Animal | Signature | Tactical | Ultimate | Passive |
 | --- | --- | --- | --- | --- |
@@ -152,43 +161,30 @@ A **Creature Lab** animal builds its kit from its parts: the chosen ability is t
 
 The numbers are in `src/core/abilities.ts`, what they do is in `src/game/Kits.ts`, and `src/core/mastery.ts` is the ranks.
 
-**Moved in version 8**, to make room for the abilities:
-
-| Was | Now |
-| --- | --- |
-| `Q` dive, stalk, bat call | `N`; `Page Down` also dives. `Q` still hauls the Moon at the planet |
-| `R` reset | `Backspace` |
-| Controller `Y` become | Hold `LB`, press `Y`. `Y` alone after a perfect dodge, and among the cosmic scales |
-| Controller `RB` next creature | Hold `LB`, press `RB`. `RB` alone among the cosmic scales |
-
 ## Xbox controller
 
-Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and press any button; browsers hide a controller until you do. There is nothing to set up. The prompts on screen turn into Xbox buttons at the first press and back into keys at the first key. `Menu`, or the controller button in the top row, shows the whole map and pauses.
+Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and press any button; browsers hide a controller until you do. There is nothing to set up. The prompts on screen turn into Xbox buttons at the first press and back into keys at the first key. `Menu`, then *Controller Map*, shows them all.
 
 | Control | Does |
 | --- | --- |
-| Left stick | Move, relative to the camera. A lighter push is slower for swimmers and walkers; wings and the cosmic scales turn more gently |
-| Right stick | Turn and pitch the camera. Swimmers follow its slope. In the air it looks round the body and springs back. Press it (R3) to bring the camera behind you |
+| Left stick | Up, down and turn, for anything that swims or flies; a lighter push is a gentler slope. On foot it moves you relative to the camera |
+| Right stick | Look round the body; it comes back when you let go. Press it (R3) to bring the camera behind you, or to aim at a Leviathan's next weak point |
 | `RT` | Speed, by how far it is pulled; all the way dashes. Pull twice quickly to breach |
-| `LT` | Sonar, or the call of whatever you are: song, roar, ink, echo, flare |
-| `A` | Breach; in the air, the trick the left stick points at. Crab, lion and raptor jump, wings and the rest burst. Keep it held to rise or climb |
-| `B` | Dive or descend while held. On foot in the eras, stalk low. Closes whatever is open |
-| `X` | Signature ability, with a dash in the sea, and the bite, pounce or strike of a hunter. A lion or T-Rex with prey in reach bites without roaring; `LT` always roars |
-| `Y` | Tactical ability. Right after a perfect dodge, become the animal that missed you. In the atom, forge |
-| `RB` | Ultimate ability. Among the cosmic scales, the next one down the rail |
-| Hold `LB`, then `Y` | Become the highlighted creature |
-| Hold `LT` | Whistle for your pod or pack |
-| `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right |
+| `LT` | Slow and glide. With a Leviathan near, lock on. Among the cosmic scales, the power of the place |
+| `A` | Leap; in the air, the trick the left stick points at. On land, jump. Keep it held to rise |
+| `B` | Dive while held. On foot, stalk low. Closes whatever is open |
+| `X` | Signature ability, with a dash in the sea, and the bite, pounce or strike of a hunter. Hold to whistle for your pod or pack |
+| `LB`+`X` / `RB`+`X` | Tactical / ultimate ability |
+| `Y` | Become the highlighted creature. Right after a perfect dodge, the animal that missed you. In the atom, forge |
+| Tap `LB` / `RB` | Up / down the rail. A tap counts when you let go. Press ahead of the journey and it goes to the last one you picked |
+| `View` | Tap for the Explorer's Log. Hold for Photo Mode: sticks orbit, triggers zoom, `LB` `RB` choose the look, `X` or `A` saves, `Y` hides the controls, `B` leaves |
+| `Menu` | The menu, or close what is open |
+| D-pad | Up and down change scale, left is the wild feed, right is travel. In a menu, it moves |
+| `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right. `B` leaves |
 | Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
-| Tap `LB` / hold `LB`, then `RB` | Up / down the rail. A tap counts when you let go. Press ahead of the journey and it goes to the last one you picked |
-| D-pad up / down | Rise to a larger scale / dive to a smaller one. With the field guide open, turn its pages |
-| D-pad left / right | Wild feed size / travel to an era or coast |
-| Tap `View` / hold `View` | Field guide / Photo Mode. There: sticks orbit, triggers zoom, `LB` `RB` choose the look, `X` or `A` saves, `Y` hides the controls, `B` leaves |
-| `Menu` | Controller map, which also leads to the Lab, journal, sound, photos, trophies, the log, What's New, and calls a Leviathan |
-| Hold `LB`, then `View` / `Menu` / `R3` | Trophy Reef / sound on or off / Explorer's Log |
-| `R3` with a Leviathan near | Aim at the next weak point |
+| Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
 
-In the travel sheet, the map, the Trophy Reef, What's New and the Lab: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
+In every menu: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
 
 Rumble is different for every kind of ability (stun, veil, shield, slam, grab and so on), sonar, breach, splashdown, dash, strike, being hit, scale changes and possession, and is silent where the browser has no motor to drive. Any controller the browser reports with the standard mapping works. `src/core/Pad.ts` reads it, `src/core/Haptics.ts` is the rumble, and `src/game/Controls.ts` says what each button means for each body.
 
@@ -196,12 +192,12 @@ Rumble is different for every kind of ability (stun, veil, shield, slam, grab an
 
 `/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod|savanna-lion|savanna-bat|cretaceous-trex|cretaceous-raptor|cretaceous-pteranodon|cretaceous-mosasaurus`
 
-The checkpoint is simulated to the same state every time, then held in near-stillness until the first input. Add `&freeze=1` to stop it completely, `&country=bahamas|japan|norway|brazil|australia` to set the coast, `&quality=high|mobile|low` to force a tier. What's New opens by itself once in an ordinary browser, but not on a review link or under browser automation; `&news=1` shows it anyway and `&news=0` never does. Leviathans do not come unasked on a review link. `window.__GAME_READY__` turns true after the first frames.
+The checkpoint is simulated to the same state every time, then held in near-stillness until the first input. Add `&freeze=1` to stop it completely, `&country=bahamas|japan|norway|brazil|australia` to set the coast, `&quality=high|mobile|low` to force a tier. What's New opens by itself once in an ordinary browser, but not on a review link or under browser automation; `&news=1` shows it anyway and `&news=0` never does; `&tutorial=1` and `&tutorial=0` do the same for the tutorial. Leviathans do not come unasked on a review link. `window.__GAME_READY__` turns true after the first frames.
 
 `window.__GAME_DEBUG__` (also `window.__ECHOTIDE__` and `window.__echotide`) has live state (`snapshot()` copies it) plus:
 
 - `setCountry(id)`, `becomeForm(formId)`, `triggerFlip(kind?)`
-- `step(frames, ctl)` (the player's `x`, `y` are read relative to the camera), `seekCheckpoint(name)`, `freeze()`, `resume()`
+- `step(frames, ctl)` (`y` 1 is up for a swimmer or flier under Simple; under Classic, and on foot, `x`, `y` are read relative to the camera), `seekCheckpoint(name)`, `freeze()`, `resume()`
 - `setEra('modern-ocean'|'savanna'|'cretaceous')`, `triggerSonar()`, `useAbility()`, `stalk(on)`, `startChallenge()`, `placeAt(x, y, z, yaw)`; read `era`, `eraWildlife`, `echo`
 - `openFieldGuide(formId?)`, `closeFieldGuide()`; read `fieldNotes`
 - `openLab()`, `closeLab()`, `setLabConfig({ plan, limbs, coat, ability, color, size, name })`, `dropLabCreature(era?)`; read `customCreature`
@@ -217,6 +213,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `spawnBoss('kraken'|'megalodon'|'leviathan'?)`, `bossPhase('windup'|'stagger'|'circle')`, `hitBoss(slot)`, `setBossHealth(0..1)`, `aimBoss()`, `dismissBoss()`; read `boss`
 - `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`
 - `openPhoto()`, `closePhoto()`, `setPhotoFilter('natural'|'vivid'|'golden'|'noir'|'neon')`, `swingPhoto(yaw, pitch, zoom)`, `snapPhoto()`; read `photo`
+- `openHub()`, `openSettings()`, `closeMenus()`, `startTutorial()`, `settings.set({ ... })`, `settings.bind(action, code)`, `settings.reset()`; read `settings`, `steering`, `menus`
 - `openNews()`, `closeNews()`, `setMuted(on)`; read `newsOpen`, `muted`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 

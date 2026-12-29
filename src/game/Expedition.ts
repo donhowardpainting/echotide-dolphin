@@ -3,9 +3,12 @@ import { BIOMES, type BiomeId } from '../core/biomes';
 import { ERAS, eraOfWorld } from '../core/eras';
 import { FORMS } from '../core/forms';
 import { clamp } from '../core/math';
+import { world } from '../core/WorldState';
 import { Trophies, type Cosmetic, type Milestone, type Slot } from '../core/trophies';
 import { Crest } from '../ui/Crest';
 import { News } from '../ui/News';
+import { PauseHub } from '../ui/PauseHub';
+import { SettingsModal } from '../ui/SettingsModal';
 import { TrophyPanel } from '../ui/Trophies';
 import { Adorn } from '../worlds/Adorn';
 import type { TitanId } from '../worlds/Titans';
@@ -17,19 +20,19 @@ import { Photo } from './Photo';
 /** Experience for a Leviathan, for breaking something, and for each light picked up. */
 const XP = { slay: 140, crate: 4, orb: 2 }; /** How far each ability breaks things, in metres, before the body's own size. */ const BREAK = [2.4, 6, 10, 1.5]; /** Seconds before a biome is announced again. */ const HUSH = 14;
 
-/** Versions 9 to 11 in one place: the biomes, the Leviathans, what they earn you, what you wear, the camera, and (in Explorer.ts) everything there is to do and find. */
+/** Versions 9 to 12 in one place: the biomes, the Leviathans, what they earn you, what you wear, the camera, and (in Explorer.ts) everything there is to do and find. */
 export class Expedition {
-  readonly trophies = new Trophies(); readonly hunt: Leviathan; readonly wild: Explorer; readonly photo: Photo; readonly crest: Crest; readonly panel: TrophyPanel; readonly news: News; fresh = false; private readonly told = new Map<BiomeId, number>(); private readonly due: { m: Milestone; opened: { slot: Slot; item: Cosmetic }[] }[] = []; private calm = 0; private age = 0; private silent = false; private readonly wear = new Map<Scene, Adorn>(); private readonly veil = document.createElement('div'); private going = 0; private rode = { current: false, vent: false };
+  readonly trophies = new Trophies(); readonly hunt: Leviathan; readonly wild: Explorer; readonly photo: Photo; readonly crest: Crest; readonly panel: TrophyPanel; readonly news: News; readonly hub: PauseHub; readonly settings: SettingsModal; fresh = false; private readonly told = new Map<BiomeId, number>(); private readonly due: { m: Milestone; opened: { slot: Slot; item: Cosmetic }[] }[] = []; private calm = 0; private age = 0; private silent = false; private readonly wear = new Map<Scene, Adorn>(); private readonly veil = document.createElement('div'); private going = 0; private rode = { current: false, vent: false };
   constructor(private readonly g: Game) {
-    const root = g.hud.root, T = this.trophies, B = g.reef.biomes; this.hunt = new Leviathan(g); this.wild = new Explorer(g, T); this.photo = new Photo(g); this.crest = new Crest(root); this.panel = new TrophyPanel(root, T); this.news = new News(root); this.veil.className = 'warp'; root.prepend(this.veil);
-    const C = this.crest; C.onGesture = this.panel.onGesture = this.news.onGesture = () => g.input.onGesture(); C.onBiome = () => g.hud.world.toggle(true); C.onPhoto = () => this.photo.toggle(true); C.onTrophies = () => this.panel.toggle(true); C.onLog = () => this.wild.panel.toggle(true); C.onNews = () => this.news.toggle(true); C.onAim = () => this.hunt.aim();
-    const sheet = () => { g.sheeted(); if (this.open) { if (this.panel.open) this.fresh = false; } }; this.panel.onToggle = (on) => { sheet(); if (on) this.panel.el.querySelector<HTMLElement>('[data-nav-first]')?.focus({ preventScroll: true }); else g.focus(); }; this.news.onToggle = (on) => { sheet(); if (on) this.news.el.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); else g.focus(); }; this.photo.onToggle = sheet; const L = this.wild.panel; L.onToggle = (on) => { sheet(); if (on) { this.wild.fresh = false; L.el.querySelector<HTMLElement>('[data-nav-first]')?.focus({ preventScroll: true }); } else g.focus(); };
+    const root = g.hud.root, T = this.trophies, B = g.reef.biomes; this.hunt = new Leviathan(g); this.wild = new Explorer(g, T); this.photo = new Photo(g); this.crest = new Crest(root); this.panel = new TrophyPanel(root, T); this.news = new News(root); this.hub = new PauseHub(root); this.settings = new SettingsModal(root); this.veil.className = 'warp'; root.prepend(this.veil);
+    const C = this.crest; C.onGesture = this.panel.onGesture = this.news.onGesture = this.hub.onGesture = this.settings.onGesture = () => g.input.onGesture(); C.onBiome = () => g.hud.world.toggle(true); C.onLog = () => this.wild.panel.toggle(true); C.onNews = () => this.news.toggle(true); C.onAim = () => this.hunt.aim();
+    const sheet = () => { g.sheeted(); if (this.open) { if (this.panel.open) this.fresh = false; } }; this.panel.onToggle = (on) => { sheet(); if (on) this.panel.el.querySelector<HTMLElement>('[data-nav-first]')?.focus({ preventScroll: true }); else g.focus(); }; this.news.onToggle = (on) => { sheet(); if (on) this.news.el.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); else g.focus(); }; this.photo.onToggle = sheet; for (const s of [this.hub, this.settings]) s.onToggle = (on) => { sheet(); if (!on) g.focus(); }; const L = this.wild.panel; L.onToggle = (on) => { sheet(); if (on) { this.wild.fresh = false; L.el.querySelector<HTMLElement>('[data-nav-first]')?.focus({ preventScroll: true }); } else g.focus(); };
     this.panel.onWear = (_, ok) => { if (ok) { g.audio.equip(); g.feel('tick'); } else { g.audio.spent(); } g.dirty = 3; }; T.onWear = () => { g.dirty = 3; }; this.photo.onSnap = () => { T.photo(); g.feel('strike', 0.5); }; T.onMilestone = (m, opened) => { if (!this.silent && !g.staging) this.due.push({ m, opened }); this.panel.refresh(); };
     B.onEnter = (b) => this.enter(b); B.onBreak = (k) => { if (g.staging) return; g.audio.shatter(k === 'crystal'); g.feel('smash', 0.7); g.kits.earn(XP.crate); g.journal.add(15); }; B.onOrb = () => { if (g.staging) return; g.audio.orb(); g.kits.earn(XP.orb); g.journal.add(5); }; this.hunt.onSlain = (id) => this.slain(id);
   }
   /** One of its full-screen pieces is up, and the sea is waiting. */
-  get open() { return this.photo.open || this.panel.open || this.news.open || this.wild.panel.open; } /** The sheet a controller walks about in, if any. */ get sheet() { return this.panel.open ? this.panel.el : this.news.open ? this.news.el : this.wild.panel.open ? this.wild.panel.el : null; }
-  close() { this.photo.toggle(false); this.panel.toggle(false); this.news.toggle(false); this.wild.panel.toggle(false); }
+  get open() { return this.photo.open || this.panel.open || this.news.open || this.wild.panel.open || this.hub.open || this.settings.open; } /** The sheet a controller walks about in, if any. */ get sheet() { return this.settings.open ? this.settings.el : this.hub.open ? this.hub.el : this.panel.open ? this.panel.el : this.news.open ? this.news.el : this.wild.panel.open ? this.wild.panel.el : null; }
+  close() { this.hub.toggle(false); this.settings.toggle(false); this.photo.toggle(false); this.panel.toggle(false); this.news.toggle(false); this.wild.panel.toggle(false); }
   /** A line for the corner of a photograph. */
   get caption() { const g = this.g, w = g.dir.world, e = eraOfWorld(w); return [g.nameOf(g.form), w === 'ocean' ? BIOMES[g.reef.biomes.here].name : ERAS[e].name, this.trophies.item('title').name].join('  ·  '); }
   /** The look the last pass should use. */ get look() { return this.photo.open ? this.photo.filter : 0; }
@@ -73,7 +76,7 @@ export class Expedition {
   prepare() { const a = this.dress(), W = this.trophies.worn; for (const o of this.wear.values()) if (o !== a) o.bare(); a?.wear(this.g.me, W.aura, W.crown); }
   /** Once a frame, by the clock on the wall. */
   frame(dt: number) {
-    const g = this.g, w = g.dir.world, sea = w === 'ocean', living = sea || !!g.eras.here; this.crest.frame({ living, here: sea ? g.reef.biomes.here : null, fresh: this.fresh, found: this.wild.fresh, boss: this.hunt.model }); g.hud.world.biome(sea ? g.reef.biomes.here : null); g.hud.title(this.trophies.item('title').name); if (this.open) return;
+    const g = this.g, w = g.dir.world, sea = w === 'ocean', living = sea || !!g.eras.here; this.crest.frame({ living, here: sea ? g.reef.biomes.here : null, found: this.wild.fresh, boss: this.hunt.model }); g.hud.world.biome(sea ? g.reef.biomes.here : null); g.hud.title(this.trophies.item('title').name); g.hud.fresh(this.fresh); this.settings.device(g.input.pad.device, g.input.pad.name); this.hub.frame({ who: g.nameOf(g.form), where: sea ? g.country.name : ERAS[eraOfWorld(w)].name, score: g.journal.score, pct: this.wild.panel.pct, muted: g.audio.muted, god: world.god, dark: world.abyss }); if (this.open) return;
     if (this.calm > 0) this.calm -= dt; else if (this.due.length && !g.hud.speaking) { const { m, opened } = this.due.shift()!, got = opened.map((o) => o.item.name); this.calm = 2.8; this.fresh = this.fresh || got.length > 0; g.hud.toast(`Trophy: ${m.name}`, got.length ? `${got.slice(0, 2).join(' and ')} unlocked${got.length > 2 ? `, and ${got.length - 2} more` : ''}` : m.does); g.audio.fanfare(got.length); g.feel('rank'); }
   }
   /** The lowest line of anything new at the top of the screen, so the reticle can keep below it. */

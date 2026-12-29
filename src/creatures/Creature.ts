@@ -3,6 +3,7 @@ import { Quaternion, Vector3 } from 'three';
 import { boostOf, type Ctl } from '../core/Input';
 import type { Rig } from '../core/ChaseCamera';
 import { Spring } from '../core/ChaseCamera';
+import { Helm, STEEP } from '../core/Helm';
 import { isCephalopod, isFlyer, isInsect, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
@@ -147,9 +148,16 @@ export class Creature {
     this.yaw = wrapPi(this.yaw + wrapPi(Math.atan2(p.x - a.x, p.z - a.z) - this.yaw) * k); this.pitch += (clamp(Math.atan2(a.y - p.y, Math.hypot(a.x - p.x, a.z - p.z) + 0.1), -1, 0.9) - this.pitch) * k;
   }
 
+  /** Where the mouse is pointing it. */ readonly helm = new Helm();
+  /** The Simple scheme. Up is up: the stick is the body's own, whichever way the camera looks, and the body keeps swimming while it is steered. */
+  private direct(c: Ctl): Wish {
+    const m = this.m, lift = c.lift ?? 0, bend = 0.84 * Math.min(1.5, (m.turn * lerp(1.5, 1.15, m.mass)) / lerp(4.6, 1.7, m.mass)), hand = this.helm.take(c.aim, this.yaw, this.pitch, Math.hypot(c.x, c.y) > 0.05 || Math.abs(lift) > 0.05);
+    if (hand) return { yaw: this.helm.yaw, pitch: this.helm.pitch, go: this.soft ? 0.7 : 0.8 };
+    return { yaw: this.yaw - c.x * bend, pitch: clamp(c.y * 1.08 + lift * 1.15, -STEEP, STEEP), go: Math.max(c.boost ? 1 : this.soft ? 0 : 0.5, Math.min(1, Math.hypot(c.x * 0.8, c.y)), Math.abs(lift)) };
+  }
   /** Which way the player means, in the frame of the picture they are looking at. */
   private wish(c: Ctl, e: Env): Wish {
-    const V = e.view, m = Math.min(1, Math.hypot(c.x, c.y)), lift = c.lift ?? 0; let yaw = this.yaw, pitch = lift * 0.8, go = Math.max(m, Math.abs(lift) * 0.7);
+    if (c.direct) return this.direct(c); const V = e.view, m = Math.min(1, Math.hypot(c.x, c.y)), lift = c.lift ?? 0; let yaw = this.yaw, pitch = lift * 0.8, go = Math.max(m, Math.abs(lift) * 0.7);
     if (m > 0.06) { yaw = V.yaw - Math.atan2(c.x, c.y); pitch += V.pitch * (c.y / Math.hypot(c.x, c.y)); }
     if (c.boost && !go) go = 1; return { yaw, pitch: clamp(pitch, -1.2, 1.2), go };
   }
@@ -172,25 +180,25 @@ export class Creature {
     this.wet = damp(this.wet, 0, 6, dt); const K = FEEL[this.form], fast = clamp((this.speed - m.cruise) / (m.boost - m.cruise), 0, 1), kick = D2.active || boost > 0.5; let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = afar(p.x, p.z);
     if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
     if (kick) this.coast = K.coast; else if (this.coast > 0) { const was = this.coast; this.coast = this.speed > m.cruise * 1.08 ? was - dt : 0; if (mine && was === K.coast && this.speed > m.cruise * 1.8) e.moment(this, 'coast', this.speed / m.boost); } const gliding = mine && !kick && this.coast > 0;
-    const maxP = lerp(1.32, 0.98, m.mass);
+    const own = !!w && !!c.direct, maxP = own ? STEEP : lerp(1.32, 0.98, m.mass), level = own && !c.y && !c.lift && !this.helm.on && !this.breachT;
     if (w) {
       if (far > REEF_R) w.yaw += wrapPi(Math.atan2(dx, dz) - w.yaw) * smooth(REEF_R, REEF_R + 22, far);
       const deep = surf - p.y; if (m.leap && boost > 0.5 && !this.breachT && c.y > 0.5 && w.pitch > -0.12 && deep < 7) w.pitch = Math.max(w.pitch, deep < 4 * Math.sqrt(k) ? 0.85 : 0.42); // near the surface, a charge ahead becomes a porpoising leap
-      if (this.breachT > 0) { w.pitch = 1; w.go = 1; } else if (this.soft && w.go < 0.05 && this.form === 'octopus') w.pitch = -0.5;
+      if (this.breachT > 0) { w.pitch = 1; w.go = 1; } else if (this.soft && w.go < 0.05 && this.form === 'octopus') w.pitch = own ? -0.18 : -0.5; /* at rest it sinks, but never so far down that Up has to undo it first */
       if (this.wall > 0) w.pitch = Math.max(w.pitch, 0.06);
       this.steer(dt, w.yaw, far > REEF_R ? 1 : 0.45 + 0.55 * Math.min(1, w.go), m.turn * lerp(1.5, 1.15, m.mass) * (D2.active ? 1.5 : 1) * lerp(1, K.hold, fast) * (gliding ? K.sweep : 1), lerp(4.6, 1.7, m.mass));
-      this.pitV = damp(this.pitV, clamp((clamp(w.pitch, -maxP, maxP) - this.pitch) * lerp(4, 1.9, m.mass), -1, 1) * m.pitch * 1.15, lerp(10, 3, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP);
+      this.pitV = damp(this.pitV, clamp((clamp(w.pitch, -maxP, maxP) - this.pitch) * lerp(4, 1.9, m.mass) * (level ? 0.5 : 1), -1, 1) * m.pitch * (own ? (this.soft ? 1.6 : lerp(1.15, 1.75, m.mass)) : 1.15), lerp(10, own ? 5 : 3, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP);
     } else {
       const keen = this.mind.keen; this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15) * keen, lerp(6, 1.6, m.mass) * keen, dt); this.yaw += this.turnV * dt;
       this.pitV = damp(this.pitV, y * m.pitch * keen, lerp(9, 2.4, m.mass) * keen, dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP); if (Math.abs(y) < 0.05) this.pitch = damp(this.pitch, 0, lerp(0.95, 0.4, m.mass), dt);
     }
     if (this.soft) this.squeeze(dt, boost, w ? w.go : 1);
     const gait = (w ? lerp(this.soft ? HANG : GLIDE, 1, w.go) : 1) * (this.soft ? 0.82 + 0.45 * this.pulse : 1), push = this.dash * m.boost * 1.1, lent = mine ? this.surf(dt, e, surf, w ? w.go : 0) : 1, cap = Math.max(D2.def.burst, m.boost) * 1.25;
-    const top = Math.min(cap, lerp(m.cruise * gait, m.boost * (this.soft ? gait : 1), boost) * this.pace + push) * lent, idle = mine && this.speed > top * 1.06 && !kick; this.still = damp(this.still, idle ? 1 : 0, idle ? 3 : 7, dt);
+    const top = Math.min(cap, lerp(m.cruise * gait, m.boost * (this.soft ? gait : 1), boost) * this.pace + push) * lent * (own ? 1 - 0.62 * (c.slow ?? 0) : 1), idle = mine && this.speed > top * 1.06 && !kick; this.still = damp(this.still, idle ? 1 : 0, idle ? 3 : 7, dt);
     if (D2.active) this.speed = damp(this.speed, Math.max(top, D2.def.burst), 15, dt); else this.speed = damp(this.speed, top, this.speed > top ? (gliding ? K.slip : D2.surge > 0.05 ? 3 : w ? K.drag : 0.8) : m.accel * (w ? lerp(K.kick, 1, clamp(this.speed / top, 0, 1)) : 1), dt);
     if (mine && this.form === 'turtle') this.breathe(dt, e, surf); const under = surf - m.radius * k * 0.8 + 0.1 * Math.sin(Math.PI * this.sip) - p.y, leap = m.leap > 0 && this.speed > m.cruise * 1.35;
     if (!leap && under < 0.9 && !(D2.active && m.leap && this.pitch > 0.35)) { this.pitch = Math.min(this.pitch, lerp(-0.04, 0.6, clamp(under / 0.9, 0, 1))); if (under < 0) p.y += under * Math.min(1, dt * 5); }
-    this.forward(D).multiplyScalar(this.speed); if (w && this.form === 'octopus') { if (w.go < 0.05) D.y -= 0.7; else if (!kick && w.pitch < 0.2 && this.loose > 0.45) D.y -= 0.9 * smooth(1.3, 0.3, p.y - e.ground(p.x, p.z)); } /* arms reach for rock that is nearly in reach */ if (this.ride > 0.1 && surf - p.y > 1.1) D.y += 0.7 * this.ride; this.vel.lerp(D, 1 - Math.exp(-(D2.active ? 14 : lerp(w ? 8 : 6.5, 1.6, m.mass)) * dt)); p.addScaledVector(this.vel, dt);
+    this.forward(D).multiplyScalar(this.speed); if (w && this.form === 'octopus') { if (w.go < 0.05) D.y -= own ? 0.4 : 0.7; else if (!kick && w.pitch < 0.2 && !own && this.loose > 0.45) D.y -= 0.9 * smooth(1.3, 0.3, p.y - e.ground(p.x, p.z)); } /* arms reach for rock that is nearly in reach */ if (own && c.lift) D.y += c.lift * Math.min(1.4, m.cruise * 0.35); if (this.ride > 0.1 && surf - p.y > 1.1) D.y += 0.7 * this.ride; this.vel.lerp(D, 1 - Math.exp(-(D2.active ? 14 : lerp(w ? 8 : 6.5, own ? 3 : 1.6, m.mass)) * dt)); p.addScaledVector(this.vel, dt);
     this.roll = damp(this.roll, clamp(this.turnV / m.turn, -1.2, 1.2) * m.bank * (w ? lerp(1, K.lean, fast) : 1), w ? K.roll : 3.8, dt); if (this.barrel) this.barrel -= Math.sign(this.barrel) * Math.min(Math.abs(this.barrel), dt * 5.4);
     if (!this.soft) this.phase += dt * m.beat * (2.2 + this.speed * (this.form === 'fish' ? 0.9 : this.form === 'whale' ? 0.42 : this.form === 'orca' ? 0.62 : 0.95)) / Math.sqrt(k) * (1 - 0.72 * this.still);
     this.shore(dt, e); this.collide(dt, e);
