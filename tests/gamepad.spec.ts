@@ -60,12 +60,12 @@ test('plugging in: a notice clear of the HUD, found by event or by polling, and 
   for (const v of [LAPTOP, PHONE, { width: 844, height: 390 }]) { await page.setViewportSize(v); await page.evaluate(() => (window as any).__unplug()); await expect(t).toHaveText('Xbox Controller Disconnected'); await shown(page); await tidy(page, ['.xtoast']); await plug(page, false); await expect(t).toHaveText('Xbox Controller Connected'); await shown(page); await tidy(page, ['.xtoast']); }
 });
 
-test('left stick: up is up for a swimmer, relative to the camera on foot, gentler for a lighter push, and nothing for drift', async ({ page }) => {
+test('left stick: pulled back climbs for a swimmer, relative to the camera on foot, gentler for a lighter push, and nothing for drift', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); await plug(page); const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
   await axes(page, [0.09, -0.09, 0.05, 0]); let s = await snap(page); expect(s.gamepad.move).toEqual({ x: 0, y: 0 }); expect(s.gamepad.look).toEqual({ x: 0, y: 0 }); expect(s.gamepad.device).toBe('keyboard');
-  for (const f of ['dolphin', 'octopus']) for (const [ax, ay] of [[0, -1], [0, 1], [1, 0], [-0.71, -0.71]]) { // v12: the stick tips and turns the body itself
+  for (const f of ['dolphin', 'octopus']) for (const [ax, ay] of [[0, -1], [0, 1], [1, 0], [-0.71, -0.71]]) { // the stick tips and turns the body itself, as in a plane
     await api(page, 'becomeForm', f); await axes(page, [0, 0, 0, 0]); await api(page, 'moveTo', 1.5, -7, 17, 0); await step(page, 30); const a = await snap(page); await axes(page, [ax, ay, 0, 0]); await step(page, 50); s = await snap(page); const rose = s.position[1] - a.position[1], turned = wrap(s.heading - a.heading), what = `${f} toward ${ax}, ${ay}`;
-    if (ay) { expect(rose * -Math.sign(ay), `${what} climbs or dives`).toBeGreaterThan(0.25); expect(s.pitch * -Math.sign(ay), `${what} tips the nose`).toBeGreaterThan(0.12); } else expect(Math.abs(rose), `${what} stays level`).toBeLessThan(0.6);
+    if (ay) { expect(rose * Math.sign(ay), `${what} climbs or dives`).toBeGreaterThan(0.25); expect(s.pitch * Math.sign(ay), `${what} tips the nose`).toBeGreaterThan(0.12); } else expect(Math.abs(rose), `${what} stays level`).toBeLessThan(0.6);
     if (ax) expect(turned * -Math.sign(ax), `${what} turns`).toBeGreaterThan(0.3); else expect(Math.abs(turned), `${what} goes straight`).toBeLessThan(0.2);
   }
   for (const [ax, ay, turn] of [[0, -1, 0], [1, 0, -Math.PI / 2], [-0.71, -0.71, Math.PI / 4]]) {
@@ -75,7 +75,7 @@ test('left stick: up is up for a swimmer, relative to the camera on foot, gentle
   const pace = async (f: string, y: number) => { await axes(page, [0, 0, 0, 0]); await api(page, 'becomeForm', f); await axes(page, [0, y, 0, 0]); await step(page, 150); return (await snap(page)).speed; };
   for (const f of ['crab', 'lion', 'trex']) { const slow = await pace(f, -0.45), fast = await pace(f, -1); expect(slow, `${f} moves`).toBeGreaterThan(0.02); expect(slow, `${f} light push`).toBeLessThan(fast * 0.9); }
   const climb = async (y: number) => { await axes(page, [0, 0, 0, 0]); await api(page, 'becomeForm', 'dolphin'); await api(page, 'moveTo', 1.5, -9, 17, 0); await step(page, 40); await axes(page, [0, y, 0, 0]); await step(page, 40); return (await snap(page)).pitch; };
-  const gentle = await climb(-0.45), steep = await climb(-1); expect(gentle, 'a light push still climbs').toBeGreaterThan(0.05); expect(gentle, 'and less steeply').toBeLessThan(steep * 0.9);
+  const gentle = await climb(0.45), steep = await climb(1); expect(gentle, 'a light pull still climbs').toBeGreaterThan(0.05); expect(gentle, 'and less steeply').toBeLessThan(steep * 0.9);
 });
 
 test('left stick works at every scale, on wings, and in the other eras', async ({ page }) => {
@@ -97,7 +97,7 @@ test('right stick orbits and pitches the camera at the same rate whatever the fr
 
 test('A breaches, then throws the trick the stick points at, once a press; it all rumbles', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page, 'dolphin'); await plug(page); await press(page, A); let s = await snap(page); for (let i = 0; i < 60 && !s.breaching; i++) { await step(page, 6); s = await snap(page); } expect(s.breaching).toBe(true);
-  await rested(page); await axes(page, [0, -0.5, 0, 0]); await set(page, A, 1); s = await snap(page); expect(s.tricks).toEqual(['backflip']); await frames(page, 5); await step(page, 20); expect((await snap(page)).tricks, 'holding does not repeat').toEqual(['backflip']); await set(page, A, 0); await axes(page, [0, 0, 0, 0]);
+  await rested(page); await axes(page, [0, 0.5, 0, 0]); await set(page, A, 1); s = await snap(page); expect(s.tricks).toEqual(['backflip']); await frames(page, 5); await step(page, 20); expect((await snap(page)).tricks, 'holding does not repeat').toEqual(['backflip']); await set(page, A, 0); await axes(page, [0, 0, 0, 0]);
   for (let i = 0; i < 60 && (await snap(page)).breaching; i++) await step(page, 6); s = await snap(page); expect(s.breaches).toBeGreaterThanOrEqual(1); const f = await feels(page); for (const k of ['breach', 'trick', 'splash']) expect(f, k).toContain(k);
   const calls = await page.evaluate(() => (window as any).__RUMBLE__ as any[]); expect(calls.length).toBeGreaterThanOrEqual(3); for (const c of calls) { expect(c.type).toBe('dual-rumble'); expect(c.duration).toBeGreaterThan(0); for (const m of [c.strongMagnitude, c.weakMagnitude]) { expect(m).toBeGreaterThanOrEqual(0); expect(m).toBeLessThanOrEqual(1); } }
 });
@@ -107,7 +107,7 @@ test('B dives and A rises while held; X pings; triggers are analog: LT holds bac
   await api(page, 'becomeForm', 'turtle'); const t0 = (await snap(page)).position[1]; await set(page, A, 1); await page.waitForTimeout(400); await frames(page); await step(page, 70); await set(page, A, 0); expect((await snap(page)).position[1]).toBeGreaterThan(t0 + 0.3);
   await api(page, 'becomeForm', 'dolphin'); await step(page, 90); await rested(page); const cruise = (await snap(page)).speed; await set(page, LT, 1); await step(page, 60); let s = await snap(page); expect(s.steering.slow).toBeGreaterThan(0.9); expect(s.speed, 'LT holds back').toBeLessThan(cruise * 0.8); expect(await feels(page), 'and is not a ping').not.toContain('sonar'); await set(page, LT, 0);
   await rested(page); await press(page, X); s = await snap(page); expect(s.resonance).toContain('dolphin'); expect((s.gamepad.rumbles as any[]).find((r) => r.feel === 'sonar')).toMatchObject({ feel: 'sonar', type: 'dual-rumble' });
-  const run = async (v: number) => { await set(page, RT, 0); await axes(page, [0, 0, 0, 0]); await api(page, 'moveTo', 1.5, -9, 17, 0); await step(page, 120); const n = (await snap(page)).dashes; /* v12: it swims on by itself, and stick up would be the surface */ await set(page, RT, v); await step(page, 100); const s = await snap(page); return { speed: s.speed, dashes: s.dashes - n }; };
+  const run = async (v: number) => { await set(page, RT, 0); await axes(page, [0, 0, 0, 0]); await api(page, 'moveTo', 1.5, -9, 17, 0); await step(page, 120); const n = (await snap(page)).dashes; /* it swims on by itself */ await set(page, RT, v); await step(page, 100); const s = await snap(page); return { speed: s.speed, dashes: s.dashes - n }; };
   const none = await run(0), half = await run(0.45), full = await run(1); expect(half.dashes).toBe(0); expect(full.dashes).toBe(1); expect(half.speed).toBeGreaterThan(none.speed * 1.1); expect(full.speed).toBeGreaterThan(half.speed * 1.1); expect(await feels(page)).toContain('dash');
 });
 
@@ -144,7 +144,7 @@ test('prompts turn into Xbox buttons on the first press, and back into keys on t
 
 test('controller map: the menu leads to it, every binding is listed, it fits, it pauses, and B, Esc, Menu and the HUD button work it', async ({ page }) => {
   await page.setViewportSize(DESK); await ready(page, 'seed=5612&quality=low'); await plug(page); await openMap(page); const m = page.locator('#controller-map'), hub = page.locator('#pause-hub'); await expect(m).toBeVisible(); expect((await snap(page)).gamepad.mapOpen).toBe(true);
-  for (const g of ['LS', 'RS', 'R3', 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'view', 'menu', 'updown', 'left', 'right']) await expect(m.locator(`li [data-xb="${g}"]`), g).toHaveCount(1); await expect(m.locator('li')).toHaveCount(16); await expect(m).toContainText('Xbox Controller connected'); await expect(m).toContainText('Dash + sonar');
+  for (const g of ['LS', 'RS', 'R3', 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'view', 'menu', 'updown', 'left', 'right']) await expect(m.locator(`li [data-xb="${g}"]`), g).toHaveCount(1); await expect(m.locator('li')).toHaveCount(16); await expect(m).toContainText('Xbox Controller connected'); await expect(m).toContainText('Dash + sonar'); await expect(m).toContainText('Swim, down climbs');
   const at = (await snap(page)).position; await axes(page, [0, -1, 0, 0]); await frames(page, 6); expect((await snap(page)).position, 'the game waits').toEqual(at); await axes(page, [0, 0, 0, 0]); await expect(m.locator('.xfocus')).toHaveCount(1);
   for (const v of [DESK, LAPTOP, PHONE]) {
     await page.setViewportSize(v); await tidy(page, ['.xmap-card']); for (const b of await badges(page, '#controller-map')) { expect(b.w, b.g).toBeGreaterThanOrEqual(22); expect(b.spill, b.g).toBeLessThanOrEqual(0); }

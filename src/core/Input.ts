@@ -21,7 +21,7 @@ const MOVES: readonly ActionId[] = ['up', 'down', 'left', 'right', 'boost', 'ris
 
 /**
  * Keyboard, mouse and multi-touch merged into one stick plus discrete actions.
- * Simple: up is up. Keys, the left stick and the left thumb tip and turn the body; a mouse drag, or a captured mouse, does the same by hand.
+ * Simple: up is up, except that a controller's left stick is a plane's: pulled back it climbs, unless the settings say not. Keys, the left stick and the left thumb tip and turn the body; a mouse drag, or a captured mouse, does the same by hand.
  * Classic: the stick is read in the camera's frame, a drag turns the camera, and N and F dive and rise.
  * Touch, in both: the left half is a floating thumbstick, the right half drags the view.
  */
@@ -70,6 +70,7 @@ export class Input {
   /** A press on something floating in the picture: a drag from there steers like any other, and only a click is a click. */
   through(e: PointerEvent, click: () => void) { this.el.dispatchEvent(new PointerEvent('pointerdown', e)); this.over = this.moved.has(e.pointerId) ? click : null; }
 
+  /** The one far world whose stick tips a nose: the plankton cell. */ cell = false; /** The left stick's up and down are the pitch of a body, and not a direction across the ground or the picture. */ get pitching() { return this.direct || this.medium === 'air' || this.cell; }
   /** Up tips the nose up, for everything that swims or flies. */ get direct() { return settings.simple && (this.medium === 'swim' || this.medium === 'air'); }
   /** The last thing used was a thumb on glass. */ get touchMode() { return this.pad.device === 'touch'; }
   get locked() { return document.pointerLockElement === this.el; }
@@ -139,8 +140,8 @@ export class Input {
   }
   /** Add the controller to whatever else is being pressed. */
   private blend(c: Ctl) {
-    const p = this.pad, M = this.medium, sky = M === 'cosmos', brake = sky ? 0 : p.pull, ease = M === 'walk' ? 1 - 0.65 * brake : 1; let x = p.left.x * ease, y = p.left.y * ease; if (sky) { x += p.right.x; y += p.right.y; } // out there both sticks turn the same thing
-    if (x || y) { c.x = clamp(c.x + x, -1, 1); c.y = clamp(c.y + y, -1, 1); } if ((c.direct || M === 'air') && settings.invertY) c.y = -c.y; c.slow = M === 'walk' ? 0 : brake;
+    const p = this.pad, M = this.medium, sky = M === 'cosmos', brake = sky ? 0 : p.pull, ease = M === 'walk' ? 1 - 0.65 * brake : 1; let x = p.left.x * ease, y = p.left.y * ease * (this.pitching && settings.invertPitch ? -1 : 1); if (sky) { x += p.right.x; y += p.right.y; } // out there both sticks turn the same thing
+    if ((c.direct || M === 'air') && settings.invertY) c.y = -c.y; if (x || y) { c.x = clamp(c.x + x, -1, 1); c.y = clamp(c.y + y, -1, 1); } c.slow = M === 'walk' ? 0 : brake;
     if (M === 'swim') c.lift = clamp((c.lift ?? 0) + p.lift, -1, 1); else if (M === 'air') c.y = clamp(c.y + (c.direct ? c.lift ?? 0 : 0) + p.lift, -1, 1); else if (sky) c.y = clamp(c.y + p.lift, -1, 1); if (M === 'air' && c.direct) c.lift = 0;
     if (!c.boost && p.thrust > 0) { c.boost = true; c.thrust = p.thrust; }
   }

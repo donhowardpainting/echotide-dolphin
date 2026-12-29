@@ -9,7 +9,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const ROWS: [Row[], Row[]] = [[
   { g: ['LT'], on: [B.LT], title: 'Slow and glide', note: (v) => cap(v.lt) },
   { g: ['LB'], on: [B.LB], title: 'Previous animal', note: (v) => (v.kit ? `Hold, then X: ${v.kit.two}` : 'One up the rail') },
-  { g: ['LS'], on: [-1, B.L3], title: 'Up, down and turn', note: (v) => (world.god ? 'D-pad picks, press to use' : `${cap(v.move)}. Press: God mode`) },
+  { g: ['LS'], on: [-1, B.L3], title: 'Climb, dive and turn', note: (v) => (world.god ? 'D-pad picks, press to use' : `${cap(v.move)}. Press: God mode`) },
   { g: ['updown'], on: [B.Up, B.Down], title: 'Change scale', note: () => 'Up is larger, down is smaller' },
   { g: ['left'], on: [B.Left], title: 'Wild feed', note: () => 'Whisper, Stream, Off' },
   { g: ['right'], on: [B.Right], title: 'Travel', note: () => 'Eras and coasts' },
