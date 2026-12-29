@@ -25,12 +25,13 @@ Become anything, from a star to an atom. You open mid-swim as a dolphin over a s
 | `I` / book or `i` on the rail | Field guide for the animal you are |
 | `L` / Lab button | Creature Lab |
 | `J` `M` `Backspace` | Journal, sound on or off (remembered), reset |
-| `G` | God mode. `,` and `.` choose on its bar, `Enter` uses |
+| `G` / compass button | Explorer's Log: collectibles, landmarks and activities |
+| `` ` `` | God mode (it was `G` before version 11). `,` and `.` choose on its bar, `Enter` uses |
 | `B` | Abyssal dark, on and off |
 | `P` / camera button | Photo Mode. Right after a perfect dodge, become the animal that missed you |
 | `Y` | Call a Leviathan. `U` aims at its weak points in turn |
 | `K` / cup button | Trophy Reef: milestones, trails, auras, crowns and titles |
-| `O` / `v10` badge | What's New |
+| `O` / `v11` badge | What's New |
 | Atom, planet, star | `F` or click uses the chosen power (atom: smash), `[` and `]` choose one, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
 
 **Savanna and Cretaceous**: `Space` is the ability alone (roar, echolocation, ground roar, pack call, dive-swoop, ambush surge), `Shift` dashes and then sprints, and `F` pounces, bites, leaps or snatches.
@@ -108,9 +109,13 @@ Use abilities at all seven scales, less than a minute apart, for the full resona
 
 In the shallows they take turns. Beating one is worth 140 mastery experience.
 
-**Trophy Reef** (`src/core/trophies.ts`). Sixteen milestones for biomes found, Leviathans beaten, mastery ranks, abilities that reached something, and photos. They open five trails, auras, crowns and titles, all only for show. Cyan Biolume and Tidal Shimmer are yours from the start. Also reached from the Creature Lab and the field guide. Kept in `localStorage` (`echotide.trophies`).
+**Trophy Reef** (`src/core/trophies.ts`). Twenty-five milestones for biomes found, Leviathans beaten, mastery ranks, abilities that reached something, photos, collectibles, landmarks and activities. They open six trails, auras, crowns and titles, all only for show. Cyan Biolume and Tidal Shimmer are yours from the start. Also reached from the Creature Lab and the field guide. Kept in `localStorage` (`echotide.trophies`).
 
-**Photo Mode** (`src/game/Photo.ts`). The animals stop; water and light go on. Drag, `WASD` or arrows orbit, wheel or `Q` `E` zoom, `1`-`5` choose a look (Natural, Blue Planet Vivid, Golden Reef, Biolume Noir, Abyssal Neon), `H` hides the controls, `Space` saves a PNG signed `ECHOTIDE v10`, `Esc` leaves. It works in the sea and the eras, not at the cosmic scales.
+**Activities** (`src/core/activities.ts`, `src/worlds/Activities.ts`). Two to four for every animal: hoops of spray for a dolphin, silver darts for a shark, waymarks for a lion to roar at. The rules are one line each, and `src/game/Explorer.ts` works out what the body is doing. The pill under the crest shows one of them; press it for the next. Each can be done again for less mastery.
+
+**Collectibles and landmarks** (`src/core/collectibles.ts`). 32 hidden things and 11 named places across four biomes, the savanna and the Cretaceous. They glow and chime when you are close. The Explorer's Log (`G`) gives a hint for each one still missing. Kept in `localStorage` (`echotide.collection`, `echotide.activities`).
+
+**Photo Mode** (`src/game/Photo.ts`). The animals stop; water and light go on. Drag, `WASD` or arrows orbit, wheel or `Q` `E` zoom, `1`-`5` choose a look (Natural, Blue Planet Vivid, Golden Reef, Biolume Noir, Abyssal Neon), `H` hides the controls, `Space` saves a PNG signed `ECHOTIDE v11`, `Esc` leaves. It works in the sea and the eras, not at the cosmic scales.
 
 Shake and stopped time are cut to a trace for anyone who has asked their system for reduced motion.
 
@@ -179,8 +184,8 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 | D-pad up / down | Rise to a larger scale / dive to a smaller one. With the field guide open, turn its pages |
 | D-pad left / right | Wild feed size / travel to an era or coast |
 | Tap `View` / hold `View` | Field guide / Photo Mode. There: sticks orbit, triggers zoom, `LB` `RB` choose the look, `X` or `A` saves, `Y` hides the controls, `B` leaves |
-| `Menu` | Controller map, which also leads to the Lab, journal, sound, photos, trophies, What's New, and calls a Leviathan |
-| Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
+| `Menu` | Controller map, which also leads to the Lab, journal, sound, photos, trophies, the log, What's New, and calls a Leviathan |
+| Hold `LB`, then `View` / `Menu` / `R3` | Trophy Reef / sound on or off / Explorer's Log |
 | `R3` with a Leviathan near | Aim at the next weak point |
 
 In the travel sheet, the map, the Trophy Reef, What's New and the Lab: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.

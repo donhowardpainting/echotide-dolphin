@@ -26,12 +26,12 @@ export class Controls {
     p.onSurge = () => { const s = g.sandbox.scale; if (s === 'atom') g.sandbox.use(); else if (s !== 'planet') g.input.surge(); }; p.onPing = () => { if (g.sandbox.scale !== 'planet') g.ping(); }; p.onCall = () => g.sandbox.combat.whistle(); p.onPress = (b) => this.press(b);
   }
   private press(b: number) {
-    const g = this.g, i = g.input, H = g.hud, chord = !!this.bumper, kit = i.kit; if (chord && (b === B.Y || b === B.RB || b === B.View || b === B.Menu)) this.bumper = 'spent'; const god = world.god && !g.guide.open; if (b === B.L3 && world.god) { g.sandbox.do(); return; } switch (b) {
+    const g = this.g, i = g.input, H = g.hud, chord = !!this.bumper, kit = i.kit; if (chord && (b === B.Y || b === B.RB || b === B.View || b === B.Menu || b === B.R3)) this.bumper = 'spent'; const god = world.god && !g.guide.open; if (b === B.L3 && world.god) { g.sandbox.do(); return; } switch (b) {
       case B.A: g.leap(); break;
       case B.B: if (g.guide.open || H.reading || H.trayed || (H.rail.compact && H.rail.open)) { i.pad.spend(B.B); i.onEscape(); } else g.sink(); break;
       case B.X: g.act(); break; case B.Y: if (g.sandbox.scale === 'atom') g.sandbox.forge(); else if (chord || !kit || g.sandbox.combat.openingFor) i.onBecome(); else g.kits.use(1); break; case B.L3: g.sandbox.god(); break;
       case B.LB: this.bumper = 'held'; break; case B.RB: if (chord || !kit) this.cycle(1); else g.kits.use(2); break;
-      case B.View: if (chord) i.onTrophies(); else this.view = 0; break; case B.Menu: if (chord) i.onMute(); else g.map.toggle(); break; case B.R3: if (g.dir.world === 'ocean' && g.quest.hunt.aim()) break; if (!g.sandbox.cycle(1)) g.centre(); break;
+      case B.View: if (chord) i.onTrophies(); else this.view = 0; break; case B.Menu: if (chord) i.onMute(); else g.map.toggle(); break; case B.R3: if (chord) { i.onLog(); break; } if (g.dir.world === 'ocean' && g.quest.hunt.aim()) break; if (!g.sandbox.cycle(1)) g.centre(); break;
       case B.Up: if (g.guide.open) this.page(-1); else i.onRise(); break; case B.Down: if (g.guide.open) this.page(1); else i.onDive(); break;
       case B.Left: if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (god) g.sandbox.aim(1); else i.onWorld(); break;
     }
