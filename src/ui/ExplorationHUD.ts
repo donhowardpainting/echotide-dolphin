@@ -1,6 +1,5 @@
-import { CATEGORIES, type Discovery } from '../core/discoveries';
+import { CATEGORIES, placeOf, type Discovery } from '../core/discoveries';
 import { DEEPEST, ZONES, zoneAt, type ZoneId } from '../core/depthZones';
-import { REGIONS } from '../core/regions';
 import { svg } from './glyphs';
 import './world-map.css';
 
@@ -30,7 +29,7 @@ export class ExplorationHUD {
   private show() { this.q('#discovery-toast').classList.toggle('on', this.toastT > 0); this.root.classList.toggle('finding', this.toastT > 0); this.q('#sonar-readout').classList.toggle('on', this.sonarT > 0 && this.toastT <= 0); const b = this.bannerT > 0 && this.toastT <= 0; this.q('#region-banner').classList.toggle('on', b); this.root.classList.toggle('entering', b); }
   /** Notices keep the clock's time, not the sea's: a slow picture must not leave one in the way. */ frame(o: { on: boolean; name: string; short: string; color: string; found: number; total: number; depth: number; paused: boolean }) {
     const now = performance.now(), dt = Math.min(1, (now - this.last) / 1000); this.last = now; this.el.classList.toggle('on', o.on); if (!o.on) { this.root.classList.remove('finding', 'entering'); return; } if (!o.paused) { this.sonarT -= dt; this.bannerT -= dt; this.toastT -= dt; }
-    if (this.due.length && this.toastT <= SHOWN - BRIEF) { const { d, n, of } = this.due.shift()!, c = CATEGORIES[d.category], t = this.q('#discovery-toast'); t.style.setProperty('--c', c.color); t.querySelector('i')!.innerHTML = svg(c.icon); t.querySelector('small')!.textContent = `${c.one} discovered · ${REGIONS[d.region].short}`; t.querySelector('b')!.textContent = d.name; t.querySelector('p')!.textContent = d.fact; t.querySelector('em')!.textContent = `${n}/${of}`; this.toastT = SHOWN; } this.show();
+    if (this.due.length && this.toastT <= SHOWN - BRIEF) { const { d, n, of } = this.due.shift()!, c = CATEGORIES[d.category], t = this.q('#discovery-toast'); t.style.setProperty('--c', c.color); t.querySelector('i')!.innerHTML = svg(c.icon); t.querySelector('small')!.textContent = `${c.one} discovered · ${placeOf(d).short}`; t.querySelector('b')!.textContent = d.name; t.querySelector('p')!.textContent = d.fact; t.querySelector('em')!.textContent = `${n}/${of}`; this.toastT = SHOWN; } this.show();
     const z = zoneAt(o.depth), m = `${Math.round(o.depth)}m`, key = `${o.name}|${o.found}|${m}`; if (key === this.was) return; this.was = key; const p = this.q('#region-pill'), b = p.querySelector('b')!; b.textContent = this.root.classList.contains('compact') ? o.short : o.name; p.querySelector('em')!.textContent = `${o.found}/${o.total}`; p.style.setProperty('--c', o.color); this.q('.xp-m').textContent = m; this.q<HTMLElement>('.xp-bar u').style.top = `${along(o.depth)}%`;
     if (z.id !== this.zone) { this.zone = z.id; const D = this.q('#depth-meter'); D.dataset.zone = z.id; D.style.setProperty('--c', z.color); this.q('.xp-zone').textContent = z.name; }
   }

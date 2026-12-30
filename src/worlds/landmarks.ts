@@ -1,5 +1,6 @@
 import { AdditiveBlending, DoubleSide, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type Group, type Material } from 'three';
 import type { Discovery } from '../core/discoveries';
+import { MARINE } from '../fungi/marine';
 import { G } from '../core/globals';
 import { noise3, smooth, TAU, type Rng } from '../core/math';
 import { Geo, type V3 } from '../creatures/Geo';
@@ -62,6 +63,7 @@ function megTooth(g: Geo, rows: number, cols: number, k: number, saw: number) {
 }
 
 const SCULPT: Record<string, (s: Site) => void> = {
+  ...MARINE,
   'yonaguni-pyramid'(s) {
     const g = new Geo(), R = s.R, G0 = s.g, on: Vector3[] = [], marks: Parameters<typeof glyphs>[1] = [];
     STEPS.forEach(([a, b], i) => { const y = G0 + i * STEP, h = STEP / 2; g.box([0, y + h - 0.3, 0], [a, h + 0.3, b], Z4); g.box([0, y + STEP - 0.06, 0], [a + 0.18, 0.14, b + 0.18], Z4); /* bites and half steps, so no two ledges match */

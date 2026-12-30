@@ -51,7 +51,7 @@ export class Kits {
   signature(echo = 0) { const k = this.kit; if (!k) return; this.sync(); const s = k.slots[0]; this.live[0] = 0.6; this.done(0, s, s.fx ? this.apply(s.fx, false) : 0, echo); }
   /** Slots 1 and 2, the tactical one and the ultimate. @returns true if it went off. */
   use(i: 1 | 2) {
-    const g = this.g, k = this.kit; if (!k || g.busy) return false; this.sync(); const s = k.slots[i], w = this.wait.get(this.key(i)); if (w && w.left > 0) { if (w.left > WAIT) g.audio.spent(); return false; }
+    const g = this.g, k = this.kit; if (g.fungi.take(i === 1 ? 'slot1' : 'slot2')) return true; if (!k || g.busy) return false; this.sync(); const s = k.slots[i], w = this.wait.get(this.key(i)); if (w && w.left > 0) { if (w.left > WAIT) g.audio.spent(); return false; }
     const of = this.cooldown(s.cool), f = s.fx!; this.wait.set(this.key(i), { left: of, of }); this.live[i] = Math.max(0.7, f.veil ?? 0, f.shield ?? 0, f.haste?.[0] ?? 0, f.reveal ?? 0, f.lift?.[0] ?? 0); g.me.act = 1; g.sandbox.ping();
     g.audio.kit(f.sound, clamp(Math.log10(g.me.size * 10) / 2.2, 0, 1)); g.feel(f.feel); this.done(i, s, this.apply(f, true)); return true;
   }
