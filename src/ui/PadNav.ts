@@ -10,7 +10,7 @@ export class PadNav {
   private items(s: HTMLElement) { return [...s.querySelectorAll<HTMLElement>('button, input[type=range], input[data-nav]')].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetWidth > 0); }
   /** Follow whichever menu is open, starting from wherever you are in it. */
   watch(s: HTMLElement | null) {
-    if (s !== this.sheet) { const was = this.sheet, f = document.activeElement; this.sheet = s; this.mark(null); if (!s) { if (f instanceof HTMLElement && was?.contains(f)) f.blur(); return; } this.mark(s.querySelector<HTMLElement>('[data-nav-first], .here, [aria-pressed="true"]') ?? this.items(s)[0] ?? null); }
+    if (s !== this.sheet) { const was = this.sheet, f = document.activeElement; this.sheet = s; this.mark(null); if (!s) { if (f instanceof HTMLElement && was?.contains(f)) f.blur(); return; } this.mark(s.querySelector<HTMLElement>('[data-nav-start]') ?? s.querySelector<HTMLElement>('[data-nav-first], .here, [aria-pressed="true"]') ?? this.items(s)[0] ?? null); }
     else if (s && !(this.at?.isConnected && this.at.offsetWidth)) this.mark(this.items(s)[0] ?? null);
   }
   private mark(e: HTMLElement | null, focus = true) { if (this.at === e) return; this.at?.classList.remove('xfocus', 'pad-focus'); this.at = e; if (!e) return; e.classList.add('xfocus', 'pad-focus'); const t = document.activeElement; if (focus && (e.matches('input[data-nav]') || !(t instanceof HTMLInputElement && t.type !== 'range') || t.matches('input[data-nav]'))) e.focus({ preventScroll: true }); if (focus) e.scrollIntoView({ block: 'nearest' }); }

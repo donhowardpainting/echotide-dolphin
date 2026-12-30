@@ -10,7 +10,7 @@ import type { Creature } from '../creatures/Creature';
 import type { Beast } from '../eras/Beast';
 import type { Game } from '../game/Game';
 import { TUNING, type Difficulty, type GameMode, type Tuning } from './Difficulty';
-import { appetite, hunters, predatorSpec, type PredatorSpec } from './FoodChain';
+import { appetite, hunters, predatorSpec, TIPS, type PredatorSpec } from './FoodChain';
 import { lifeStages } from './lifeStage';
 import { evaluatePredationRisk, NOTICE, type PredationContext, type PredationRisk } from './Predation';
 import { forage, mealOf, Vitals, type VitalSigns } from './Vitals';
@@ -72,7 +72,7 @@ export class Survival {
   step(dt: number, ctl: Ctl) {
     if (!this.on || this.death) return; if (this.suspended) { this.release(); this.threat = null; this.me = null; return; }
     const g = this.g, me = g.me, v = this.vitals, R = this.run; this.clock += dt; const where = g.eras.here ? ERAS[eraOfWorld(g.dir.world)].name : g.earth.place;
-    if (me !== this.me || where !== this.place) { if (me !== this.me) { this.counts = { dash: me.burst.count, air: me.air }; this.was.copy(me.pos); this.dashed = 9; } this.me = me; this.place = where; this.grace = Math.max(this.grace, GRACE); this.release(); this.threat = null; if (!R.seas.includes(where)) R.seas.push(where); if (!R.forms.includes(g.form)) R.forms.push(g.form); }
+    if (me !== this.me || where !== this.place) { if (me !== this.me) { this.counts = { dash: me.burst.count, air: me.air }; this.was.copy(me.pos); this.dashed = 9; } this.me = me; this.place = where; this.grace = Math.max(this.grace, GRACE); this.release(); this.threat = null; this.enrol(where); }
     this.grace = Math.max(0, this.grace - dt); this.mercy = Math.max(0, this.mercy - dt); this.calm -= dt; this.dashed += dt;
     const step = me.pos.distanceTo(this.was); if (step < 40 * dt + 0.5) R.distance += step; this.was.copy(me.pos); R.time += dt; R.discoveries = Math.max(0, this.found - this.base);
     const dashes = Math.max(0, me.burst.count - this.counts.dash), leaps = me.air && !this.counts.air ? 1 : 0; this.counts.dash = me.burst.count; this.counts.air = me.air; if (dashes) this.dashed = 0;
@@ -80,6 +80,7 @@ export class Survival {
     if (starving && v.health <= 0 && before > 0) { this.die('Starved, too long without a meal'); return; }
     if ((this.glance -= dt) <= 0) { this.glance = GLANCE; this.look(); } this.hunt(dt); if (!this.death) this.roam(dt);
   }
+  /** The run remembers everywhere it went, and everyone it was. */ private enrol(where: string) { const R = this.run, f = this.g.form; if (!R.seas.includes(where)) R.seas.push(where); if (!R.forms.includes(f)) R.forms.push(f); }
   private easy(a: Animal) { return wild(a) ? a.m.cruise : a.m.run * 0.4; } private top(a: Animal) { return wild(a) ? a.m.boost : a.m.run; }
   private graze(me: Animal) {
     const g = this.g; if (!wild(me)) return forage(g.form, { ground: 9, deep: 0, speed: 0, blossom: false, reef: false }); const p = me.pos, ground = p.y - g.reef.groundAt(p.x, p.z), blossom = me.form === 'butterfly' && ground < 2.5 && (Math.hypot(p.x - g.reef.island.meadow.x, p.z - g.reef.island.meadow.z) < 7 || g.reef.env.perches().some((q) => q.distanceToSquared(p) < 1.2));
@@ -114,7 +115,7 @@ export class Survival {
     }
     if (!best || (best.r.state === 'unnoticed' && best.who !== now?.who)) { if (!now) { this.threat = null; return; } if (!best) { this.release(); this.threat = null; return; } }
     const b = best, rested = this.fed.get(b.who), idle = rested !== undefined && this.clock - rested < SATED; if (b.who !== now?.who) { this.release(); this.stalk = idle ? null : { who: b.who, spec: b.spec, kind: b.kind, phase: 'watch', notice: 0, t: 0, odds: 100 }; }
-    const s = this.stalk, phase = s?.phase ?? 'watch'; this.threat = { ...b.r, chance: phase === 'strike' ? Math.min(s!.odds, b.r.chance) : b.r.chance, state: phase === 'watch' || b.r.state === 'unnoticed' ? b.r.state : 'striking', distance: b.who.pos.distanceTo(me.pos), at: b.who.pos, phase };
+    const s = this.stalk, phase = s?.phase ?? 'watch'; this.threat = { ...b.r, chance: phase === 'strike' ? Math.min(s!.odds, b.r.chance) : b.r.chance, state: phase === 'watch' || b.r.state === 'unnoticed' ? b.r.state : 'striking', escapeTip: phase !== 'watch' && b.spec.tips.includes('dash') && b.kind !== 'bird' && b.kind !== 'fish' && !me.burst.active && this.dashed >= WAKE ? TIPS.dash : b.r.escapeTip, distance: b.who.pos.distanceTo(me.pos), at: b.who.pos, phase };
     if (s?.phase === 'watch' && b.r.state === 'unnoticed' && s.notice <= 0) { this.release(); this.threat = null; }
   }
 
@@ -125,8 +126,8 @@ export class Survival {
       s.notice = clamp(s.notice + (r.state === 'striking' ? 1 : r.state === 'stalking' ? 0.5 : -0.4) * dt, r.state === 'unnoticed' ? 0 : 0.01, 1.5); this.close(s, d, false);
       if (s.notice > 1 && this.calm <= 0 && this.mercy <= 0 && r.intent >= NOTICE.stalking && d < s.spec.lunge + me.size * 0.5) { s.phase = 'windup'; s.t = this.tuning.windup; this.glance = 0; this.g.feel('pulse', 0.7); this.g.audio.telegraph(s.kind, s.who.size); } return;
     }
-    if (s.phase === 'windup') { s.t -= dt; this.close(s, d, false); if (r.intent < NOTICE.curious || d > s.spec.lunge * 1.9) { this.missed(s, `The ${s.spec.name.toLowerCase()} lost you`); return; } if (s.t <= 0) this.launch(s, r); return; }
-    s.t += dt; this.close(s, d, true); const bird = s.kind === 'bird', p = s.who.pos, reach = 0.5 + s.who.size * 0.42 + me.size * 0.5, there = bird && wild(s.who) ? p.y - this.g.reef.env.surf(p.x, p.z) < 1.5 && Math.hypot(p.x - me.pos.x, p.z - me.pos.z) < 2.6 : d < reach;
+    if (s.phase === 'windup') { s.t -= dt; this.close(s, d, false); if (r.intent < NOTICE.curious || d > s.spec.lunge * 1.9) { this.missed(s, `The ${s.spec.name.toLowerCase()} lost you`); return; } if (s.t <= 0 && (s.kind !== 'bird' || s.t < -1.2 || s.who.facing(me.pos) > 0.2)) this.launch(s, r); return; }
+    s.t += dt; this.close(s, d, true, dt); const bird = s.kind === 'bird', p = s.who.pos, reach = 0.5 + s.who.size * 0.42 + me.size * 0.5, there = bird && wild(s.who) ? p.y - this.g.reef.env.surf(p.x, p.z) < 1.5 && Math.hypot(p.x - me.pos.x, p.z - me.pos.z) < 2.6 : d < reach;
     if (there) { if (bird && wild(s.who)) this.g.reef.env.splash(s.who, 5.5, false); this.look(); this.bite(s, this.threat?.chance ?? 0); } else if (s.t > (bird ? 3 : s.kind === 'fish' ? 1.2 : 1.7)) this.missed(s, `Too quick for the ${s.spec.name.toLowerCase()}`);
   }
   /** It has reached you: the odds on the screen are the ones that are rolled. */
@@ -143,9 +144,9 @@ export class Survival {
   }
   private steer(c: Creature, to: Vector3, boost: boolean, pace: number, keen: number) { const m = c.mind; m.urge = true; m.left = 0.5; m.hunger = Math.max(m.hunger, 20); m.boost = boost; m.pace = pace; m.keen = keen; m.goal.copy(to); if (!c.flyer) { m.goal.y = Math.min(m.goal.y, -0.3 - c.size * 0.2); m.goal.y = Math.max(m.goal.y, this.g.reef.ter.height(m.goal.x, m.goal.z) + c.m.clear * c.scale + 0.3); } }
   /** Bring the hunter nearer. It swims there itself, so it can be outrun. In the other eras the animals keep to their own ways, and strike only when you come close. */
-  private close(s: Stalk, d: number, all: boolean) {
+  private close(s: Stalk, d: number, all: boolean, dt = 0) {
     const c = s.who, me = this.g.me; if (!wild(c) || c.air) return; const to = W.copy(me.pos); if (!all && this.threat && this.threat.intent < NOTICE.curious) return; if (all || s.phase === 'windup') to.addScaledVector(me.vel, clamp(d / 14, 0, 0.5));
-    if (c.form === 'bird') { if (all) to.y = 0; else to.y = me.pos.y + 9; this.steer(c, to, all || d > 26, 1, 1.9); return; } if (c.form === 'fish' && !all) { this.steer(c, to, d > 3.5, 1.4, 2); return; }
+    if (c.form === 'bird') { if (all) { to.y = 0; /* the stoop is sure of its line, whatever the wings are doing */ const k = V.copy(me.pos).sub(c.pos); k.y = Math.max(k.y, -c.pos.y); c.pos.addScaledVector(k.normalize(), Math.min(d, 9 * dt)); } else to.y = me.pos.y + 9; this.steer(c, to, all || d > 26, 1, 1.9); return; } if (c.form === 'fish' && !all) { this.steer(c, to, d > 3.5, 1.4, 2); return; }
     if (all) { if (c.burst.ready && c.facing(me.pos) > 0.6) c.burst.ask(); c.bite = Math.max(c.bite, 0.7); } this.steer(c, to, all || (s.phase === 'windup' && d > s.spec.lunge * 0.8), s.phase === 'windup' ? 1.3 : 1.5, all ? 2.8 : 1.6);
   }
   private launch(s: Stalk, r: Threat) {
@@ -168,6 +169,6 @@ export class Survival {
   }
 
   // ------------------------------------------------------------ for tests and reviews
-  /** Forget the grace that is left and look around now. */ expose() { this.grace = 0; this.mercy = 0; this.calm = 0; this.me = this.g.me; this.was.copy(this.g.me.pos); this.counts = { dash: this.g.me.burst.count, air: this.g.me.air }; this.place = this.g.eras.here ? ERAS[eraOfWorld(this.g.dir.world)].name : this.g.earth.place; this.release(); this.look(); return this.threat; }
+  /** Forget the grace that is left and look around now. */ expose() { this.grace = 0; this.mercy = 0; this.calm = 0; this.me = this.g.me; this.was.copy(this.g.me.pos); this.counts = { dash: this.g.me.burst.count, air: this.g.me.air }; this.place = this.g.eras.here ? ERAS[eraOfWorld(this.g.dir.world)].name : this.g.earth.place; this.enrol(this.place); this.release(); this.look(); return this.threat; }
   /** Count this one as hungry whatever it had last. */ starve(c: Creature) { this.fed.delete(c); c.mind.rest(); c.mind.hunger = 1; }
 }
