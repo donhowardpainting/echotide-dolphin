@@ -16,9 +16,10 @@ export type HubCard = 'resume' | 'settings' | 'log' | 'trophies' | 'photo' | 'gu
 export type HubExtra = 'journal' | 'mute' | 'god' | 'dark' | 'boss';
 const CARDS: [HubCard, string, string, string][] = [
   ['resume', PLAY, 'Resume', 'Back to the water'], ['settings', GEAR, 'Controls & Settings', 'Keys, camera, invert, rumble'], ['log', COMPASS, 'Explorer’s Log', 'Collectibles and landmarks'],
-  ['trophies', TROPHY, 'Trophy Reef', 'Milestones, trails and crowns'], ['photo', CAMERA, 'Photo Mode', 'Stop time and frame the shot'], ['micro', LENS, 'Micro-Lens', 'From a whole animal to an atom'], ['guide', BOOK, 'Field Guide', 'About the animal you are'],
+  ['trophies', TROPHY, 'Trophy Reef', 'Milestones, trails and crowns'], ['photo', CAMERA, 'Photo Mode', 'Stop time and frame the shot'], ['guide', BOOK, 'Field Guide', 'About the animal you are'],
   ['lab', FLASK, 'Creature Lab', 'Design an animal and be it'], ['travel', GLOBE, 'World & Era Travel', ''], ['map', PAD_ICON, 'Controller Map', 'Every button at a glance'],
   ['news', SPARKLE, 'What’s New', 'In version 12'], ['tutorial', LESSON, 'Replay Tutorial', 'Five quick steps'], ['worldmap', MAP_ICON, 'World Map', 'Eight seas, fifteen discoveries'],
+  ['micro', LENS, 'Micro-Lens', 'Zoom from whatever is near you down to its atoms'],
 ];
 const EXTRAS: [HubExtra, string, string][] = [['journal', JOURNAL, 'Journal'], ['mute', SOUND, 'Sound on'], ['god', GOD_ICON, 'God mode'], ['dark', DARK, 'Abyss'], ['boss', BEAST, 'Leviathan']];
 

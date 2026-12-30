@@ -36,11 +36,11 @@ export function stuff(key: string, o: Stuff = {}) {
 }
 
 /** Skin of a cell: two layers of fat, thin enough to see through, and never still. Heads of the molecules show as a drifting honeycomb. */
-export const FILM = (key: string, o: { swell?: number; dots?: number; fill?: number; back?: boolean } = {}) => stuff(`film-${key}`, {
+export const FILM = (key: string, o: { swell?: number; dots?: number; fill?: number; back?: boolean; /** How much of it shows. */ show?: number } = {}) => stuff(`film-${key}`, {
   clear: true, back: o.back, gloss: 0.7, sss: 0.8,
   vert: `vec3 q = p * 1.6 + h * 40.; float t = uT * .8; vec3 k = wob(q, t); float amp = ${(o.swell ?? 0.03).toFixed(3)} * (1. - uCalm * .7); p += n * amp * (k.x * .4 + k.y * .4 + .5 * sin(uT * 1.3 + h * 6.)); n = normalize(n - amp * 1.4 * vec3(cos(q.x * 2.1 + t), cos(q.y * 1.7 + t), cos(q.z * 1.9 + t)));`,
   frag: `vec3 a = abs(normalize(vO)); vec2 u = (a.x > a.y && a.x > a.z ? vO.yz : a.y > a.z ? vO.xz : vO.xy) * ${(o.dots ?? 34).toFixed(1)} + vec2(sin(uT * .13 + vO.z * 2.), uT * .05); vec2 r = vec2(1., 1.732), q = mod(u, r) - r * .5, s = mod(u - r * .5, r) - r * .5; float d = min(length(q), length(s)), head = smoothstep(.44, .26, d); float edge = pow(fres, 2.2);
-    alb = mix(vC, vec3(1., .97, .92), head * .35 + edge * .25); emis = vC * edge * .42 + uRimC * edge * edge * .3; alpha = ${(o.fill ?? 0.1).toFixed(3)} + head * .10 * (.25 + fres) + edge * .66;${o.back ? ' alpha *= .55;' : ''}`,
+    alb = mix(vC, vec3(1., .97, .92), head * .35 + edge * .25); emis = vC * edge * .42 + uRimC * edge * edge * .3; alpha = ${(o.fill ?? 0.1).toFixed(3)} + head * .10 * (.25 + fres) + edge * .66;${o.back ? ' alpha *= .55;' : ''}${o.show ? ` alpha *= ${o.show.toFixed(2)}; emis *= ${o.show.toFixed(2)};` : ''}`,
 });
 
 /** Round points of light that always face you: motes, electrons, bubbles too small to have a shape. Their size is the scale of the instance. */
@@ -51,7 +51,7 @@ export const SPARK = (key: string, world = '', frag = '') => { let m = kept.get(
       vC = instanceColor;
     #endif
       ${world} vec4 mv = modelViewMatrix * w; mv.xy += position.xy * s * k * length(modelMatrix[0].xyz); vQ = position.xy; vA *= smoothstep(.25, .9, -mv.z); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform vec3 uRimC; varying vec2 vQ; varying vec3 vC; varying float vA; void main(){ float d = length(vQ), a = exp(-d * d * 5.) - .0067; if (d > 1.) discard; ${frag} gl_FragColor = vec4(vC * a * vA, 1.); }` }); kept.set(`spark-${key}`, m); return m; };
+  fragmentShader: `uniform vec3 uRimC; varying vec2 vQ; varying vec3 vC; varying float vA; void main(){ float d = length(vQ), a = exp(-d * d * 5.) - .0067; if (d > 1.) discard; vec3 c = vC; ${frag} gl_FragColor = vec4(c * a * vA, 1.); }` }); kept.set(`spark-${key}`, m); return m; };
 
 export type Cloud = { uA: IUniform<Vector4>; uMix: IUniform<number>; uPos: IUniform<Color>; uNeg: IUniform<Color>; uEye: IUniform<Vector3>; uSteps: IUniform<number> };
 /** Where an electron is likely to be, added up along each line of sight. uA: shape now, shape next, radius now, radius next. The two colours are the two signs of the wave. */
@@ -60,7 +60,7 @@ export function orbital(u: Cloud) {
     vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec3 vP; uniform vec4 uA; uniform float uMix, uT, uSteps, uCalm; uniform vec3 uPos, uNeg, uEye;
       float ang(float c, vec3 d){ return c < .5 ? .56 : c < 1.5 ? d.x : c < 2.5 ? d.y : c < 3.5 ? d.z : c < 4.5 ? 2. * d.x * d.y : c < 5.5 ? (3. * d.y * d.y - 1.) * .55 : c < 6.5 ? 2. * d.x * d.z : .58; }
-      vec2 psi(float c, float r0, vec3 p){ float r = length(p), s = ang(c, p / max(r, 1e-3)), x = (r - r0) / (r0 * .42); float g = exp(-x * x) + (c < .5 ? .35 * exp(-r * r / (r0 * r0 * .035)) : 0.); return vec2(s * s * g, s); }
+      vec2 psi(float c, float r0, vec3 p){ float r = length(p), s = ang(c, p / max(r, 1e-3)), x = (r - r0) / min(r0 * .42, (1.26 - r0) * .5); float g = exp(-x * x) + (c < .5 ? .35 * exp(-r * r / (r0 * r0 * .035)) : 0.); return vec2(s * s * g * min(1., .5 / r0), s); }
       float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
       void main(){ vec3 d = normalize(vP - uEye); float b = dot(uEye, d), R = 1.3, q = b * b - dot(uEye, uEye) + R * R; if (q <= 0.) discard; q = sqrt(q); float t0 = max(0., -b - q), t1 = -b + q, dt = (t1 - t0) / uSteps, t = t0 + dt * hash(vec3(gl_FragCoord.xy, 1.)); vec3 c = vec3(0.);
         for (float i = 0.; i < uSteps; i++) { vec3 p = uEye + d * t; vec2 a = psi(uA.x, uA.z, p), e = psi(uA.y, uA.w, p); float k = mix(a.x, e.x, uMix), s = mix(a.y, e.y, uMix); vec3 w = p * 9.; float sh = .72 + .4 * (1. - uCalm) * sin(w.x + uT * 1.9 + sin(w.y * 1.3 - uT * 1.3)) * sin(w.z + sin(w.x * .8 + uT)); c += (s > 0. ? uPos : uNeg) * k * sh * dt; t += dt; }

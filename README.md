@@ -34,6 +34,7 @@ Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the
 | `B` | Abyssal dark, on and off |
 | `P` / sonar button | Sonar ping towards the nearest thing not yet found. Right after a perfect dodge, become the animal that missed you |
 | `9` | Photo Mode |
+| `8` / lens button | Micro-Lens, on whatever is in the frame or nearest. Inside: wheel, `[` `]`, `-` `+` or `Z` `X` zoom, `1`-`5` jump to a level, drag or `WASD` turn, `,` `.` change subject, `Esc`, `V` or `8` leave |
 | `;` `'` / wheel or a tap on its zoom label | Minimap out, in. A click on the minimap opens the World Map |
 | `Y` | Call a Leviathan. `U` aims at its weak points in turn |
 | Atom, planet, star | `Space` is the power of the place, `[` and `]` choose another, `F` or a click uses it, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
@@ -109,6 +110,10 @@ Use abilities at all seven scales, less than a minute apart, for the full resona
 **Depth** (`src/core/depthZones.ts`). Sunlit to 20 m, Twilight to 55 m, Midnight to 110 m, Abyssal Trench below. Fog, light and living glow follow your depth all the way down; the Mariana Trench is the only sea deep enough for all four.
 
 **Discoveries** (`src/core/discoveries.ts`, `src/worlds/landmarks.ts`). Fifteen ruins, fossils, wrecks and wonders, found by swimming within 14 to 18 m, and thirteen fungi and slime molds. Once found, the codex tells its story and can take you back. Kept with the seas you have visited and the graphics choice in `localStorage` (`echotide.world.v1`).
+
+**Micro-Lens** (`src/micro/`). Point it at an animal, coral, kelp, a mushroom, the sand or the water itself, and zoom without a break through five levels: organism, tissue, cells, molecules, atoms. There are 15 subjects, each with its own tissue, cell, molecule and element, and 35 things to find, kept on the *Micro* page of the codex. The scale bar always reads true, except across the crossfade between two levels, where each is swollen less than life so that both can be seen. Things too small to draw (the nucleus of an atom, the dots of a membrane) are enlarged, and the caption says so for the nucleus.
+
+The sea is neither stepped nor drawn while the lens is up. Each level is a separate stage (`organism.ts`, `tissue.ts`, `cell.ts`, `molecule.ts`, `atom.ts`) built only when you are next to it; at most two are drawn, and everything is instanced and thrown away on leaving. *Micro-Lens detail* in the settings caps what is on screen at 450, 1,100 or 2,200 instances; phones never go above Medium, and the lightest graphics tiers stay on Low.
 
 **Mycelium Hollow** (`src/fungi/`). A cave of giant fungi under the island. Fly into the glowing mushroom ring in the meadow, swim into the green light under the mangroves, or press Enter on the World Map's Caribbean card; `X` or the light at its mouth takes you back. Touch a node and a pulse crosses the wood wide web and wakes what was asleep. Drop oats (`F`) to lead a living slime mold (`Physarum.ts`, a real agent simulation on a small texture) round the light to all five cups, and it opens the grotto. Mushrooms chime, spring and puff spores. Two more fungi are in the sea: in the mangrove roots, and on a whale fall in the Mariana Trench.
 
@@ -200,6 +205,7 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 | `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right. `B` leaves |
 | Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
 | Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
+| Hold `RB`, then D-pad down | Micro-Lens. Inside: `RT` deeper, `LT` out (or the right stick), left stick turns, `A` / `X` a whole level down / up, `LB` `RB` change subject, `Y` codex, `B` leaves |
 | Hold `LB`, then D-pad up / down | Minimap in / out (in the sea; in a hunt these buttons belong to the pod) |
 
 In every menu: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
@@ -227,7 +233,8 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
 - `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
 - `useSlot(1|2|3)`, `grantXp(n)`, `masteryOf(formId)`; read `kit` (names, passive, cooldowns, uses, last hit count, what is in effect) and `mastery`
-- `travelRegion(id)`, `diveTo(metres)`, `gotoDiscovery(id, discover = true)`, `openWorldMap('map'|'codex'?)`, `closeWorldMap()`, `setQuality('auto'|'high'|'medium'|'low')`, `worldStats()`, `chartAt(x, z)`; read `minimap`; `triggerSonar()` returns the landmark that answered
+- `openMicroZoom(subjectId?, depth?)` with `coral`, `kelp`, `mushroom`, `whale`, `dolphin`, `fish`, `shark`, `octopus`, `crab`, `turtle`, `bird`, `insect`, `fur`, `water` or `sand`; `setMicroDepth(0..4)`, `closeMicroZoom(now?)`, `getMicroState()`
+- `travelRegion(id)`, `diveTo(metres)`, `gotoDiscovery(id, discover = true)`, `openWorldMap('map'|'codex'|'micro'?)`, `closeWorldMap()`, `setQuality('auto'|'high'|'medium'|'low')`, `worldStats()`, `chartAt(x, z)`; read `minimap`; `triggerSonar()` returns the landmark that answered
 - `warpBiome('shallows'|'kelp'|'abyss'|'wreck')`; read `biome`
 - `spawnBoss('kraken'|'megalodon'|'leviathan'?)`, `bossPhase('windup'|'stagger'|'circle')`, `hitBoss(slot)`, `setBossHealth(0..1)`, `aimBoss()`, `dismissBoss()`; read `boss`
 - `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`
