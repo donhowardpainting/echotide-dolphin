@@ -169,6 +169,8 @@ export class AudioEngine {
   /** A trophy earned; longer if it opened something. */
   fanfare(n: number) { [0, 4, 7, 12].concat(n ? [16, 19] : []).forEach((s, i) => { this.bell(hz(523, s), 0.075, i * 0.10); this.tone(hz(262, s), hz(262, s), 0.5, 0.05, { at: i * 0.10, type: 'triangle', atk: 0.01, wet: 0.7, ui: true }); }); }
   /** A Leviathan beaten. */
+  /** A body becoming another: a held breath of light, a climb through a chord, and a bell at the top for each age. */
+  metamorphosis(n: number) { this.hiss(300, 5200, 1.3, 0.24, { atk: 1.0, q: 1.4 }); [0, 4, 7, 11, 14, 16, 19, 23].forEach((s, i) => this.bell(hz(392, s), 0.05, 0.1 + i * 0.085)); [0, 7, 12, 16].forEach((s) => this.tone(hz(196, s), hz(196, s) * 1.004, 2.8, 0.06, { at: 0.75, type: 'triangle', atk: 0.12, wet: 1, ui: true })); for (let i = 0; i <= n; i++) this.bell(hz(1568, [0, 4, 7][i] ?? 12), 0.06, 0.85 + i * 0.13); }
   triumph() { [[0, 7, 12], [5, 12, 17], [7, 14, 19], [12, 19, 24, 28]].forEach((c, i) => c.forEach((s) => this.tone(hz(131, s), hz(131, s) * 1.002, i === 3 ? 3.2 : 0.7, 0.085, { at: 0.5 + i * 0.32, type: 'sawtooth', cut: 1700, atk: 0.03, wet: 0.9, ui: true }))); [12, 16, 19, 24, 28].forEach((s, i) => this.bell(hz(523, s), 0.05, 1.5 + i * 0.09)); }
 
   /** The second and third abilities: `big` 0..1 is how large the animal is, and lowers everything. */
@@ -207,6 +209,13 @@ export class AudioEngine {
       case 'octopus': this.tone(210, 62, 0.42, 0.55, { type: 'triangle', cut: 700, dry: true, atk: 0.01 }); this.hiss(700, 130, 1.5, 0.75, { type: 'lowpass', atk: 0.03 }); for (let i = 0; i < 10; i++) { const f = rand(130, 360); this.tone(f, f * 1.7, 0.1, 0.13, { at: 0.08 + Math.random() * 0.7, dry: true }); } break;
       case 'squid': [0, 5, 9, 14, 17, 21].forEach((s, i) => this.tone(hz(620, s), hz(620, s + 3), 0.22, 0.05, { at: i * 0.045, atk: 0.02, wet: 0.9, dry: true })); this.hiss(500, 2600, 0.3, 0.3, { atk: 0.08 }); break;
       case 'giant-squid': this.tone(58, 29, 1.6, 0.9, { dry: true, atk: 0.02 }); this.hiss(110, 1500, 0.5, 1.1, { type: 'lowpass', atk: 0.12, dry: true }); this.hiss(1500, 80, 2.0, 0.8, { type: 'lowpass', at: 0.4 }); this.tone(196, 98, 1.8, 0.10, { atk: 0.3, vib: 0.03, wet: 1.4, dry: true }); break;
+      case 'urchin': for (let i = 0; i < 12; i++) this.tone(rand(1500, 2900), 900, 0.03, 0.06, { at: i * 0.022, type: 'triangle', dry: true }); this.hiss(2400, 5200, 0.3, 0.14, { atk: 0.05, q: 2, dry: true }); break;
+      case 'sea-lion': for (let i = 0; i < 4; i++) { const at = i * 0.2, f = rand(290, 350); this.tone(f, f * 0.72, 0.15, 0.32, { at, type: 'sawtooth', cut: 1300, atk: 0.012, vib: 0.05, wet: 0.5, dry: true }); this.hiss(700, 1500, 0.12, 0.2, { at, q: 1.4, dry: true }); } this.hiss(300, 1500, 0.7, 0.3, { at: 0.1, atk: 0.2 }); break;
+      case 'sardine': for (let i = 0; i < 26; i++) this.hiss(rand(1800, 5200), 1200, 0.05, 0.2, { at: Math.random() * 0.9, q: 2.4, dry: true }); this.hiss(300, 1700, 1.4, 0.3, { atk: 0.6 }); break;
+      case 'chicken': for (let i = 0; i < 5; i++) { const f = i === 3 ? 620 : rand(410, 470); this.tone(f, f * (i === 3 ? 1.3 : 0.8), i === 3 ? 0.22 : 0.07, 0.14, { at: i * 0.13, type: 'sawtooth', cut: 1700, atk: 0.008, dry: true }); } for (let i = 0; i < 6; i++) this.hiss(500, 1500, 0.07, 0.3, { at: 0.05 + i * 0.09, atk: 0.02, q: 0.7, dry: true }); break;
+      case 'human': this.hiss(260, 1300, 1.1, 0.45, { atk: 0.25, q: 0.6 }); for (let i = 0; i < 7; i++) { const f = rand(300, 700); this.tone(f, f * 1.7, 0.08, 0.07, { at: 0.1 + i * 0.09, dry: true }); } break;
+      case 'jellyfish': [0, 7, 12, 16, 19].forEach((s, i) => this.tone(hz(294, s), hz(294, s) * 1.006, 2.2, 0.045, { at: i * 0.12, atk: 0.4, wet: 1.2, ui: true })); this.hiss(2400, 5200, 0.9, 0.05, { atk: 0.3, q: 2 }); break;
+      case 'frog': [0, 0.17].forEach((at) => { for (let i = 0; i < 5; i++) this.tone(480 + i * 18, 390, 0.022, 0.2, { at: at + i * 0.024, type: 'sawtooth', cut: 1500, atk: 0.003, dry: true }); }); this.hiss(2600, 800, 0.05, 0.4, { at: 0.36, q: 1.5, dry: true }); break;
       case 'custom': this.hiss(420, 2600, 0.4, 0.5, { atk: 0.05, q: 0.9, dry: true }); [0, 7, 12].forEach((s, i) => this.bell(hz(392, s), 0.05, i * 0.05)); break;
       case 'micro': PENTA.slice(0, 7).forEach((s, i) => this.bell(hz(440, s), 0.075, i * 0.075)); break;
       case 'atom': [0, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(hz(220, s), hz(220, s) * 1.004, 3.4, 0.075, { at: i * 0.045, atk: 0.05, wet: 1.2, dry: true })); this.tone(55, 55, 2.4, 0.3, { atk: 0.02, dry: true }); break;

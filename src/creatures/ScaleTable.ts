@@ -2,7 +2,7 @@
  * How big everything in the sea really is. This is the one place sizes come from: the ladder's labels, collision, how far apart animals
  * are put down, how far the lens stands back, and how much a blow moves them. It imports nothing, so anything may import it.
  */
-export type ScaleId = 'dolphin' | 'shark' | 'orca' | 'megalodon' | 'blue-whale' | 'whale' | 'manta' | 'turtle' | 'giant-squid' | 'squid' | 'octopus' | 'crab' | 'fish' | 'bird' | 'butterfly' | 'dragonfly' | 'kraken' | 'leviathan';
+export type ScaleId = 'dolphin' | 'shark' | 'orca' | 'megalodon' | 'blue-whale' | 'whale' | 'manta' | 'turtle' | 'giant-squid' | 'squid' | 'octopus' | 'crab' | 'fish' | 'bird' | 'butterfly' | 'dragonfly' | 'urchin' | 'sea-lion' | 'sardine' | 'chicken' | 'human' | 'jellyfish' | 'frog' | 'kraken' | 'leviathan';
 export interface ScaleSpec {
   /** Nose to tail; a wingspan for wings, the shell for a crab. */ metres: number;
   /** Half the thickness of the trunk: what bumps into rock. */ bodyRadius: number;
@@ -17,6 +17,13 @@ export const SCALE_TABLE: Readonly<Record<ScaleId, ScaleSpec>> = Object.freeze({
   dragonfly:     S(0.09, 0.04,  0.05,  0.12, 0,  1e-6,  1.4),
   butterfly:     S(0.10, 0.04,  0.055, 0.14, 0,  5e-7,  0.8),
   crab:          S(0.12, 0.05,  0.06,  0.16, 0,  0.0004, 0.5),
+  urchin:        S(0.10, 0.045, 0.05,  0.14, 0,  0.0003, 0.2),
+  frog:          S(0.10, 0.035, 0.05,  0.14, 0,  0.00008, 1),
+  sardine:       S(0.20, 0.045, 0.08,  0.24, 0,  0.0001, 1.4),
+  jellyfish:     S(0.35, 0.14,  0.17,  0.5,  0,  0.002, 0.3),
+  chicken:       S(0.40, 0.13,  0.17,  0.5,  0,  0.002, 0.9),
+  human:         S(1.75, 0.22,  0.45,  2.1,  0,  0.075, 0.5),
+  'sea-lion':    S(2.2,  0.30,  0.60,  2.7,  0,  0.2,   1.05),
   fish:          S(0.40, 0.13,  0.16,  0.5,  0,  0.001, 1.3),
   squid:         S(1.0,  0.15,  0.34,  1.2,  0,  0.012, 1.1),
   octopus:       S(1.0,  0.17,  0.34,  1.2,  0,  0.01,  0.7),

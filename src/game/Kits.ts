@@ -34,7 +34,7 @@ export class Kits {
 
   /** Whatever was in effect belonged to the last body, not to this one. */
   private sync() { const me = this.g.me; if (me === this.body) return; this.drop(); this.body = me; this.vigor = me.vigor; }
-  get kit(): Kit | null { return this.living ? kitOf(this.g.form) : null; }
+  get kit(): Kit | null { return this.living ? (this.g.dir.world === 'ocean' ? this.g.body.stage?.kit : null) ?? kitOf(this.g.form) : null; }
   private get living() { return this.g.dir.world === 'ocean' || !!this.g.eras.here; }
   private get bodies(): readonly Body[] { return this.g.eras.here?.beasts ?? this.g.reef.creatures; }
   private get fx() { return this.g.eras.here ?? this.g.reef; }
@@ -73,7 +73,7 @@ export class Kits {
   /** @returns how many animals it reached. */
   private apply(f: Fx, loud: boolean) {
     const g = this.g, me = g.me, C = g.sandbox.combat, e = g.eras.here, reach = 1 + PERKS.reach(this.rank), r = (f.r ?? 0) * reach; let n = 0;
-    if (f.haste) this.haste = { t: Math.max(f.haste[0], loud ? 0 : this.haste.t), k: Math.max(f.haste[1], this.haste.t > 0 && !loud ? this.haste.k : 0) }; if (f.heal) me.vigor = Math.min(1, me.vigor + f.heal); if (f.shield) C.shield(f.shield); if (f.veil) { n += C.hide(f.veil); this.camo = f.veil; if (!isBeast(me) && me.form === 'crab') me.digT = f.veil; }
+    if (f.haste) this.haste = { t: Math.max(f.haste[0], loud ? 0 : this.haste.t), k: Math.max(f.haste[1], this.haste.t > 0 && !loud ? this.haste.k : 0) }; if (f.heal) me.vigor = Math.min(1, me.vigor + f.heal); if (f.shield) C.shield(f.shield); if (f.veil) { n += C.hide(f.veil); this.camo = f.veil; if (!isBeast(me) && me.gait === 'crab' && !me.paddling) me.digT = f.veil; if (!isBeast(me) && me.form === 'octopus') g.camo.blend(); } if (!isBeast(me) && me.form === 'human' && f.heal) me.calm = 12;
     if (f.lift && (isBeast(me) ? me.m.gait !== 'ground' : true)) this.lift = { t: f.lift[0], v: f.lift[1] }; if (f.strobe) this.strobe = 0.9;
     if (f.dash) { me.burst.wait = 0; me.burst.ask(); me.dash = Math.max(me.dash, 1.1); } if (f.hop) this.hop(me, f.hop);
     if (f.slam && !isBeast(me) && me.m.leap) { this.slam = { fx: f, t: 5, up: me.air }; if (me.air) me.vel.y = Math.min(me.vel.y, -15); else me.breachT = 3.2; } else if (r) n += this.shock(f, r);
@@ -101,7 +101,7 @@ export class Kits {
     if (f.dash || f.lift) for (let i = 0; i < 4; i++) F.rings.fire(0, o, f.lift ? UP : fwd, f.lift ? -3 : -z * 0.9, z * 0.12, z * (0.5 + i * 0.12), 0.8, f.color, i * 0.08, 0.9);
     if (f.shield) for (let i = 0; i < 2; i++) F.rings.fire(1, o, UP, 0, z * 0.45, z * 0.85, 1.4 + i * 0.5, f.color, i * 0.25, 1);
     for (let i = 0; i < (f.bubbles ?? 0); i++) { const wet = isBeast(me) ? me.m.gait === 'swim' : o.y < 0.2 && !me.flyer, a = R() * TAU, w = f.herd ? wide * 0.42 * (0.85 + R() * 0.2) : z * 0.5 * Math.sqrt(R()); if (!wet) break; F.fx.emit(BUBBLE, o.x + Math.cos(a) * w, o.y - z * 0.15 - R() * (f.herd ? 4 : 0.6), o.z + Math.sin(a) * w, Math.cos(a) * (f.knock ?? 0) * 0.7 * R(), 0.6 + R() * (f.herd ? 2.2 : 1), Math.sin(a) * (f.knock ?? 0) * 0.7 * R(), (0.02 + Math.pow(R(), 3) * 0.10) * Math.sqrt(z / 2.5), 1.2 + R() * (f.herd ? 3 : 1.4)); }
-    const land = isBeast(me) ? me.m.gait === 'ground' : this.g.form === 'crab'; if (land) for (let i = 0; i < (f.dust ?? 0); i++) { const a = R() * TAU, u = 0.3 + 0.7 * R(), s = Math.min(1.6, z * 0.16), v = f.r ? Math.min(12, r * 0.5) : z; F.fx.emit(SAND, o.x + Math.cos(a) * z * 0.25 * u, flat.y, o.z + Math.sin(a) * z * 0.25 * u, Math.cos(a) * v * u, s * (1 + R() * 3), Math.sin(a) * v * u, s * (0.5 + R() * 0.7), 0.9 + R() * 1.2); }
+    const land = isBeast(me) ? me.m.gait === 'ground' : me.afoot; if (land) for (let i = 0; i < (f.dust ?? 0); i++) { const a = R() * TAU, u = 0.3 + 0.7 * R(), s = Math.min(1.6, z * 0.16), v = f.r ? Math.min(12, r * 0.5) : z; F.fx.emit(SAND, o.x + Math.cos(a) * z * 0.25 * u, flat.y, o.z + Math.sin(a) * z * 0.25 * u, Math.cos(a) * v * u, s * (1 + R() * 3), Math.sin(a) * v * u, s * (0.5 + R() * 0.7), 0.9 + R() * 1.2); }
     const lights = f.strobe || f.reveal || f.veil || f.heal || f.rally ? 60 : 24, warm = parseInt(f.color.slice(1, 3), 16) > 170 ? 0.85 : 0.1; for (let i = 0; i < lights; i++) { D.set(R() - 0.5, R() - 0.5, R() - 0.5).normalize(); const s = z * 0.45; F.fx.emit(SPARK, o.x + D.x * s, o.y + D.y * s * 0.7, o.z + D.z * s, D.x * z * (0.5 + R()), D.y * z * 0.6 + 0.3, D.z * z * (0.5 + R()), 0.016 * Math.sqrt(z) * (0.7 + R()), 0.8 + R() * 1.3, warm); }
   }
 
@@ -119,7 +119,7 @@ export class Kits {
     if (std.rank > 2 && Math.random() < dt * 2.2 * (std.rank - 2)) F.fx.emit(SPARK, me.pos.x + (Math.random() - 0.5) * me.size * 0.6, me.pos.y + (Math.random() - 0.5) * me.size * 0.25, me.pos.z + (Math.random() - 0.5) * me.size * 0.6, 0, 0.12, 0, 0.018 * Math.sqrt(me.size), 1.6, Math.random());
   }
   private spray(p: Vector3, z: number) { for (let i = 0; i < 160; i++) { const a = Math.random() * TAU, u = 0.4 + Math.random(); this.fx.fx.emit(SPRAY, p.x, 0.2, p.z, Math.cos(a) * 7 * u, 2 + Math.random() * 5, Math.sin(a) * 7 * u, 0.05 * Math.sqrt(z / 2.5) * (0.4 + Math.random()), 1.3); } }
-  private hurry(me: Body, k: number, dt: number) { if (me.air) return; me.pos.x += me.vel.x * k * dt; me.pos.z += me.vel.z * k * dt; if (isBeast(me) ? me.m.gait !== 'ground' : this.g.form !== 'crab') me.pos.y += me.vel.y * k * dt; }
+  private hurry(me: Body, k: number, dt: number) { if (me.air) return; me.pos.x += me.vel.x * k * dt; me.pos.z += me.vel.z * k * dt; if (isBeast(me) ? me.m.gait !== 'ground' : !me.afoot) me.pos.y += me.vel.y * k * dt; }
   /** Up or down through whatever the body moves in, never out of it. */
   private raise(me: Body, d: number) { if (me.air) return; const e = this.g.eras.here, p = me.pos, floor = this.ground(p.x, p.z) + (isBeast(me) ? me.m.radius * 1.1 : me.m.clear * me.scale), roof = me.flyer ? Math.min(60, e ? e.roof(p.x, p.z) - 1.5 : 60) : (e ? e.surf(p.x, p.z) : 0) - 0.8; if (d > 0 && p.y < roof) p.y = Math.min(roof, p.y + d); else if (d < 0 && p.y > floor) p.y = Math.max(floor, p.y + d); }
   private passive(p: Passive, dt: number, me: Body) {

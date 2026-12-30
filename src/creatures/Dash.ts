@@ -18,6 +18,13 @@ export const DASHES: Record<OceanForm, DashDef> = {
   bird:      { burst: 27,  time: 0.4,  cool: 1.5, tint: '#F7FBF9' },
   butterfly: { burst: 4,   time: 0.22, cool: 0.9, tint: '#9FE0FF' },
   dragonfly: { burst: 8,   time: 0.2,  cool: 0.8, tint: '#FFD79A' },
+  urchin:    { burst: 0.5, time: 0.4,  cool: 1.4, tint: '#C9A2FF' },
+  'sea-lion': { burst: 16, time: 0.38, cool: 1.2, tint: '#E9D3B0' },
+  sardine:   { burst: 9,   time: 0.2,  cool: 0.8, tint: '#DDF3FF' },
+  chicken:   { burst: 4.2, time: 0.24, cool: 1,   tint: '#FFE2B0' },
+  human:     { burst: 5.4, time: 0.5,  cool: 1.6, tint: '#BFF6FF' },
+  jellyfish: { burst: 2.4, time: 0.4,  cool: 1.2, tint: '#B9C8FF' },
+  frog:      { burst: 3.4, time: 0.24, cool: 0.9, tint: '#B8F0A0' },
   custom:    { burst: 16,  time: 0.4,  cool: 1.5, tint: '#FFE2B0' },
 };
 

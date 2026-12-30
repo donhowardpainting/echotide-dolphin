@@ -222,7 +222,7 @@ export class OrcaHunt {
   /** Fewer of them, if this machine is struggling and nobody asked for an exact number. */
   private ease(dt: number) { const g = this.g; if (this.asked || g.review || g.staging || document.hidden || this.quality === 'low') return; this.slowFor = clamp(this.slowFor + (g.fps < 40 ? dt : -dt), 0, 5); if (this.slowFor < 4.5) return; this.slowFor = 0; this.setQuality(this.quality === 'high' ? 'medium' : 'low'); this.asked = false; }
   /** Stand back far enough to see what you are up against. */
-  private room() { const g = this.g, G = this.giants; G.length = 0; if (!g.body.flyer && g.form !== 'crab') { G.push(this.beast); const L = this.shark; if (L.id && !L.posed) G.push({ id: L.id, pos: L.pos }); } g.chase.giant = computeGiantCameraPullback(g.body.pos, G); }
+  private room() { const g = this.g, G = this.giants; G.length = 0; if (!g.body.flyer && !g.body.afoot) { G.push(this.beast); const L = this.shark; if (L.id && !L.posed) G.push({ id: L.id, pos: L.pos }); } g.chase.giant = computeGiantCameraPullback(g.body.pos, G); }
   /** Just before drawing. */
   prepare() { if (this.swarm?.count) this.swarm.draw(this.g.reef.cam.position); }
 

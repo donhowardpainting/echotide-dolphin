@@ -12,8 +12,8 @@ export interface EraDef {
 
 export const ERAS: Record<EraId, EraDef> = {
   'modern-ocean': {
-    id: 'modern-ocean', name: 'Modern Ocean & Coast', short: 'Ocean', time: 'Today', blurb: 'Five coasts, eighteen forms, star to atom', world: 'ocean', lead: 'dolphin',
-    forms: ['dolphin', 'whale', 'orca', 'shark', 'manta', 'turtle', 'fish', 'crab', 'octopus', 'squid', 'giant-squid', 'bird', 'butterfly', 'dragonfly', 'star', 'planet', 'micro', 'atom'],
+    id: 'modern-ocean', name: 'Modern Ocean & Coast', short: 'Ocean', time: 'Today', blurb: 'Five coasts, twenty-five forms, star to atom', world: 'ocean', lead: 'dolphin',
+    forms: ['dolphin', 'whale', 'orca', 'shark', 'manta', 'turtle', 'fish', 'crab', 'octopus', 'squid', 'giant-squid', 'bird', 'butterfly', 'dragonfly', 'urchin', 'sea-lion', 'sardine', 'chicken', 'human', 'jellyfish', 'frog', 'star', 'planet', 'micro', 'atom'],
     swatch: 'linear-gradient(#8fd8e8 0 30%, #1fb6c1 48%, #0b4b64)',
   },
   savanna: {

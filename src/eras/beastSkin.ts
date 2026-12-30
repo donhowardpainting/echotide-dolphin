@@ -85,7 +85,7 @@ const FRAG = `vec3 o = vO / uFrame.x, base = vCol.rgb; float kind = vCol.a, fr =
   emis += uStudio * pow(max(1. - nv, 1e-5), 2.4) * (.35 + .65 * smoothstep(-.3, .6, N.y)) + uStudio.zyx * .55 * pow(max(abs(1. - nv), 1e-5), 2.) * smoothstep(.0, .8, -N.x);
   ${AURA}`;
 
-export interface BeastSkin extends Skin { size: number; /** How loose hair is lagging: sideways, up, back, and on end. */ sway: Vector4 }
+export interface BeastSkin extends Omit<Skin, 'camo' | 'worn'> { size: number; /** How loose hair is lagging: sideways, up, back, and on end. */ sway: Vector4 }
 let born = 0;
 const EYE_AT = new Vector3();
 export function beastSkin(g: BufferGeometry, bones: Bones, unit: number, look: CoatLook, setting: Setting): BeastSkin {

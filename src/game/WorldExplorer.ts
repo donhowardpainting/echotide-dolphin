@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { depthOf, moodAt, zoneAt, DEEPEST } from '../core/depthZones';
 import { Discoveries, DISCOVERIES, discovery, inRegion, type Discovery } from '../core/discoveries';
 import { HOLLOW } from '../fungi/fungi';
-import { isInsect } from '../core/forms';
+import { LOCAL } from '../worlds/Reef';
 import { G, setClimate, turnSun } from '../core/globals';
 import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
 import { bearing, BORDER, CENTRE, compassOf, HOME_REGION, REGION_IDS, REGIONS, RegionStreamer, WorldSave, type Compass, type Quality, type RegionId } from '../core/regions';
@@ -59,7 +59,7 @@ export class WorldExplorer {
     const R = this.g.reef, r = REGIONS[id]; if (this.seas.active === id) return; this.beacon.clear(); this.pinged = null; this.step_ = 99; R.rings.clear(); R.pulses.clear(); const C = this.crossing, { region, basin } = C.take(id), old = this.seas.swap(region), spent = R.wander(region, r.climate, r.absent, basin); C.retire(old, spent, !C.swapping); this.apply(); this.g.hud.root.classList.toggle('abroad', this.abroad); this.g.dirty = 3;
   }
   private enter(id: RegionId) {
-    const g = this.g, b = g.body, was = this.here; if (id === was) return; this.snap(); g.quest.hunt.dismiss(); if (id !== HOME_REGION) { g.quest.wild.reset(); g.quest.wild['views'].get(g.reef.scene)?.items.step(0, 0, b.pos, () => true, false); if (b.form === 'crab' || isInsect(b.form)) { const d = g.reef.find('dolphin', b.pos); g.prev = g.prevForm = null; g.inhabit(d); g.form = 'dolphin'; g.reef.eco.handover(b, d); } } g.target = null; this.load(id); this.hush = 3; this.visit(id);
+    const g = this.g, b = g.body, was = this.here; if (id === was) return; this.snap(); g.quest.hunt.dismiss(); if (id !== HOME_REGION) { g.quest.wild.reset(); g.quest.wild['views'].get(g.reef.scene)?.items.step(0, 0, b.pos, () => true, false); if (LOCAL.has(b.form) || b.afoot) { const d = g.reef.find('dolphin', b.pos); g.prev = g.prevForm = null; g.inhabit(d); g.form = 'dolphin'; g.reef.eco.handover(b, d); } } g.target = null; this.load(id); this.hush = 3; this.visit(id);
   }
   private visit(id: RegionId) { if (this.save.visit(id) && !this.g.staging && id !== HOME_REGION) this.g.journal.add(200); }
   /** Back to the home reef at once, wherever you were. */

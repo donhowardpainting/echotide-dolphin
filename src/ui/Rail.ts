@@ -9,7 +9,7 @@ const CHEVRON = svg('<path d="m14 7-5 5 5 5"/>'), PLUS = svg('<path d="M12 5v14M
 /** Below this, or under a thumb, the rail folds into one button and opens as a drawer. */
 const ROOMY = { w: 769, h: 560 };
 /** Names short enough for the slim rail. */
-const SHORT: Partial<Record<FormId, string>> = { planet: 'Planet', whale: 'Whale', orca: 'Orca', shark: 'Shark', micro: 'Plankton', crab: 'Crab', fish: 'Fish', manta: 'Manta', turtle: 'Turtle', bird: 'Seabird', butterfly: 'Butterfly', dragonfly: 'Dragonfly' };
+const SHORT: Partial<Record<FormId, string>> = { planet: 'Planet', whale: 'Whale', orca: 'Orca', shark: 'Shark', micro: 'Plankton', crab: 'Crab', fish: 'Fish', manta: 'Manta', turtle: 'Turtle', bird: 'Seabird', butterfly: 'Butterfly', dragonfly: 'Dragonfly', urchin: 'Urchin', 'sea-lion': 'Sea Lion', sardine: 'Sardine', human: 'Diver', jellyfish: 'Jelly' };
 
 /**
  * One rail for every scale and every body, largest at the top. It holds the seven rungs of the ladder, everyone who lives in this time

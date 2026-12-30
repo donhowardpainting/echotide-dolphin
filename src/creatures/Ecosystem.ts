@@ -2,7 +2,8 @@ import { Vector3 } from 'three';
 import { CUSTOM, isInsect, type OceanForm } from '../core/forms';
 import { clamp, rng, type Rng } from '../core/math';
 import type { Terrain } from '../worlds/Terrain';
-import type { Creature, Env } from './Creature';
+import { NEWCOMERS, type Creature, type Env } from './Creature';
+import { footOf } from '../animals/Locomotion';
 import type { AIState } from './Mind';
 import { OPEN, type Guard } from './Guard';
 import { PodDefense } from './PodDefense';
@@ -36,7 +37,7 @@ const BITES: Partial<Record<OceanForm, Partial<Record<OceanForm, number>>>> = {
 const MOUTHFUL: Partial<Record<OceanForm, number>> = { shark: 3, orca: 5, 'giant-squid': 3, custom: 2, dolphin: 1, squid: 1 };
 /** How close a hunter may come before a shy animal bolts, even if it is not being chased. */
 const SHY: Partial<Record<OceanForm, number>> = { octopus: 5.5, crab: 3.6 };
-const LABEL: Record<Quarry, string> = { whale: 'humpback', dolphin: 'dolphin', crab: 'crab', manta: 'manta', turtle: 'sea turtle', fish: 'reef fish', orca: 'orca', shark: 'shark', bird: 'seabird', butterfly: 'butterfly', dragonfly: 'dragonfly', octopus: 'octopus', squid: 'squid', 'giant-squid': 'giant squid', custom: 'newcomer', ball: 'mackerel' };
+const LABEL: Record<Quarry, string> = { whale: 'humpback', dolphin: 'dolphin', crab: 'crab', manta: 'manta', turtle: 'sea turtle', fish: 'reef fish', orca: 'orca', shark: 'shark', bird: 'seabird', butterfly: 'butterfly', dragonfly: 'dragonfly', octopus: 'octopus', squid: 'squid', 'giant-squid': 'giant squid', urchin: 'sea urchin', 'sea-lion': 'sea lion', sardine: 'sardine', chicken: 'chicken', human: 'free diver', jellyfish: 'moon jelly', frog: 'frog', custom: 'newcomer', ball: 'mackerel' };
 const Label = (q: Quarry) => LABEL[q][0].toUpperCase() + LABEL[q].slice(1), a = (n: string) => (n === 'mackerel' ? 'a mackerel' : `${/^[aeiou]/.test(n) ? 'an' : 'a'} ${n}`);
 /** What a hit costs the player, as a share of stamina. */
 const HURT: Partial<Record<OceanForm, number>> = { orca: 0.2, shark: 0.15, 'giant-squid': 0.24, whale: 0.3, dolphin: 0.1 };
@@ -73,11 +74,11 @@ export class Ecosystem {
 
   reset() {
     this.rnd = rng(this.seed ^ 0xec0); this.event = null; this.log.length = 0; this.seen.clear(); this.told.clear(); this.hit.clear(); this.now = this.tick = this.spooked = 0; this.gap = 11; this.hunts = { started: 0, caught: 0, escaped: 0 }; this.strikes = this.hits = this.eaten = 0; this.pod.stop(); this.ring.stop(); this.event = null; this.log.length = 0; this.told.clear(); this.crowd = 0; this.truce = 6; this.homes.clear(); this.flock.clear(); this.settleApart();
-    for (const c of this.home.creatures) { c.mind.reset(8 + this.rnd() * 34); this.homes.set(c, c.anchor.clone()); }
+    for (const c of this.home.creatures) { c.mind.reset(8 + (c.form in NEWCOMERS ? (c.id * 11) % 34 : this.rnd() * 34)); this.homes.set(c, c.anchor.clone()); }
   }
   /** At their true sizes some of the big ones would begin inside each other: ease any such pair apart, and their homes with them. A pod keeps its own formation. */
   private settleApart() {
-    const loose = this.home.creatures.filter((c) => !c.flyer && c.form !== 'crab' && c.form !== 'octopus' && c.form !== 'fish' && c.form !== 'custom'), flat = new Vector3();
+    const loose = this.home.creatures.filter((c) => !c.flyer && c.form !== 'crab' && c.form !== 'octopus' && c.form !== 'fish' && c.form !== 'custom' && !(c.form in NEWCOMERS)), flat = new Vector3();
     for (let pass = 0; pass < 4; pass++) for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) { const a = loose[i], b = loose[j]; if (a.podId && a.podId === b.podId) continue; const need = computeSpawnSpacing(a.form, b.form), d = a.pos.distanceTo(b.pos); if (d >= need) continue; flat.subVectors(a.pos, b.pos).setY(0); if (flat.lengthSq() < 1e-4) flat.set(1, 0, 0); flat.normalize().multiplyScalar((need - d) * 0.5); a.pos.add(flat); a.anchor.add(flat); b.pos.sub(flat); b.anchor.sub(flat); }
   }
   /** The player moves from one body to another: neither keeps an old grudge. */
@@ -176,7 +177,7 @@ export class Ecosystem {
   take(v: Creature, mine = false) { if (v.player || (v.yours && !mine)) return; v.yours = false; v.follow = null; v.away = 14 + this.rnd() * 10; v.mind.rest(); v.skin.mesh.visible = false; }
   comeBack(c: Creature) {
     c.away = 0; c.vigor = 1; if (!c.player) { // someone new moves in, at whichever home of its kind is furthest from the hunter
-      let far = -1; const P = this.player?.pos; if (P) for (const [k, h] of this.homes) { if (k.form !== c.form) continue; const d = Math.hypot(h.x - P.x, h.z - P.z); if (d > far) { far = d; c.anchor.copy(h); } } const y = c.form === 'crab' ? this.home.groundAt(c.anchor.x, c.anchor.z) + 0.034 : c.depth; const an = c.id * 2.4, x = c.anchor.x + Math.cos(an) * c.orbit, z = c.anchor.z + Math.sin(an) * c.orbit; c.place(x, c.form === 'crab' || c.form === 'octopus' ? this.home.groundAt(x, z) + (c.form === 'crab' ? 0.034 : 0.3) : Math.max(y, this.home.ter.height(x, z) + c.m.clear * c.scale + 0.5), z, 0); } c.skin.mesh.visible = true; }
+      let far = -1; const P = this.player?.pos; if (P) for (const [k, h] of this.homes) { if (k.form !== c.form) continue; const d = Math.hypot(h.x - P.x, h.z - P.z); if (d > far) { far = d; c.anchor.copy(h); } } const y = c.form === 'crab' ? this.home.groundAt(c.anchor.x, c.anchor.z) + 0.034 : c.depth; const an = c.id * 2.4, x = c.anchor.x + Math.cos(an) * c.orbit, z = c.anchor.z + Math.sin(an) * c.orbit, foot = c.gait === 'foot' || c.form === 'frog' ? footOf(c)!.h * c.unitScale : 0; c.place(x, foot ? this.home.groundAt(x, z) + foot : c.form === 'crab' || c.form === 'octopus' ? this.home.groundAt(x, z) + (c.form === 'crab' ? 0.034 : 0.3) : Math.max(y, this.home.ter.height(x, z) + c.m.clear * c.scale + 0.5), z, 0); } c.skin.mesh.visible = true; }
 
   // ------------------------------------------------------------ being hunted
   /** A glance round for anything dangerous. */

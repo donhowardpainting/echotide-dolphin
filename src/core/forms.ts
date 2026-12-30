@@ -5,7 +5,7 @@ export type RungId = 'star' | 'planet' | 'whale' | 'dolphin' | 'crab' | 'micro' 
 export type EraWorldId = 'savanna' | 'cretaceous';
 export type WorldId = 'star' | 'planet' | 'ocean' | 'micro' | 'atom' | EraWorldId;
 /** Every body that shares the living world of sea, sky and shore. `custom` is whatever was last built in the Creature Lab. */
-export type OceanForm = 'whale' | 'dolphin' | 'crab' | 'manta' | 'turtle' | 'fish' | 'orca' | 'shark' | 'bird' | 'butterfly' | 'dragonfly' | 'octopus' | 'squid' | 'giant-squid' | 'custom';
+export type OceanForm = 'whale' | 'dolphin' | 'crab' | 'manta' | 'turtle' | 'fish' | 'orca' | 'shark' | 'bird' | 'butterfly' | 'dragonfly' | 'octopus' | 'squid' | 'giant-squid' | 'urchin' | 'sea-lion' | 'sardine' | 'chicken' | 'human' | 'jellyfish' | 'frog' | 'custom';
 /** Bodies that live in the other eras. */
 export type EraForm = 'lion' | 'bat' | 'trex' | 'velociraptor' | 'pteranodon' | 'mosasaurus';
 export type FormId = 'star' | 'planet' | 'micro' | 'atom' | OceanForm | EraForm;
@@ -21,7 +21,7 @@ export const FORMS: Record<FormId, FormDef> = {
   planet:  { name: 'Ocean Planet',  metres: 1.27e7, scale: '12,700 km',      world: 'planet', rung: 'planet',  ability: 'Tidal pulse', move: 'spin',    in: 'whale',   out: 'star' },
   whale:   { name: 'Humpback Whale', ...real('whale'), world: 'ocean',  rung: 'whale',   ability: 'Whale song',  move: 'swim',    in: 'dolphin', out: 'planet' },
   dolphin: { name: 'Dolphin',       ...real('dolphin'), world: 'ocean',  rung: 'dolphin', ability: 'Sonar',       move: 'swim',    in: 'crab',    out: 'whale' },
-  crab:    { name: 'Reef Crab',     ...real('crab'), world: 'ocean',  rung: 'crab',    ability: 'Claw snap',   move: 'scuttle', in: 'micro',   out: 'dolphin' },
+  crab:    { name: 'Blue Crab',     ...real('crab'), world: 'ocean',  rung: 'crab',    ability: 'Claw snap',   move: 'scuttle or swim', in: 'micro',   out: 'dolphin' },
   micro:   { name: 'Plankton Cell', metres: 1e-4,   scale: '100 µm',         world: 'micro',  rung: 'micro',   ability: 'Bio-pulse',   move: 'glide',   in: 'atom',    out: 'crab' },
   atom:    { name: 'Atom',          metres: 3e-10,  scale: '0.3 nm',         world: 'atom',   rung: 'atom',    ability: 'Magnetic pull', move: 'orbit',   in: null,      out: 'micro' },
   manta:   { name: 'Manta Ray',     ...real('manta'), world: 'ocean',  rung: 'dolphin', ability: 'Barrel sweep', move: 'glide',  in: 'dolphin', out: 'whale' },
@@ -35,6 +35,13 @@ export const FORMS: Record<FormId, FormDef> = {
   octopus:   { name: 'Octopus',     ...real('octopus'), world: 'ocean',  rung: 'dolphin', ability: 'Ink cloud',   move: 'crawl',   in: 'crab',    out: 'dolphin' },
   squid:     { name: 'Squid',       ...real('squid'), world: 'ocean',  rung: 'dolphin', ability: 'Colour flash', move: 'jet',    in: 'crab',    out: 'dolphin' },
   'giant-squid': { name: 'Giant Squid', ...real('giant-squid'), world: 'ocean',  rung: 'whale',   ability: 'Jet burst',   move: 'jet',     in: 'dolphin', out: 'whale' },
+  urchin:     { name: 'Sea Urchin',     ...real('urchin'), world: 'ocean', rung: 'crab',    ability: 'Spine guard', move: 'creep',          in: 'micro', out: 'dolphin' },
+  'sea-lion': { name: 'Sea Lion',       ...real('sea-lion'), world: 'ocean', rung: 'dolphin', ability: 'Bark and roll', move: 'swim or haul out', in: 'crab', out: 'whale' },
+  sardine:    { name: 'Silver Sardine', ...real('sardine'), world: 'ocean', rung: 'crab',   ability: 'Bait ball',   move: 'dart',           in: 'crab',  out: 'dolphin' },
+  chicken:    { name: 'Chicken',        ...real('chicken'), world: 'ocean', rung: 'crab',   ability: 'Short flutter', move: 'strut',        in: 'micro', out: 'dolphin' },
+  human:      { name: 'Free Diver',     ...real('human'), world: 'ocean',  rung: 'dolphin', ability: 'Free-dive glide', move: 'swim',       in: 'crab',  out: 'whale' },
+  jellyfish:  { name: 'Moon Jellyfish', ...real('jellyfish'), world: 'ocean', rung: 'crab', ability: 'Living light', move: 'pulse and drift', in: 'micro', out: 'dolphin' },
+  frog:       { name: 'Frog',           ...real('frog'), world: 'ocean',   rung: 'crab',    ability: 'Tongue flick', move: 'hop or swim',   in: 'micro', out: 'dolphin' },
   lion:         { name: 'Lion',          metres: 2.5,  scale: '2.5 m',          world: 'savanna',    rung: 'dolphin', ability: 'Roar',         move: 'prowl', in: 'micro', out: 'planet' },
   bat:          { name: 'Bat',           metres: 0.35, scale: '35 cm wingspan', world: 'savanna',    rung: 'crab',    ability: 'Echolocation', move: 'fly',   in: 'micro', out: 'planet' },
   trex:         { name: 'T-Rex',         metres: 12,   scale: '12 m',           world: 'cretaceous', rung: 'whale',   ability: 'Ground roar',  move: 'stride', in: 'micro', out: 'planet' },
