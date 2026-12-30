@@ -77,8 +77,8 @@ export class Trail {
   constructor(k: Kit, readonly cap: number, readonly reach: number) {
     const g = new BufferGeometry(); this.p = new BufferAttribute(new Float32Array(cap * 3), 3).setUsage(DynamicDrawUsage) as BufferAttribute; this.b = new BufferAttribute(new Float32Array(cap * 4).fill(-1e3), 4).setUsage(DynamicDrawUsage) as BufferAttribute; g.setAttribute('position', this.p); g.setAttribute('aB', this.b);
     this.points = new Points(g, k.mat('trail', () => new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: G.uTime, uPx: G.uPx },
-      vertexShader: `attribute vec4 aB; uniform float uTime, uPx; varying float k, h, soft; void main(){ float age = uTime - aB.x, t = age / ${LIFE.toFixed(1)}, sd = aB.z; vec3 c = (modelMatrix * vec4(position, 1.)).xyz; c += vec3(sin(sd * 40. + age * 1.7), .6 * sin(sd * 70. + age * 1.3) + .25, cos(sd * 55. + age * 1.5)) * (.10 + .22 * age) * (.3 + sd); soft = step(.86, sd); vec4 v = viewMatrix * vec4(c, 1.); float d = max(-v.z, .05), z = mix(.055 + .10 * aB.w, 1.5 + 1.3 * aB.w, soft);
-        k = aB.y * exp(-d * .018) * smoothstep(.25, 1.2, d) * smoothstep(0., .03, t) * pow(max(1. - t, 0.), 1.7) * mix(.65 + .75 * pow(.5 + .5 * sin(uTime * (7. + 9. * sd) + sd * 90.), 2.), .15, soft); h = sd; gl_Position = age < 0. || t > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * v; gl_PointSize = clamp(z * uPx / d, 1.5, mix(34., 170., soft)); }`,
+      vertexShader: `attribute vec4 aB; uniform float uTime, uPx; varying float k, h, soft; void main(){ float age = uTime - aB.x, t = age / ${LIFE.toFixed(1)}, sd = aB.z; vec3 c = (modelMatrix * vec4(position, 1.)).xyz; c += vec3(sin(sd * 40. + age * 1.7), .6 * sin(sd * 70. + age * 1.3) + .25, cos(sd * 55. + age * 1.5)) * (.10 + .22 * age) * (.3 + sd); soft = step(.86, sd); vec4 v = viewMatrix * vec4(c, 1.); float d = max(-v.z, .05), z = mix(.045 + .11 * aB.w * aB.w, 1.3 + 1.5 * aB.w, soft);
+        k = aB.y * exp(-d * .018) * smoothstep(.25, 1.2, d) * smoothstep(0., .03, t) * pow(max(1. - t, 0.), 1.7) * mix(.65 + .75 * pow(.5 + .5 * sin(uTime * (7. + 9. * sd) + sd * 90.), 2.), .26, soft); h = sd; gl_Position = age < 0. || t > 1. ? vec4(2., 2., 2., 1.) : projectionMatrix * v; gl_PointSize = clamp(z * uPx / d, 1.5, mix(34., 170., soft)); }`,
       fragmentShader: 'varying float k, h, soft; void main(){ float r = length(gl_PointCoord * 2. - 1.); if (r > 1.) discard; vec3 c = mix(vec3(.04, .42, 1.75), vec3(.16, 1.25, 1.65), fract(h * 7.)); gl_FragColor = vec4(k * mix(c * pow(1. - r, 2.2) * 1.5 + vec3(.55, .95, 1.) * smoothstep(.34, .0, r), c * pow(1. - r, 2.), soft), 1.); }' }))); this.points.frustumCulled = false; this.points.renderOrder = 23; k.root.add(this.points);
   }
   /** Stir the water at a place, measured from the root. */
@@ -87,8 +87,8 @@ export class Trail {
   }
   /** One swimmer, for one step. `f` is where its nose points, `size` how long it is. */
   swim(dt: number, p: Vector3, f: Vector3, size: number, speed: number, share: number, origin: Vector3, R: Rng) {
-    const go = Math.min(1, speed / 9), n = (14 + this.cap * 0.34 * go) * share * dt; let owe: number; if (share === 1) { this.owed += n; owe = Math.floor(this.owed); this.owed -= owe; } else { this.wake += n; owe = Math.floor(this.wake); this.wake -= owe; }
-    for (; owe > 0; owe--) { const t = R() ** 0.7 * 0.62 - 0.3, a = R() * TAU, r = size * (0.06 + 0.13 * R()) * (0.5 + go), s = -t * size - R() * speed * dt; this.stir(p.x - origin.x + f.x * s + Math.cos(a) * r, p.y - origin.y + f.y * s + Math.sin(a) * r * 0.7, p.z - origin.z + f.z * s + Math.sin(a) * r, 0.35 + 0.65 * go, R); }
+    const go = Math.min(1, speed / 9), n = this.cap * (0.10 + 0.27 * go) * share * dt; let owe: number; if (share === 1) { this.owed += n; owe = Math.floor(this.owed); this.owed -= owe; } else { this.wake += n; owe = Math.floor(this.wake); this.wake -= owe; }
+    for (; owe > 0; owe--) { const t = R() ** 0.7 * 0.62 - 0.3, a = R() * TAU, r = size * (0.06 + 0.13 * R()) * (0.5 + go), s = -t * size - R() * speed * dt; this.stir(p.x - origin.x + f.x * s + Math.cos(a) * r, p.y - origin.y + f.y * s + Math.sin(a) * r * 0.7, p.z - origin.z + f.z * s + Math.sin(a) * r, 0.55 + 0.6 * go, R); }
   }
   /** Still glowing. */ get live() { return G.uTime.value - this.last < LIFE; }
 }

@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 type Snap = Record<string, any>;
 const SHOTS = process.env.SHOTS_FUNGI ?? '/workspace/shots/echotide-fungi';
 const DESKTOP = { width: 1280, height: 720 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 640, height: 400 };
-const TOTAL = 28, HOLLOW = ['prototaxites', 'glowing-mycena', 'ghost-fungus', 'fly-agaric', 'giant-puffball', 'birds-nest', 'veiled-lady', 'devils-fingers', 'wood-wide-web', 'slime-mold', 'armillaria'], MARINE = ['mangrove-fungi', 'whale-fall-fungi'];
+const TOTAL = 36, HOLLOW = ['prototaxites', 'glowing-mycena', 'ghost-fungus', 'fly-agaric', 'giant-puffball', 'birds-nest', 'veiled-lady', 'devils-fingers', 'wood-wide-web', 'slime-mold', 'armillaria'], MARINE = ['mangrove-fungi', 'whale-fall-fungi'];
 
 let errors: string[];
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' || /THREE|shader|WebGL: INVALID/i.test(m.text())) errors.push(m.text().slice(0, 400)); }); });

@@ -28,7 +28,7 @@ export function shapeAway(id: RegionId, u: number, v: number, o: Ground) {
   if (id === 'great-barrier-reef') { const du = u - CAY.u, dv = v - CAY.v, d = Math.hypot(du, dv) * (1 + 0.16 * noise2(du * 0.07 + 3, dv * 0.07)); if (d < 40) { const e = Math.max(0, d - 5), y = 0.95 - 0.36 * e - 0.0125 * e * e + 0.12 * noise2(u * 0.3, v * 0.3); if (y > o.y) { o.y = y; o.rock = 0; } } return; }
   if (id !== 'arctic' || v > -16 || u < -6) return; const n = noise2(u * 0.09, v * 0.09 + 4), f = noise2(u * 0.23 + 2, v * 0.23);
   for (const [a, b, top, r] of SEAMOUNTS) { const du = u - a, dv = v - b, d = Math.hypot(du, dv) / r + 0.13 * n + 0.05 * f, k = 1 - smooth(0.06, 1, d); if (k > 0) { /* ribs run down from the summit */ const rib = 0.09 * Math.sin(Math.atan2(dv, du) * 7 + a) * 4 * k * (1 - k); o.y = lerp(o.y, top, Math.min(1, Math.max(0, k + rib))) + 1.2 * f * k; o.rock = Math.max(o.rock, smooth(0.02, 0.2, k)); } }
-  const w = Math.abs(u - riftU(v)) + 2.2 * n, k = smooth(12.5, 5.5, w) * smooth(-20, -34, v); if (k > 0) { o.y = lerp(o.y, -57 + 0.8 * n + 0.3 * f, k); o.rock = Math.max(o.rock, k * 0.8); }
+  const w = Math.abs(u - riftU(v)) + 2.2 * n, k = smooth(16, 8.5, w) * smooth(-20, -34, v); if (k > 0) { o.y = lerp(o.y, -57 + 0.8 * n + 0.3 * f, k); o.rock = Math.max(o.rock, k * 0.8); }
 }
 
 /** The rock roof over the cenote, turned round the middle of it: how far out, and how high above the sea. From the foot of the wall inward along the underside, up through the mouth, and out over the top. */
@@ -42,3 +42,5 @@ export function walls(x: number, y: number, z: number, wide: number): { x: numbe
 }
 /** How far the old cave floors stand out from the wall of the hole, metres. */
 export const ledge = (y: number) => 2.3 * Math.exp(-(((y + 20) / 1.1) ** 2)) + 1.8 * Math.exp(-(((y + 31.5) / 1) ** 2)) + 1.1 * Math.exp(-(((y + 41) / 1.3) ** 2));
+/** Bare ground abroad, where nothing is to be planted: the sand of the cay, and rock too new for anything to live on. */
+export const bare = (id: RegionId, u: number, v: number) => (id === 'great-barrier-reef' ? Math.hypot(u - CAY.u, v - CAY.v) < 23 : id === 'arctic' && v < -26 && Math.abs(u - riftU(v)) < 18);

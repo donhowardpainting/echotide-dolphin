@@ -13,7 +13,7 @@ const BLUE = 'mix(vec3(.05, .40, 1.7), vec3(.14, 1.15, 1.5), s.z)';
 /** Single cells adrift through a round bay `r` across and from `lo` to `hi`: most of them dark until something comes by. */
 function plankton(k: Kit, n: number, r: number, lo: number, hi: number, x = 0, z = 0) {
   specks(k, 'plankton', n, () => { const a = k.R() * TAU, d = Math.sqrt(k.R()) * r; const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, low = Math.max(lo, k.h(px, pz) + 0.15); return [px, low + (Math.max(low + 0.1, hi) - low) * k.R(), pz]; }, { size: 0.085, fade: 0.03, cap: 26, colour: BLUE,
-    move: `c += vec3(sin(uTime * .23 + s.x * 40.), .4 * sin(uTime * .31 + s.y * 30.), cos(uTime * .19 + s.z * 50.)) * .9; ${STIRRED} float tw = pow(.5 + .5 * sin(uTime * (.5 + s.y) + s.x * 50.), 6.); c += normalize(c - uWho.xyz + vec3(1e-3)) * go * .5; k = step(c.y, -.05) * (.10 + .75 * tw + 3.2 * go); z *= 1. + 1.4 * go;` });
+    move: `c += vec3(sin(uTime * .23 + s.x * 40.), .4 * sin(uTime * .31 + s.y * 30.), cos(uTime * .19 + s.z * 50.)) * .9; ${STIRRED} float tw = pow(.5 + .5 * sin(uTime * (.5 + s.y) + s.x * 50.), 6.); c += normalize(c - uWho.xyz + vec3(1e-3)) * go * .5; k = step(c.y, -.05) * (.20 + 1.3 * tw + 3.6 * go); z *= 1. + 1.2 * go;` });
 }
 
 /** A palm or a mangrove: `y` of the roots' spread is what tells them apart. */
@@ -30,7 +30,7 @@ function palm() {
 
 export const BAY_FRAMES: Frames = {
   'mosquito-bay'(s) {
-    const at: Spot[] = [], top = s.d.depth; for (let i = 0; i < 46; i++) { const a = (i / 46) * TAU + (s.R() - 0.5) * 0.08, off = Math.atan2(Math.sin(a - BAY.way), Math.cos(a - BAY.way)); if (Math.abs(off) < 0.5) continue; const r = BAY.r - 1.2 + s.R() * 3, x = Math.cos(a) * r, z = Math.sin(a) * r, y = s.h(x, z), k = 1.0 + s.R() * 0.6; if (y - top < -1.6) continue; at.push({ x, y: Math.max(y, top - 0.9), z, s: [k, k * (0.9 + s.R() * 0.4), k], yaw: s.R() * TAU, col: C(['#ffffff', '#dfffd0', '#fff0c0'][i % 3]) }); }
+    const at: Spot[] = [], top = s.d.depth; for (let i = 0; i < 46; i++) { const a = (i / 46) * TAU + (s.R() - 0.5) * 0.08, off = Math.atan2(Math.sin(a - BAY.way), Math.cos(a - BAY.way)); if (Math.abs(off) < 0.5) continue; const r = BAY.r - 3.6 + s.R() * 3.6, x = Math.cos(a) * r, z = Math.sin(a) * r, y = s.h(x, z), k = 1.0 + s.R() * 0.6; if (y - top < -2.6) continue; at.push({ x, y: y + 0.35, z, s: [k, k * (0.9 + s.R() * 0.4), k], yaw: s.R() * TAU, col: C(['#ffffff', '#dfffd0', '#fff0c0'][i % 3]) }); }
     s.tuned.push(new LodField(s.solid, mangrove(13, 6, 3, 9), mangrove(7, 3, 1, 4), s.mat('mangroves', () => solid({ side: DoubleSide, frag: TREE })), at, { near: 26, far: 120 })); for (const p of at) if (Math.hypot(p.x, p.z) < BAY.r) s.post([[p.x, p.y - 2, p.z], [p.x, p.y + 1, p.z]], 0.9);
   },
   'maldives-sea-of-stars'(s) {
@@ -41,7 +41,7 @@ export const BAY_FRAMES: Frames = {
 
 export const GLOW_DETAILS: Details = {
   *'mosquito-bay'(k) {
-    const q = k.q; k.trail = new Trail(k, trailCap(q), 25); yield; plankton(k, Math.round(2600 * q), BAY.r + 2, -4, k.depth - 0.15); yield;
+    const q = k.q; k.trail = new Trail(k, trailCap(q), 25); yield; plankton(k, Math.round(4200 * q), BAY.r + 2, -4, k.depth - 0.15); yield;
     /* comb jellies live in the bay too, and flash when they are touched */ jellies(k, Array.from({ length: 9 }, () => { const a = k.R() * TAU, r = 4 + k.R() * 12; return [Math.cos(a) * r, -1.6 + k.R() * 3, Math.sin(a) * r] as V3; }), [0.16, 0.34], ['#38c8ff', '#5affd8', '#6a9cff']); yield;
     /* silversides, each a streak of light */ herd(k, fishGeo(0.7), k.mat('bay fish', () => solid({ noShadow: true, side: DoubleSide, ...shoal('vec3(10. * sin(t), .5 * sin(t * 2.3), 9. * cos(t))', 11), frag: 'alb = vec3(.10, .16, .20); gloss = .7; emis = mix(vec3(.02, .35, 1.3), vec3(.10, 1., 1.4), vPart.y) * (.10 + .8 * smoothstep(.45, 1., vPart.y) + .5 * pow(1. - abs(dot(N, V)), 2.)); if (vPart.x > 1.5) emis = vec3(0.);' })), Array.from({ length: Math.round(110 * q) }, () => ({ p: [(k.R() - 0.5) * 5, -1.6 + (k.R() - 0.5) * 2, (k.R() - 0.5) * 5] as V3, s: 0.3 + k.R() * 0.22 }))); yield;
     keep(k, 'moonbeams', shafts([[-4, -3, 2], [5, 2, 2.6], [-8, 6, 1.7], [1, 9, 2.1]].map(([x, z, r]) => ({ p: new Vector3(x, k.depth - 0.4, z), r, tall: 8 })), '#5C9CFF', 0.16));
@@ -51,7 +51,7 @@ export const GLOW_DETAILS: Details = {
     /* along the edge of the sand, where the surf breaks: found by walking out from the middle of the cay until it gets wet */
     const edge: number[] = []; for (let i = 0; i < 180; i++) { const a = (i / 180) * TAU; let r = 2; while (r < 34 && k.h(Math.cos(a) * r, cz + Math.sin(a) * r) > top - 0.12) r += 0.25; edge.push(r); } yield;
     const shore = (i: number): V3 => { /* most of it where it is seen from */ const a = i % 5 ? TAU * (0.25 + (k.R() - 0.5) * 0.56) : k.R() * TAU, r = edge[Math.floor((((a / TAU) % 1) + 1) % 1 * 180) % 180] - 1.4 + k.R() ** 1.7 * 15, x = Math.cos(a) * r, z = cz + Math.sin(a) * r, g = k.h(x, z); return [x, g + 0.05 + 0.12 * k.R(), z]; };
-    specks(k, 'shore stars', Math.round(5200 * q), shore, { size: 0.1, fade: 0.02, cap: 30, colour: BLUE, move: `float dp = max(-o.y, 0.); ${STIRRED} float wave = pow(.5 + .5 * sin(uTime * .95 + dp * 1.5 + 1.1 * texture2D(uNoise, o.xz * .03).r * 6.), 5.), tw = pow(.5 + .5 * sin(uTime * (1. + 3. * s.y) + s.x * 60.), 4.); c.y += wave * .35 * s.z; k = (.16 + .5 * tw + 1.9 * wave * (.35 + tw)) * exp(-dp * .11) + 3. * go; z *= .8 + .9 * wave;` }); yield;
+    specks(k, 'shore stars', Math.round(8000 * q), shore, { size: 0.12, fade: 0.016, cap: 34, colour: BLUE, move: `float dp = max(-o.y, 0.); ${STIRRED} float wave = pow(.5 + .5 * sin(uTime * .95 + dp * 1.5 + 1.1 * texture2D(uNoise, o.xz * .03).r * 6.), 5.), tw = pow(.5 + .5 * sin(uTime * (1. + 3. * s.y) + s.x * 60.), 4.); c.y += wave * .35 * s.z; k = (.35 + .8 * tw + 3.4 * wave * (.35 + tw)) * exp(-dp * .08) + 3. * go; z *= .8 + .9 * wave;` }); yield;
     plankton(k, Math.round(2400 * q), 24, -9, top - 0.15, 0, 4); yield;
     jellies(k, Array.from({ length: 8 }, () => { const a = k.R() * Math.PI, r = 6 + k.R() * 13; return [Math.cos(a) * r, -1.5 - k.R() * 5, 1 + Math.sin(a) * r] as V3; }), [0.3, 0.6], ['#6ab8ff', '#8affea', '#a89cff']);
   },

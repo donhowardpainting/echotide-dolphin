@@ -3,7 +3,7 @@ uniform float uTime, uEnergy; uniform vec3 uSun, uSunW;
 uniform sampler2D uNoise, uCaustic, uShadow; uniform mat4 uShadowM;
 uniform vec4 uPulse[4], uPulseC[4], uBlob[10], uLandK, uMood; uniform vec3 uSky[4], uAbsorb, uLand[3]; uniform float uCloud;
 #define HAS_SEA
-/* What the other scales are doing: [bio, night, abyss, storm], [ember, ice, tropic, aurora], [moon, quake, flash]. All zero on an ordinary day. */
+/* What the other scales are doing: [bio, night, abyss, storm], [ember, ice, tropic, aurora], [moon, quake, flash, how much of the living light is plankton: blue, and in the water, not on the rock]. All zero on an ordinary day. */
 uniform vec4 uWild[3], uSonar, uSwell; uniform float uSonarK;
 
 /* Weather, ash, ice, night and the aurora, laid over whatever sky this place has. */
@@ -62,7 +62,7 @@ vec3 waterCol(vec3 d, float depth){
   c *= mix(1.08, .46, deep) * (1. + uEnergy * .16); vec4 a = uWild[0], b = uWild[1]; if (dot(a, vec4(1.)) + dot(b, vec4(1.)) + uWild[2].z < .002) return c;
   /* Colder and greener under ice, warmer in bloom, brown with ash, and by night lit from within. */
   c = mix(c, dot(c, vec3(.3, .5, .2)) * vec3(.62, 1.12, 1.30), b.y * .72); c = mix(c, c * vec3(.80, 1.24, 1.08) + vec3(.02, .07, .05) * up, b.z * .75); c = mix(c, c * vec3(.52, .58, .58) + vec3(.004, .010, .012), a.w * .85); c = mix(c, c * vec3(.62, .42, .34) + vec3(.10, .022, .004) * up, b.x * .7);
-  c *= mix(vec3(1.), vec3(.055, .12, .34), max(a.y, b.w * .5)); if (a.x > .003) { float n = texture(uNoise, d.xz * .7 + d.y * .4 + uTime * .006).r; c += mix(vec3(.004, .070, .110), vec3(.055, .012, .120), smoothstep(.42, .62, n)) * a.x * (.45 + .75 * up); }
+  c *= mix(vec3(1.), vec3(.055, .12, .34), max(a.y, b.w * .5)); if (a.x > .003) { float n = texture(uNoise, d.xz * .7 + d.y * .4 + uTime * .006).r; c += mix(vec3(.004, .070, .110), mix(vec3(.055, .012, .120), vec3(.003, .035, .150), uWild[2].w), smoothstep(.42, .62, n)) * a.x * (.45 + .75 * up); }
   c += vec3(.010, .13, .09) * b.w * smoothstep(.45, 1., up) * (.7 + .5 * sin(uTime * .5 + d.x * 5.)); return (c + vec3(.10, .14, .18) * uWild[2].z * up) * mix(1., .006, a.z);
 }
 vec3 submerge(vec3 col, vec3 wp){
@@ -126,7 +126,7 @@ vec3 light(vec3 alb, vec3 N, vec3 V, vec3 wp, float gloss, float sss, float sh, 
     c *= wildLight(wp);
     if (uWild[0].x > .003 && wp.y < .2) { /* every living surface with a light of its own: coral, weed, rock and the backs of animals */
       float n = texture(uNoise, wp.xz * .19 + wp.y * .11).r, v = texture(uNoise, wp.xz * .83 + wp.y * .61 + uTime * .010).g, hue = texture(uNoise, wp.zx * .057 + .3).r, sat = max(alb.r, max(alb.g, alb.b)) - min(alb.r, min(alb.g, alb.b)); vec3 neon = mix(mix(vec3(.05, .95, 1.10), vec3(.20, 1.20, .42), smoothstep(.50, .58, hue)), vec3(1.05, .16, .92), smoothstep(.50, .42, hue));
-      c += neon * uWild[0].x * mix(.45, 1., step(.9, COAT)) * (smoothstep(.62, .84, v) * (.30 + 1.5 * sat) + sat * .85 * smoothstep(.40, .62, n) + sss * .16 + .55 * smoothstep(.55, .72, n) * pow(max(1. - max(dot(N, V), 0.), 1e-5), 2.)) * (.72 + .28 * sin(uTime * 1.3 + n * 21.)) * exp(-depth * .012); }
+      neon = mix(neon, vec3(.012, .17, .66), uWild[2].w); c += neon * uWild[0].x * mix(.45, 1., step(.9, COAT)) * (smoothstep(.62, .84, v) * (.30 + 1.5 * sat) + sat * .85 * smoothstep(.40, .62, n) + sss * .16 + .55 * smoothstep(.55, .72, n) * pow(max(1. - max(dot(N, V), 0.), 1e-5), 2.)) * (.72 + .28 * sin(uTime * 1.3 + n * 21.)) * exp(-depth * .012); }
     c += sonarLit(wp, N, V, alb);
   }
   for (int i = 0; i < 4; i++) { vec4 p = uPulse[i]; if (p.w < 0.) continue; float d = distance(wp, p.xyz) - p.w, w = .10 * p.w + .14; float b = exp(-d * d / (w * w)) + .16 * smoothstep(0., -w * 5., d) * smoothstep(-w * 22., -w * 3., d); c += uPulseC[i].rgb * uPulseC[i].a * b * (.22 + alb * .8) * (.45 + .55 * max(dot(N, normalize(p.xyz - wp)), 0.)); }

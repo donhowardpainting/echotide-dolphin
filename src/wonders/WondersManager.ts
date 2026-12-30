@@ -53,12 +53,14 @@ export class WondersManager {
     const end = performance.now() + ms, here = this.here(); for (const l of [...this.live.values()]) if (l.site.region !== here || this.metres(l.site) > l.site.reach + SLACK) this.drop(l);
     for (const s of SITES) if (this.wanted(s) && !this.live.has(s.key) && this.metres(s) < s.reach) this.begin(s);
     const g = this.g, next = [...this.live.values()].filter((l) => l.state !== 'ready' || l.hidden.length).sort((a, b) => this.metres(a.site) - this.metres(b.site))[0]; if (!next) return;
-    if (next.state === 'building') { do { const t = performance.now(), done = next.work.next().done; this.longest = Math.max(this.longest, performance.now() - t); this.veil(next); if (done) { next.state = 'compiling'; this.ready(next); this.compile(next); this.built++; break; } } while (performance.now() < end); return; }
+    if (next.state === 'building') { do { const t = performance.now(), done = next.work.next().done; this.longest = Math.max(this.longest, performance.now() - t); this.veil(next); if (done) { next.state = 'compiling'; this.ready(next); next.work = this.compile(next); this.built++; break; } } while (performance.now() < end); return; }
+    if (next.state === 'compiling') { if (next.work.next().done) next.state = 'ready'; return; }
     if (next.state === 'ready') { /* one more each frame: sending a shape to the card takes time too */ next.hidden.shift()!.visible = true; g.dirty = 3; }
   }
-  private compile(l: Live) {
-    const g = this.g, was = g.r.getRenderTarget(), root = l.kit.root, vis = l.hidden.map((o) => o.visible); for (const o of l.hidden) o.visible = true; let wait: Promise<unknown>; g.r.setRenderTarget(g.post.rtA); try { wait = g.r.compileAsync(root, g.reef.cam, g.reef.scene); } finally { g.r.setRenderTarget(was); l.hidden.forEach((o, i) => { o.visible = vis[i]; }); }
-    const go = () => { if (this.live.get(l.site.key) === l && l.state === 'compiling') l.state = 'ready'; }; void wait.then(go, go);
+  /** Side by side in the driver where it can say when it is done; where it cannot, one to a frame, and then a few frames for it to finish. */
+  private *compile(l: Live): Generator<void> {
+    const g = this.g, aside = !!g.r.getContext().getExtension('KHR_parallel_shader_compile'), waits: Promise<unknown>[] = []; for (const o of [...l.hidden]) { const was = g.r.getRenderTarget(); o.visible = true; g.r.setRenderTarget(g.post.rtA); try { if (aside) waits.push(g.r.compileAsync(o, g.reef.cam, g.reef.scene)); else g.r.compile(o, g.reef.cam, g.reef.scene); } finally { g.r.setRenderTarget(was); o.visible = false; } yield; }
+    if (!aside) { for (let i = 0; i < 4; i++) yield; return; } let done = false; const end = () => { done = true; }; void Promise.all(waits).then(end, end); while (!done) yield;
   }
   /** Everything near, whole, now: for when you are put down in front of it with no way there to build it on. */
   rush() { this.work(0); for (const l of [...this.live.values()]) { while (l.state === 'building') { const done = l.work.next().done; this.veil(l); if (done) { l.state = 'ready'; this.ready(l); this.built++; } } l.state = 'ready'; for (const o of l.hidden) o.visible = true; l.hidden.length = 0; } this.g.dirty = 3; }

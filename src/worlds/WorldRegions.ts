@@ -1,7 +1,7 @@
 import { DoubleSide, Group, Material, Mesh, Vector3 } from 'three';
 import { inRegion } from '../core/discoveries';
 import { noise2, rng, smooth, TAU, type Rng } from '../core/math';
-import { homeRoof } from '../wonders/ground';
+import { bare, homeRoof } from '../wonders/ground';
 import { CENTRE, type RegionId, type RegionScene } from '../core/regions';
 import { Geo } from '../creatures/Geo';
 import { sponge, type Arch, type Dome } from './Flora';
@@ -47,7 +47,7 @@ interface Land { R: Rng; q: number; h: (x: number, z: number) => number; root: G
 type Pick2 = (u: number, v: number, y: number) => boolean;
 /** Places to put things: `n` spots in a disc, on the ground, wherever `ok` allows. The order is random, so any first part of the list is spread evenly. */
 function spread(l: Land, id: RegionId, n: number, far: number, ok: Pick2, size: () => [number, number, number], cols?: string[], sink = 0.1, lean = 0): Spot[] {
-  const o: Spot[] = [], pads = inRegion(id), c = cols?.map(C), want = Math.round(n * (0.4 + 0.6 * l.q)); for (let i = 0; i < want * 14 && o.length < want; i++) { const a = l.R() * TAU, r = Math.sqrt(l.R()) * far, u = Math.cos(a) * r, v = Math.sin(a) * r; if (pads.some((p) => p.pad && Math.hypot(u - p.at[0], v - p.at[1]) < p.pad * 0.8)) continue; const x = CENTRE.x + u, z = CENTRE.z + v, y = l.h(x, z); if (!ok(u, v, y)) continue; const s = size(); o.push({ x, y: y - s[1] * sink, z, s, yaw: l.R() * TAU, lean: lean ? [(l.R() - 0.5) * lean, (l.R() - 0.5) * lean] : undefined, col: c?.[Math.floor(l.R() * c.length)] }); } return o;
+  const o: Spot[] = [], pads = inRegion(id), c = cols?.map(C), want = Math.round(n * (0.4 + 0.6 * l.q)); for (let i = 0; i < want * 14 && o.length < want; i++) { const a = l.R() * TAU, r = Math.sqrt(l.R()) * far, u = Math.cos(a) * r, v = Math.sin(a) * r; if (bare(id, u, v) || pads.some((p) => p.pad && Math.hypot(u - p.at[0], v - p.at[1]) < p.pad * 0.8)) continue; const x = CENTRE.x + u, z = CENTRE.z + v, y = l.h(x, z); if (!ok(u, v, y)) continue; const s = size(); o.push({ x, y: y - s[1] * sink, z, s, yaw: l.R() * TAU, lean: lean ? [(l.R() - 0.5) * lean, (l.R() - 0.5) * lean] : undefined, col: c?.[Math.floor(l.R() * c.length)] }); } return o;
 }
 const even = (R: Rng, a: number, b: number, flat = 1, p = 2): (() => [number, number, number]) => () => { const s = a + (b - a) * R() ** p; return [s * (0.8 + R() * 0.4), s * flat * (0.8 + R() * 0.4), s * (0.8 + R() * 0.4)]; };
 /** Boulders: solid enough to bump into once they are bigger than a dolphin. */
