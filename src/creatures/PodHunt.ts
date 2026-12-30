@@ -34,7 +34,7 @@ export class PodHunt {
     const q = this.at; this.spin = Math.atan2(by.pos.z - q.z, by.pos.x - q.x); for (const c of party) { c.mind.rest(); E.setState(c, 'stalking'); c.act = 1; }
     E.say(`Orca pod fanning out around the ${this.name}`, 'hunt', q, false, 'Pod'); return true;
   }
-  stop(text?: string, kind: 'escape' | 'strike' = 'escape') { const at = this.active && (this.ball || this.prey) ? this.at.clone() : null; for (const c of this.party) { c.mind.rest(); c.mind.hunger = 40 + c.id % 7 * 6; } if (this.ball && this.eco.home.school.herd) this.eco.home.school.herd.t = 0; this.party = []; this.prey = this.striker = this.lead = null; this.ball = false; if (text) this.eco.say(text, kind, at, false, 'Pod'); }
+  stop(text?: string, kind: 'escape' | 'strike' = 'escape') { const at = this.active && (this.ball || this.prey) ? this.at.clone() : null; if (text) this.eco.say(text, kind, at, false, 'Pod'); /* while the hunt is still on */ for (const c of this.party) { c.mind.rest(); c.mind.hunger = 40 + c.id % 7 * 6; } if (this.ball && this.eco.home.school.herd) this.eco.home.school.herd.t = 0; this.party = []; this.prey = this.striker = this.lead = null; this.ball = false; }
 
   step(dt: number, player: Creature | null) {
     if (!this.active) return; const E = this.eco, S = E.home.school; this.t += dt; this.wait -= dt; this.party = this.party.filter((c) => c.away <= 0 && !c.player);

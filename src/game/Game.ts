@@ -459,6 +459,8 @@ export class Game {
   auditPixels() { this.render(); this.dirty = 2; return this.post.audit(); }
   private renderLab() { world.bind('none'); const P = this.post; P.noShafts(); this.lab.studio.render(this.r, P.rtA, innerWidth, innerHeight); P.compose({ on: false, cx: 0.5, cy: 0.5, p: 0, inner: 'ocean' }, { exposure: 1.05, bloom: 0.34, wet: 0, rush: 0 }); }
 
+  /** On the narrowest phones, the part of the screen the frame may use: abroad, under the name of the sea and over the minimap; at home, where the goal has that row, between the minimap and the depth. Goes with the last rules in minimap.css. */
+  private gap(W: number, H: number) { if (W > 359 || H <= 480) return null; return this.earth.abroad ? { l: 16, r: W - 114, t: 162, b: Math.min(237, H - 342) } : { l: H < 740 ? 120 : 132, r: W - 114, t: 240, b: H > 760 ? H - 479 : H - 342 }; }
   private reticle(dt: number): Reticle | null {
     if (this.busy) return null; const W = innerWidth, H = innerHeight, v = new Vector3(), sc = (p: Vector3, cam: PerspectiveCamera) => { v.copy(p).project(cam); return v.z < 1 ? { x: (v.x * 0.5 + 0.5) * W, y: (0.5 - v.y * 0.5) * H } : null; };
     if (this.form === 'star') { const o = this.star.planetPos, c = this.star.cam.position, d = o.clone().sub(c), L = d.length(), b = c.dot(d) / L, hid = b < 0 && L > -b && c.lengthSq() - b * b < 1; const q = sc(o, this.star.cam); return q && !hid && q.x > 40 && q.x < Math.min(W - 40, (this.hud.rail.box?.left ?? 1e9) - 130) && q.y > 90 && q.y < H - 130 ? { ...q, r: clamp((0.17 / L / Math.tan(this.star.orbit.fov * 0.00873)) * H * 0.5, 24, 120), label: 'Dive to Ocean Planet', key: 'Z', touch: 'Ocean Planet', kind: 'dive' } : null; }
@@ -469,6 +471,7 @@ export class Game {
     // The frame glides between candidates and then rides along with the one it caught.
     const r = this.pxRadius(t) + 8, x0 = clamp(q.x, 60, W - 60), low = Math.max(84, this.quest.floor + Math.min(r, 60)), y = clamp(q.y, low, Math.max(low, H - (!touch || (H <= 480 && x0 < W * 0.55) ? Math.max(110, this.hud.floor) : H > 480 ? 392 + Math.min(r, 90) : 250))), edge = over(y, r), x = Math.max(60, Math.min(x0, (edge ?? 1e9) - r));
     /* On a phone the label stays above the thumbs. */ if (a.id < 0) { a.x = x; a.y = y; a.r = r; } const k = a.id === t.id ? 26 : 13; if (a.id !== t.id && Math.hypot(a.x - x, a.y - y) < 24) a.id = t.id; if (a.id < 0) a.id = t.id; a.x = damp(a.x, x, k, dt); a.y = damp(a.y, y, k, dt); a.r = damp(a.r, r, 14, dt);
+    const gap = touch && !this.quest.floor ? this.gap(W, H) : null; if (gap) { const r = Math.min(a.r, (gap.r - gap.l) / 2, (gap.b - gap.t) / 2), out = r < 14; return { x: out ? -99 : clamp(a.x, gap.l + r, gap.r - r), y: out ? -99 : clamp(a.y, gap.t + r, gap.b - r), r: Math.max(1, r), label: n, key: 'E', touch: `Become ${n}`, kind: 'become', dist: `${d.toFixed(d < 3 ? 1 : 0)} m` }; }
     return { x: a.x, y: a.y, r: a.r, label: touch ? n : `Become ${n}`, key: 'E', touch: `Become ${n}`, kind: 'become', edge, dist: `${d.toFixed(d < 3 ? 1 : 0)} m` };
   }
   private beacons(): BeaconPoint[] | null {

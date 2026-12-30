@@ -81,10 +81,17 @@ export class Ecosystem {
     for (let pass = 0; pass < 4; pass++) for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) { const a = loose[i], b = loose[j]; if (a.podId && a.podId === b.podId) continue; const need = computeSpawnSpacing(a.form, b.form), d = a.pos.distanceTo(b.pos); if (d >= need) continue; flat.subVectors(a.pos, b.pos).setY(0); if (flat.lengthSq() < 1e-4) flat.set(1, 0, 0); flat.normalize().multiplyScalar((need - d) * 0.5); a.pos.add(flat); a.anchor.add(flat); b.pos.sub(flat); b.anchor.sub(flat); }
   }
   /** The player moves from one body to another: neither keeps an old grudge. */
-  handover(from: Creature, to: Creature) { from.mind.rest(); to.mind.rest(); to.vigor = 1; this.hit.clear(); if (this.pod.active && (this.pod.foe === from || to.podId)) this.pod.stop(); if (this.ring.active && (to.podId || from.podId || this.ring.prey === to)) this.ring.stop(); this.crowd = 0; for (const c of this.home.creatures) if (c.mind.foe === from || c.mind.foe === to) c.mind.rest(); }
+  handover(from: Creature, to: Creature) { from.mind.rest(); to.mind.rest(); to.vigor = 1; this.hit.clear(); if (this.pod.active && (this.pod.foe === from || to.podId)) this.pod.stop(); if (this.ring.active && (to.podId || from.podId || this.ring.prey === to)) this.ring.stop(); this.crowd = 0; for (const c of this.home.creatures) if (c.mind.foe === from || c.mind.foe === to) c.mind.rest(); this.hush(to); }
+
+  /** A hunt with the great pod is on; set by the game. The reef's own pod hunt is `ring`. */ greatHunt = () => false;
+  /** Pod lines are for a pod hunt. The one exception is a pod's defence, which a player with teeth is part of. */
+  private podNews(kind: WildEvent['kind'], player = this.player) { return this.ring.active || this.greatHunt() || (kind === 'defense' && !!player && isHunter(player.form)); }
+  /** Take down a pod line that has outlived its hunt. */
+  private hush(player = this.player) { if (this.event?.tag === 'Pod' && !this.podNews(this.event.kind, player)) this.event = null; }
 
   say(text: string, kind: WildEvent['kind'], at: Vector3 | null, hold = false, tag: FeedTag = tagFor(kind)) {
-    if (at && this.player && at.distanceTo(this.player.pos) > EARSHOT) return; const e = { text, kind, tag, age: 0, hold }, stale = tag !== 'Feed' && this.now - (this.told.get(text) ?? -99) < 7;
+    if (at && this.player && at.distanceTo(this.player.pos) > EARSHOT) return; if (tag === 'Pod' && !this.podNews(kind)) { this.log.push(text); if (this.log.length > 24) this.log.shift(); return; } // on record, but not shown
+    const e = { text, kind, tag, age: 0, hold }, stale = tag !== 'Feed' && this.now - (this.told.get(text) ?? -99) < 7;
     if (!stale) this.onSay(e); if (stale && !hold) return; this.told.set(text, this.now); if (!hold && (this.event?.hold || (this.event?.tag === 'Feed' && tag !== 'Feed' && this.event.age < 2))) return;
     this.event = e; this.log.push(text); if (this.log.length > 24) this.log.shift();
   }
@@ -115,7 +122,7 @@ export class Ecosystem {
           if (m.hunger < 0 && this.gap < 0 && this.rnd() < dt * 0.3 && this.mayHunt(c)) this.choose(c);
       }
     }
-    this.trespass(dt, player); this.pod.step(dt, player); this.ring.step(dt, player); this.herd(player); if (this.flock.size) this.disperse(dt);
+    this.trespass(dt, player); this.pod.step(dt, player); this.ring.step(dt, player); this.herd(player); if (this.flock.size) this.disperse(dt); this.hush();
   }
 
   // ------------------------------------------------------------ hunting
