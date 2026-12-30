@@ -79,6 +79,20 @@ test('fungi in the sea, the codex section, the counts, and all of it kept', asyn
   await codex(); await page.reload(); await ready(page); expect((await world(page)).discoveredCount).toBe(n); await codex(); await page.locator('[data-entry="slime-mold"] [data-swim]').click(); await api(page, 'resume'); await inside(page, true); const s = await stats(page); expect(s.slime, 'solved before, solved still').toMatchObject({ solved: true, gate: true }); expect(s.network.revealed.length).toBe(2); expect(s.found).toBe(n - MARINE.length);
 });
 
+/** The list scrolls, so a card may start below the fold; once scrolled to, all of it has to be on show. */
+test('every codex card can be read whole, down to its button', async ({ page }) => {
+  await page.setViewportSize(DESKTOP); await frozen(page); await fungi(page, 'goto', 'wood-wide-web'); await step(page, 3); await api(page, 'openWorldMap', 'codex');
+  for (const size of [DESKTOP, PHONE, SMALL]) for (const filter of ['fungus', 'all']) {
+    await page.setViewportSize(size); await page.locator(`[data-filter=${filter}]`).click(); await expect(page.locator('[data-entry]')).toHaveCount(filter === 'all' ? TOTAL : HOLLOW.length + MARINE.length);
+    const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-entry]')].filter((li) => {
+      li.scrollIntoView({ block: 'nearest' }); const c = li.getBoundingClientRect(); let top = 0, bottom = innerHeight;
+      for (let e = li.parentElement; e; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible') { const r = e.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); }
+      return !li.querySelector('button') || c.top < top - 1 || c.bottom > bottom + 1 || [...li.querySelectorAll('b, small, p, button')].some((x) => x.getBoundingClientRect().bottom > c.bottom + 1);
+    }).map((li) => li.dataset.entry));
+    expect(cut, `cut off at ${size.width}x${size.height}, ${filter}`).toEqual([]);
+  }
+});
+
 test('tidy on a desktop and on a phone, with thumbs', async ({ browser, page, baseURL }) => {
   await page.setViewportSize(DESKTOP); await frozen(page); await fungi(page, 'enter'); await step(page, 5); await frames(page); await page.waitForTimeout(3400); await tidy(page, ['#hollow-goal', '#hollow-pulse', '#hollow-oat', '#hollow-leave', '#region-pill', '#menu-btn']); await fungi(page, 'goto', 'ghost-fungus'); await step(page, 3); await frames(page); await tidy(page, ['#discovery-toast', '#hollow-goal']);
   const c = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, deviceScaleFactor: 2, baseURL }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 400)); });

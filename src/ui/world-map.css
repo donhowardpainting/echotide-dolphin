@@ -40,3 +40,7 @@
 @media (max-width: 860px) { .wm-pin:not(.here, .chosen) .nm { display: none; } }
 @media (prefers-reduced-motion: reduce) { .wm-flow path, .wm-pin.here .halo { animation: none; } }
 /* a chosen filter stays lit under the pointer */ .wm-filters button[aria-pressed=true]:hover { background: var(--sol); }
+/* The codex scrolls: a bar that can be seen, and a fade over the row at the fold. The fade has its own space after the last card, so it never covers that one. */
+.wm-codex ul { scrollbar-color: rgba(191, 246, 255, .6) rgba(191, 246, 255, .1); } .wm-codex ul::after { content: ''; grid-column: 1 / -1; position: sticky; bottom: -4px; z-index: 1; height: 44px; margin-top: -8px; background: linear-gradient(transparent, #061d2d); pointer-events: none; }
+/* Too short for a whole card in a list of its own: the sheet scrolls instead. */
+@media (max-height: 559px) { .wmap[data-tab=codex] .wm-codex { height: auto; } .wm-codex ul { flex: none; overflow: visible; } .wm-codex ul::after { content: none; } }
