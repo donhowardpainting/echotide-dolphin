@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { depthOf, moodAt, zoneAt, DEEPEST } from '../core/depthZones';
 import { Discoveries, DISCOVERIES, discovery, inRegion, type Discovery } from '../core/discoveries';
+import { HOLLOW } from '../fungi/fungi';
 import { isInsect } from '../core/forms';
 import { G, setClimate } from '../core/globals';
 import { clamp, damp, lerp, smooth } from '../core/math';
@@ -58,12 +59,12 @@ export class WorldExplorer {
   }
   private visit(id: RegionId) { if (this.save.visit(id) && !this.g.staging && id !== HOME_REGION) this.g.journal.add(200); }
   /** Back to the home reef at once, wherever you were. */
-  home() { if (!this.abroad) return; this.enter(HOME_REGION); this.fade = 1; const g = this.g; g.spawn(g.body); g.snapCam(); }
+  home() { this.g.fungi?.quit(); if (!this.abroad) return; this.enter(HOME_REGION); this.fade = 1; const g = this.g; g.spawn(g.body); g.snapCam(); }
   /** Forget what is under way, for a fresh start. The save is kept. */ reset() { clearTimeout(this.going); this.moving = false; this.veil.classList.remove('on'); this.home(); this.beacon.clear(); this.pinged = null; this.hud.clear(); this.hush = 0; }
   /** Out of sight for a moment, while something is changed. */
-  private behind(color: string, f: () => void) { const g = this.g; this.moving = true; this.veil.style.setProperty('--wc', color); this.veil.classList.add('on'); clearTimeout(this.going); this.going = window.setTimeout(() => { try { if (this.sea && !g.busy) f(); } finally { this.moving = false; g.clock.reset(); g.dirty = 3; requestAnimationFrame(() => requestAnimationFrame(() => this.veil.classList.remove('on'))); } }, 220); }
+  behind(color: string, f: () => void, done?: () => void) { const g = this.g; this.moving = true; this.veil.style.setProperty('--wc', color); this.veil.classList.add('on'); clearTimeout(this.going); this.going = window.setTimeout(() => { try { if (this.sea && !g.busy) f(); } finally { this.moving = false; done?.(); g.clock.reset(); g.dirty = 3; requestAnimationFrame(() => requestAnimationFrame(() => this.veil.classList.remove('on'))); } }, 220); }
   /** Do this in the sea, going there first if need be. */
-  private afloat(f: () => void) { const g = this.g; g.hold = false; if (g.busy) { g.queue(() => this.afloat(f)); return; } if (!this.sea) { if (g.eras.here) g.goEra('modern-ocean'); else g.goForm(g.body.form); g.queue(() => this.afloat(f)); return; } f(); }
+  afloat(f: () => void) { const g = this.g; g.fungi.quit(); g.hold = false; if (g.busy) { g.queue(() => this.afloat(f)); return; } if (!this.sea) { if (g.eras.here) g.goEra('modern-ocean'); else g.goForm(g.body.form); g.queue(() => this.afloat(f)); return; } f(); }
   /** Fast travel: behind a wash of that sea's colour, to the place it is best seen from. */
   travel(id: RegionId) { this.afloat(() => { this.g.audio.shift(true, 0.8); this.behind(REGIONS[id].color, () => this.arrive(id)); }); }
   /** The same without the journey. */
@@ -81,7 +82,7 @@ export class WorldExplorer {
   }
   private edge() { if (this.hush > 0 || this.moving || this.g.busy || this.g.staging || this.g.hold) return; const p = this.g.body.pos, u = p.x - CENTRE.x, v = p.z - CENTRE.z; if (this.abroad ? Math.hypot(u, v) > BORDER : afar(p.x, p.z) > EDGE_HOME) this.cross(compassOf(u, v)); }
   /** Swim to a landmark from the codex: to where it is best seen. */
-  swim(id: string) { const d = discovery(id); if (d) this.afloat(() => { this.g.audio.shift(true, 0.8); this.behind(REGIONS[d.region].color, () => { this.face(d, d.view[1]); this.announce(); }); }); }
+  swim(id: string) { if (id === HOLLOW.id || discovery(id)?.hollow) { this.g.fungi.visit(id); return; } const d = discovery(id); if (d) this.afloat(() => { this.g.audio.shift(true, 0.8); this.behind(REGIONS[d.region].color, () => { this.face(d, d.view[1]); this.announce(); }); }); }
   /** Stand this far off a landmark, looking at it. */
   face(d: Discovery, metres: number) {
     const [x, y, z] = this.heart(d), a = d.view[0]; if (this.here !== d.region) { if (d.region === HOME_REGION && this.g.country.id !== 'bahamas') this.g.enter('bahamas'); this.enter(d.region); } this.fade = 1; const px = x + Math.sin(a) * metres, pz = z - Math.cos(a) * metres; this.put(px, y + (d.view[2] ?? 0.6), pz, Math.atan2(Math.sin(a), -Math.cos(a))); const b = this.g.body; b.pitch = clamp(Math.atan2(y - b.pos.y, metres), -0.5, 0.5); this.arrived(); b.speed = 0; this.g.snapCam();
@@ -118,8 +119,8 @@ export class WorldExplorer {
   /** Once a frame, by the clock on the wall. */
   frame(dt: number) {
     const g = this.g, n = this.log.of(this.here); this.pace(dt); if (this.pinged && this.hud.hearing) this.hud.sonar(this.readout(this.pinged), 0); this.map.state(this.here, this.save.quality, this.note);
-    this.hud.frame({ on: this.sea && !g.busy, name: this.place, short: this.abroad || g.country.id === 'bahamas' ? this.region.short : g.country.name, color: this.region.color, found: n.total ? this.log.count : 0, total: this.log.total, depth: depthOf(g.body.pos.y), paused: g.sheet });
-    this.mini.show(settings.minimap && this.sea && !g.busy && !g.quest.photo.open); if (g.sheet || !this.mini.shown) return; if (this.survey(Math.max(5, Math.min(60, dt * 250)))) this.mini.frame(dt, () => this.model()); else this.mini.blank();
+    this.hud.frame({ on: this.sea && !g.busy, name: this.place, short: this.abroad || g.country.id === 'bahamas' ? this.region.short : g.country.name, color: this.region.color, found: n.total ? this.log.count : 0, total: this.log.total, depth: depthOf(g.body.pos.y), paused: g.sheet, ...g.fungi.label });
+    this.mini.show(settings.minimap && this.sea && !g.busy && !g.fungi.inside && !g.quest.photo.open); if (g.sheet || !this.mini.shown) return; if (this.survey(Math.max(5, Math.min(60, dt * 250)))) this.mini.frame(dt, () => this.model()); else this.mini.blank();
   }
 
   // ------------------------------------------------------------ the minimap

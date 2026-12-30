@@ -108,7 +108,9 @@ Use abilities at all seven scales, less than a minute apart, for the full resona
 
 **Depth** (`src/core/depthZones.ts`). Sunlit to 20 m, Twilight to 55 m, Midnight to 110 m, Abyssal Trench below. Fog, light and living glow follow your depth all the way down; the Mariana Trench is the only sea deep enough for all four.
 
-**Discoveries** (`src/core/discoveries.ts`, `src/worlds/landmarks.ts`). Fifteen ruins, fossils, wrecks and wonders, found by swimming within 14 to 18 m. Once found, the codex tells its story and can take you back. Kept with the seas you have visited and the graphics choice in `localStorage` (`echotide.world.v1`).
+**Discoveries** (`src/core/discoveries.ts`, `src/worlds/landmarks.ts`). Fifteen ruins, fossils, wrecks and wonders, found by swimming within 14 to 18 m, and thirteen fungi and slime molds. Once found, the codex tells its story and can take you back. Kept with the seas you have visited and the graphics choice in `localStorage` (`echotide.world.v1`).
+
+**Mycelium Hollow** (`src/fungi/`). A cave of giant fungi under the island. Fly into the glowing mushroom ring in the meadow, swim into the green light under the mangroves, or press Enter on the World Map's Caribbean card; `X` or the light at its mouth takes you back. Touch a node and a pulse crosses the wood wide web and wakes what was asleep. Drop oats (`F`) to lead a living slime mold (`Physarum.ts`, a real agent simulation on a small texture) round the light to all five cups, and it opens the grotto. Mushrooms chime, spring and puff spores. Two more fungi are in the sea: in the mangrove roots, and on a whale fall in the Mariana Trench.
 
 **Graphics**. High, Medium and Low set resolution, scenery density and drawing distance. Auto steps down when the frame rate stays under 45.
 
