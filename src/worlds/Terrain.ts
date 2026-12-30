@@ -37,16 +37,23 @@ function carve(x: number, z: number, o: { y: number; rock: number }) {
 }
 
 const { N, CELL, X: OX, Z: OZ } = GRID;
+/** While a crossing is under way the current stops leaning swimmers back toward the middle. */
+export const TIDE = { open: false };
+type Heights = Float32Array<ArrayBuffer>;
+/** One seabed, ready to be drawn and walked on. */
+export interface Bed { h: Heights; rk: Heights; g: BufferGeometry; tex: DataTexture }
+const NEAR = new Vector3();
+const heightTex = () => { const t = new DataTexture(new Uint16Array(N * N), N, N, RedFormat, HalfFloatType); t.minFilter = t.magFilter = LinearFilter; return t; };
 /** Height field sampled exactly as it is drawn, so a 12 cm crab's feet touch the triangles. */
 export class Terrain {
-  readonly mesh: Mesh; private h = new Float32Array(N * N); private rk = new Float32Array(N * N); private h0: Float32Array; private rk0: Float32Array; private g = new BufferGeometry(); readonly tex: DataTexture;
+  readonly mesh: Mesh; private h: Heights = new Float32Array(N * N); private rk: Heights = new Float32Array(N * N); private h0: Heights; private rk0: Heights; private g = new BufferGeometry(); tex: DataTexture; /** The home reef's own, kept while you are away. */ private readonly home: Bed;
   constructor() {
     const pos = new Float32Array(N * N * 3), idx = new Uint32Array((N - 1) * (N - 1) * 6);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, x = OX + i * CELL, z = OZ + j * CELL, s = shape(x, z); this.h[k] = s.y; this.rk[k] = s.rock; pos[k * 3] = x; pos[k * 3 + 1] = s.y; pos[k * 3 + 2] = z; }
     this.h0 = this.h.slice(); this.rk0 = this.rk.slice();
     let q = 0; for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i, b = a + 1, c = a + N, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
     const g = this.g; g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N * N * 3), 3)); g.setAttribute('aRock', new BufferAttribute(this.rk, 1)); g.setAttribute('uv', new BufferAttribute(new Float32Array(N * N * 2), 2)); g.setIndex(new BufferAttribute(idx, 1)); this.normals(0, 0, N - 1, N - 1);
-    this.tex = new DataTexture(new Uint16Array(N * N), N, N, RedFormat, HalfFloatType); this.tex.minFilter = this.tex.magFilter = LinearFilter; G.uHeight.value = this.tex; this.upload();
+    this.tex = heightTex(); G.uHeight.value = this.tex; this.upload(); this.home = { h: this.h, rk: this.rk, g, tex: this.tex };
     this.mesh = new Mesh(g, seaMaterial({
       vhead: 'attribute float aRock; varying float vRock;', local: 'vRock = aRock;', uniforms: LAMPS, fhead: LAMP_GLSL + `varying float vRock; vec4 tri(vec3 w, float k, float o){ return texture(uNoise, vW.xz * k + o) * w.y + texture(uNoise, vW.zy * k + o) * w.x + texture(uNoise, vW.xy * k + o) * w.z; }`,
       frag: `vec2 q = vW.xz; float dist = distance(vW, cameraPosition); vec4 n1 = texture(uNoise, q * .043), n2 = texture(uNoise, q * .21), n3 = texture(uNoise, q * 1.3), n4 = texture(uNoise, q * 5.7);
@@ -88,14 +95,21 @@ export class Terrain {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, s = islandHeight(c, OX + i * CELL, OZ + j * CELL, this.h0[k]); this.h[k] = s ? s.y : this.h0[k]; this.rk[k] = s ? this.rk0[k] * smooth(-3, -7, s.y) : this.rk0[k]; p.setY(k, this.h[k]); }
     p.needsUpdate = r.needsUpdate = true; this.normals(i0 - 1, j0 - 1, i1 + 1, j1 + 1); this.upload();
   }
-  /** Lay down another region's seabed whole, or (null) put the home reef and its coast back exactly as they were. */
-  reshape(f: GroundFn | null, c: Country) {
-    const p = this.g.attributes.position; for (let k = 0; k < N * N; k++) { if (f) { const o = f(OX + (k % N) * CELL, OZ + Math.floor(k / N) * CELL); this.h[k] = o.y; this.rk[k] = o.rock; } else { this.h[k] = this.h0[k]; this.rk[k] = this.rk0[k]; } p.setY(k, this.h[k]); }
-    this.normals(0, 0, N - 1, N - 1); if (!f) { this.sculpt(c); return; } p.needsUpdate = this.g.attributes.aRock.needsUpdate = true; this.upload();
+  /** Work out another region's seabed beside the one in use, a row at a time. */
+  *dredge(f: GroundFn): Generator<void, Bed> {
+    const h = new Float32Array(N * N), rk = new Float32Array(N * N), pos = new Float32Array(N * N * 3), nor = new Float32Array(N * N * 3), tex = heightTex(), d = tex.image.data as unknown as Uint16Array;
+    for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const k = j * N + i, x = OX + i * CELL, z = OZ + j * CELL, o = f(x, z); h[k] = o.y; rk[k] = o.rock; pos[k * 3] = x; pos[k * 3 + 1] = o.y; pos[k * 3 + 2] = z; d[k] = DataUtils.toHalfFloat(o.y); } yield; }
+    for (let j = 0; j < N; j++) { const up = Math.max(j - 1, 0) * N, dn = Math.min(j + 1, N - 1) * N, at = j * N; for (let i = 0; i < N; i++) { NEAR.set(h[at + Math.max(i - 1, 0)] - h[at + Math.min(i + 1, N - 1)], CELL * 2, h[up + i] - h[dn + i]).normalize().toArray(nor, (at + i) * 3); } if (j % 8 === 7) yield; }
+    const g = new BufferGeometry(), H = this.home.g; g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('aRock', new BufferAttribute(rk, 1)); g.setAttribute('uv', H.attributes.uv); g.setIndex(H.index); tex.needsUpdate = true; return { h, rk, g, tex };
   }
+  /** Put a seabed in place of this one, at once; null is the home reef's. */
+  lay(b: Bed | null) { const o = b ?? this.home; this.h = o.h; this.rk = o.rk; this.g = this.mesh.geometry = o.g; this.tex = o.tex; G.uHeight.value = o.tex; }
+  /** Give a seabed back. What it shares with the home reef stays. */
+  static fill(b: Bed) { b.g.setIndex(null); b.g.deleteAttribute('uv'); b.g.dispose(); b.tex.dispose(); }
   /** Water surface over this ground, with waves shoaling toward the beach. */
   surf(x: number, z: number, t: number) { return waveHeight(x, z, t) * shoal(-this.height(x, z)); }
   slope(x: number, z: number, o: Vector3, e = CELL) { return o.set(this.height(x + e, z) - this.height(x - e, z), 0, this.height(x, z + e) - this.height(x, z - e)).multiplyScalar(0.5 / e); }
+  /** Height of the home reef, wherever you are. */ homeHeight(x: number, z: number) { const h = this.h; this.h = this.home.h; const y = this.height(x, z); this.h = h; return y; }
   private cell(x: number, z: number) { const u = clamp((x - OX) / CELL, 0, N - 1.001), v = clamp((z - OZ) / CELL, 0, N - 1.001), i = Math.floor(u), j = Math.floor(v); return { k: j * N + i, fx: u - i, fz: v - j }; }
   height(x: number, z: number) { const { k, fx, fz } = this.cell(x, z), h = this.h, a = h[k], b = h[k + 1], c = h[k + N], d = h[k + N + 1]; return fx + fz < 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz); }
   rock(x: number, z: number) { const { k, fx, fz } = this.cell(x, z), r = this.rk; return lerp(lerp(r[k], r[k + 1], fx), lerp(r[k + N], r[k + N + 1], fx), fz); }

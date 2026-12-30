@@ -22,5 +22,6 @@ export class Streaks {
       for (let j = i * 4; j < i * 4 + 4; j++) { p.setXYZ(j, A.x - D.x * len, A.y - D.y * len, A.z - D.z * len); e.setXYZ(j, A.x, A.y, A.z); k.setXYZW(j, this.tint.r, this.tint.g, this.tint.b, c.size * (0.004 + 0.007 * R())); } p.needsUpdate = e.needsUpdate = k.needsUpdate = true; this.life[i] = this.max[i] = 0.35 + R() * 0.3; }
   }
   step(dt: number) { const l = this.g.attributes.aLife as BufferAttribute; let any = false; for (let i = 0; i < N; i++) { this.life[i] = Math.max(0, this.life[i] - dt); const k = this.max[i] ? this.life[i] / this.max[i] : 0; if (k > 0) any = true; for (let j = 0; j < 4; j++) l.setX(i * 4 + j, k); } l.needsUpdate = any || this.mesh.visible; this.mesh.visible = any; }
+  /** Carry the lines along with a body that has changed seas. */ carry(d: Vector3) { for (const n of ['position', 'aEnd']) { const a = this.g.attributes[n] as BufferAttribute; for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getX(i) + d.x, a.getY(i) + d.y, a.getZ(i) + d.z); a.needsUpdate = true; } }
   clear() { this.life.fill(0); this.due = 0; this.step(0); }
 }

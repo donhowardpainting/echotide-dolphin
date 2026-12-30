@@ -120,6 +120,9 @@ export function shafts(at: { p: Vector3; r: number; tall: number }[], colour: st
 }
 
 /** Give back everything a tree of objects holds on the GPU. Shared uniforms are textures of the game's own and are left alone. */
-export function release(root: Group) {
-  const seen = new Set<object>(); root.traverse((o) => { const m = o as Mesh; if (m.geometry && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); } for (const k of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) if (!seen.has(k)) { seen.add(k); k.dispose(); } if ((o as InstancedMesh).isInstancedMesh) (o as InstancedMesh).dispose(); }); root.removeFromParent(); root.clear();
+export function release(root: Group) { for (const _ of releasing(root)); }
+/** The same, one object at a time. */
+export function* releasing(root: Group): Generator<void> {
+  root.removeFromParent(); const seen = new Set<object>(), all: Mesh[] = []; root.traverse((o) => { if ((o as Mesh).geometry) all.push(o as Mesh); });
+  for (const m of all) { if (!seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); } for (const k of Array.isArray(m.material) ? m.material : [m.material]) if (!seen.has(k)) { seen.add(k); k.dispose(); } if ((m as InstancedMesh).isInstancedMesh) (m as InstancedMesh).dispose(); yield; } root.clear();
 }

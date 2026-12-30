@@ -7,7 +7,7 @@ import { Helm, STEEP } from '../core/Helm';
 import { isCephalopod, isFlyer, isInsect, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
-import { afar, REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
+import { afar, REEF_C, REEF_R, TIDE, type Terrain } from '../worlds/Terrain';
 import { Dash, DASHES } from './Dash';
 import { FEEL, type Moment, type Verb } from './Feel';
 import { flyBird, flyerInstinct, flyInsect, flyTo } from './Flight';
@@ -186,7 +186,7 @@ export class Creature {
     if (this.air) { this.fly(dt, c, e, surf); return; }
     const w = mine ? this.wish(c, e) : null, D2 = this.burst;
     if (this.form === 'octopus') { const o = w ?? { yaw: this.yaw - c.x, pitch: c.y, go: Math.min(1, Math.hypot(c.x, c.y)) }; if (grips(this, dt, o, boost > 0.6, e)) { creep(this, dt, o, boost, e); this.stance = damp(this.stance, 1, 7, dt); return; } this.stance = damp(this.stance, 0, 6, dt); }
-    this.wet = damp(this.wet, 0, 6, dt); const K = FEEL[this.form], fast = clamp((this.speed - m.cruise) / (m.boost - m.cruise), 0, 1), kick = D2.active || boost > 0.5; let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = afar(p.x, p.z);
+    this.wet = damp(this.wet, 0, 6, dt); const K = FEEL[this.form], fast = clamp((this.speed - m.cruise) / (m.boost - m.cruise), 0, 1), kick = D2.active || boost > 0.5; let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = mine && TIDE.open ? 0 : afar(p.x, p.z);
     if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
     if (kick) this.coast = K.coast; else if (this.coast > 0) { const was = this.coast; this.coast = this.speed > m.cruise * 1.08 ? was - dt : 0; if (mine && was === K.coast && this.speed > m.cruise * 1.8) e.moment(this, 'coast', this.speed / m.boost); } const gliding = mine && !kick && this.coast > 0;
     const own = !!w && !!c.direct, maxP = own ? STEEP : lerp(1.32, 0.98, m.mass), level = own && !c.y && !c.lift && !this.helm.on && !this.breachT;

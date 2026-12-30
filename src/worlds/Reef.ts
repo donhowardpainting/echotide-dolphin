@@ -1,9 +1,9 @@
 import { setFurDetail } from '../creatures/lod';
-import { DepthTexture, DoubleSide, Group, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, type Mesh, type WebGLRenderer } from 'three';
+import { DepthTexture, DoubleSide, Group, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, Mesh, type WebGLRenderer } from 'three';
 import { Creature, type Env } from '../creatures/Creature';
 import { Ecosystem, type Habitat, type WildHooks } from '../creatures/Ecosystem';
 import { Jellies, School } from '../creatures/School';
-import { G, setClimate } from '../core/globals';
+import { G, setClimate, sunUnder } from '../core/globals';
 import { clamp, damp, rng, TAU } from '../core/math';
 import { COUNTRIES, FAUNA, type Climate, type Country } from '../core/countries';
 import { isInsect, type OceanForm } from '../core/forms';
@@ -21,7 +21,7 @@ import { oceanSkin, skyDome } from './SeaSkin';
 import { Island } from './Island';
 import { Streaks } from './Streaks';
 import { Thermals, type Column } from './Thermals';
-import { channelX, Terrain } from './Terrain';
+import { channelX, Terrain, type Bed } from './Terrain';
 import type { WorldRegion } from './WorldRegions';
 
 type Home = [x: number, z: number, orbit: number, depth: number];
@@ -48,11 +48,17 @@ const AIR: Column[] = [[-46, 6, 11, 4.6, 0.5, 44], [-76, -34, 13, 5.2, 1, 52], [
 /** The hunters at the top, which carbon makes larger. */
 const APEX = new Set<OceanForm>(['shark', 'orca', 'giant-squid']);
 
+/** A photograph of the ground from the sun, and where it was taken from. */
+interface Shade { rt: WebGLRenderTarget; m: Matrix4 }
+/** The ground of another sea and the shadows on it. */
+export interface Basin { bed: Bed; shade: Shade }
+const sunCam = (d: Vector3) => { const c = new OrthographicCamera(-104, 104, 104, -104, 1, 260); c.position.set(-20, -2, -18).addScaledVector(d, 130); c.lookAt(-20, -2, -18); c.updateMatrixWorld(); return c; };
+
 /** The living reef. It never unloads and never pauses while you are in it: every body you leave keeps swimming. */
 export class Reef implements Habitat {
   readonly scene = new Scene(); readonly cam = new PerspectiveCamera(60, 1, 0.05, 2600); /** Everybody alive in the current country. */ creatures: Creature[] = []; private readonly pool: Creature[] = []; country: Country; readonly island: Island;
   readonly ter = new Terrain(); readonly flora: Flora; readonly school: School; readonly jellies: Jellies; readonly fx: Particles; readonly rings: Rings; readonly pulses = new Pulses(); readonly streaks: Streaks; readonly splashes = new Splashes(); readonly thermals: Thermals;
-  readonly env: Env; readonly eco: Ecosystem; readonly elements: Elements; /** Kelp canyon, glowing abyss and shipwreck trench, beyond the edges of the reef. */ readonly biomes: Biomes; private readonly root = new Group(); private statics = new Group(); private bg: Mesh; private drift: Drift; private shadowRT: WebGLRenderTarget; above = 0; t = 0; private rnd; energyT = 0;
+  readonly env: Env; readonly eco: Ecosystem; readonly elements: Elements; /** Kelp canyon, glowing abyss and shipwreck trench, beyond the edges of the reef. */ readonly biomes: Biomes; private readonly root = new Group(); private statics = new Group(); private bg: Mesh; private drift: Drift; private readonly homeShade: Shade; private shade: Shade; private basin: Basin | null = null; /** The home reef's shadows were lost while you were away. */ private faded = false; private readonly dark = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false }); above = 0; t = 0; private rnd; energyT = 0;
 
   constructor(private r: WebGLRenderer, readonly seed: number, country: Country, q: { detail: number; shadow: number }, on: Pick<Env, 'landed' | 'thread' | 'trick'> & { splash(c: Creature, v: number, out: boolean): void; dashed(c: Creature): void; moment(c: Creature, k: Moment, power: number): void; wild: WildHooks }) {
     setFurDetail(q.detail); this.country = country; const s = this.scene, root = this.root; s.add(this.statics, root); this.statics.add(this.ter.mesh); this.flora = new Flora(root, this.statics, this.ter, seed, q.detail); this.ter.dig(); this.rnd = rng(seed); this.island = new Island(root, this.statics, this.ter, this.flora, seed, q.detail);
@@ -65,17 +71,18 @@ export class Reef implements Habitat {
     this.drift = new Drift(s, this.rnd); this.elements = new Elements(s, { height: (x, z) => this.ter.height(x, z), surf: (x, z) => this.ter.surf(x, z, this.t), fx: this.fx, rings: this.rings, pulses: this.pulses }, seed, VENTS, q.detail); this.biomes = new Biomes(s, this.ter, this, seed, q.detail);
 
     this.eco = new Ecosystem(this, seed, on.wild);
-    /* only its depth is ever read, so the colour it must have is the smallest there is */ this.shadowRT = new WebGLRenderTarget(q.shadow, q.shadow, { format: RedFormat, depthTexture: new DepthTexture(q.shadow, q.shadow, UnsignedIntType) }); this.settle(this.country);
+    /* only its depth is ever read, so the colour it must have is the smallest there is */ this.shade = this.homeShade = this.newShade(q.shadow); this.settle(this.country);
   }
   /** The sun only moves when you change country, so static shadows are photographed once per coast. */
   bakeShadow() {
     this.region?.cast();
-    const c = new OrthographicCamera(-104, 104, 104, -104, 1, 260), d = G.uSunW.value; c.position.set(-20, -2, -18).addScaledVector(d, 130); c.lookAt(-20, -2, -18); c.updateMatrixWorld(); const m = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false }), s = new Scene(); s.overrideMaterial = m; s.add(this.statics);
-    G.uShadow.value = null; this.r.setRenderTarget(this.shadowRT); this.r.clear(); this.r.render(s, c); this.r.setRenderTarget(null); this.scene.add(this.statics); G.uShadow.value = this.shadowRT.depthTexture; this.shadowM.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); G.uShadowM.value.copy(this.shadowM); m.dispose(); G.host = this;
+    const c = sunCam(G.uSunW.value), s = new Scene(); s.overrideMaterial = this.dark; s.add(this.statics); this.faded = this.abroad;
+    G.uShadow.value = null; this.r.setRenderTarget(this.shade.rt); this.r.clear(); this.r.render(s, c); this.r.setRenderTarget(null); this.scene.add(this.statics); this.shade.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.shadeIn(); G.host = this;
   }
-  private readonly shadowM = new Matrix4();
+  private newShade(n: number): Shade { return { rt: new WebGLRenderTarget(n, n, { format: RedFormat, depthTexture: new DepthTexture(n, n, UnsignedIntType) }), m: new Matrix4() }; }
+  private shadeIn() { G.uShadow.value = this.shade.rt.depthTexture; G.uShadowM.value.copy(this.shade.m); }
   /** Take back the shared light, ground and shadow uniforms after another era has been drawn. */
-  bind() { if (G.host === this) return; G.host = this; setClimate(this.country); G.uHeight.value = this.ter.tex; G.uShadow.value = this.shadowRT.depthTexture; G.uShadowM.value.copy(this.shadowM); G.uDusk.value = 0; G.uEchoK.value = 0; }
+  bind() { if (G.host === this) return; G.host = this; setClimate(this.country); G.uHeight.value = this.ter.tex; this.shadeIn(); G.uDusk.value = 0; G.uEchoK.value = 0; }
   /** Become a different coast: light, water, land, plants and wildlife, then start everyone at home. */
   settle(c: Country) {
     if (this.abroad) this.onHome(); this.country = c; setClimate(c); setPlumage(c); this.ter.sculpt(c); this.island.show(c); this.elements.place(); { const a = this.thermals.columns, k = a[a.length - 1], m = this.island.meadow, y = this.ter.height(m.x + 3.5, m.z - 3); k[0] = m.x + 3.5; k[1] = m.z - 3; k[4] = y + 0.2; k[5] = y + 8; this.thermals.place(); } this.bakeShadow(); const n: Partial<Record<OceanForm, number>> = {};
@@ -84,12 +91,25 @@ export class Reef implements Habitat {
   // ------------------------------------------------------------ other seas
   /** What has been built over this ground from elsewhere, or on the home reef the landmarks added to it. */ region: WorldRegion | null = null; /** Somebody needs the home reef back at once. */ onHome = () => {};
   /** In a sea that is not the home reef. */ get abroad() { return !!this.region?.ground; }
-  /** Put a region's ground, scenery, colliders and wildlife in place of what is here. The home reef is only hidden, so coming back costs nothing. */
-  wander(p: WorldRegion | null, sky: Climate | null, absent: readonly OceanForm[] = []) {
-    const was = this.abroad, old = this.region; if (old) { old.solid.removeFromParent(); old.glow.removeFromParent(); } this.region = p; const away = this.abroad; setClimate(sky ?? this.country); if (away || was) this.ter.reshape(p?.ground ?? null, this.country);
+  /** Work out a region's ground and photograph its shadows, a little at a time, while this sea goes on as it is. */
+  *survey(p: WorldRegion, sky: Climate): Generator<'gpu' | void, Basin> {
+    const r = this.r, s = new Scene(), bed = yield* this.ter.dredge(p.ground!), shade = this.newShade(this.homeShade.rt.width), c = sunCam(sunUnder(sky)), land = new Mesh(bed.g), all: Mesh[] = [], n = bed.g.index!.count, part = Math.ceil(n / 18) * 3; let done = false; shade.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); land.frustumCulled = false; s.overrideMaterial = this.dark; s.add(land);
+    const shoot = (clear = false) => { const was = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(shade.rt); r.autoClear = false; if (clear) r.clear(); r.render(s, c); r.autoClear = ac; r.setRenderTarget(was); };
+    try {
+      r.initTexture(bed.tex); yield 'gpu'; for (let i = 0; i < n; i += part) { bed.g.setDrawRange(i, part); shoot(i === 0); yield 'gpu'; } bed.g.setDrawRange(0, Infinity); land.visible = false;
+      p.cast(); yield; s.add(p.solid); p.solid.traverse((o) => { if ((o as Mesh).isMesh && o.visible) all.push(o as Mesh); }); for (const m of all) m.visible = false; for (const m of all) { m.visible = true; shoot(); m.visible = false; yield 'gpu'; } done = true; return { bed, shade };
+    } finally { for (const m of all) m.visible = true; p.solid.removeFromParent(); if (!done) for (const _ of this.drain({ bed, shade })); }
+  }
+  /** Give another sea's ground and shadows back. */ *drain(b: Basin): Generator<void> { Terrain.fill(b.bed); yield; b.shade.rt.depthTexture?.dispose(); b.shade.rt.dispose(); }
+  /**
+   * Put a region's ground, scenery, colliders and wildlife in place of what is here. The home reef is only hidden, so coming back costs nothing.
+   * @param basin what `survey` made of it; the home reef has its own. @returns the basin that was in use, to be given back.
+   */
+  wander(p: WorldRegion, sky: Climate | null, absent: readonly OceanForm[] = [], basin: Basin | null = null): Basin | null {
+    const was = this.abroad, old = this.region; if (old) { old.solid.removeFromParent(); old.glow.removeFromParent(); } this.region = p; const away = this.abroad; setClimate(sky ?? this.country); const spent = this.basin; this.basin = basin; if (away || was) { this.ter.lay(basin?.bed ?? null); this.shade = basin?.shade ?? this.homeShade; this.shadeIn(); }
     for (const o of [this.root, ...this.statics.children, ...Object.values(this.biomes['groups'])]) { if (o === this.ter.mesh) continue; if (away) { o.userData.home ??= o.visible; o.visible = false; } else if ('home' in o.userData) { o.visible = o.userData.home as boolean; delete o.userData.home; } }
     if (p) { this.statics.add(p.solid); this.scene.add(p.glow); } this.env.flora = p ? Object.create(this.flora, { near: { value: away ? p.near : (x: number, z: number) => { const a = this.flora.near(x, z), b = p.near(x, z); return a && b ? [...a, ...b] : a ?? b; } }, arches: { value: away ? p.arches : [...this.flora.arches, ...p.arches] } }) as Flora : this.flora;
-    if (away || was) { this.elements.place(); this.creatures = this.pool.filter((k) => k.active && (k.player || !away || !(LOCAL.has(k.form) || absent.includes(k.form)))); for (const k of this.pool) { k.skin.mesh.visible = this.creatures.includes(k); if (!k.active) continue; k.mind.rest(); k.perch = null; if (k.form === 'octopus' || !k.flyer) k.pos.y = Math.max(k.pos.y, this.ter.height(k.pos.x, k.pos.z) + k.m.clear * k.scale + 0.3); } this.biomes.here = 'shallows'; } this.bakeShadow();
+    if (away || was) { this.elements.place(); this.creatures = this.pool.filter((k) => k.active && (k.player || !away || !(LOCAL.has(k.form) || absent.includes(k.form)))); for (const k of this.pool) { k.skin.mesh.visible = this.creatures.includes(k); if (!k.active) continue; k.mind.rest(); k.perch = null; if (k.form === 'octopus' || !k.flyer) k.pos.y = Math.max(k.pos.y, this.ter.height(k.pos.x, k.pos.z) + k.m.clear * k.scale + 0.3); } this.biomes.here = 'shallows'; } if (!away && (!was || this.faded)) this.bakeShadow(); return spent;
   }
   /** Highest walkable surface: sand, boulders and coral heads. */
   groundAt(x: number, z: number) { let y = this.ter.height(x, z); if (this.abroad) return y; const n = this.flora.near(x, z); if (n) for (const d of n) { const q = d.r * d.r - (x - d.x) ** 2 - (z - d.z) ** 2; if (q > 0) y = Math.max(y, d.y + Math.sqrt(q) * 0.86); } return y; }

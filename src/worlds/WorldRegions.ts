@@ -6,7 +6,7 @@ import { Geo } from '../creatures/Geo';
 import { sponge, type Arch, type Dome } from './Flora';
 import { LAMPS } from './lamps';
 import { corals, kelpField, OYSTER, sculpt, type Site } from './landmarks';
-import { arch, C, cluster, coralFrag, Glints, iceFrag, LodField, mesh, release, ribbons, rock, shafts, solid, stoneFrag, strata, type Spot, type Stone, type Tuned } from './regionKit';
+import { arch, C, cluster, coralFrag, Glints, iceFrag, LodField, mesh, releasing, ribbons, rock, shafts, solid, stoneFrag, strata, type Spot, type Stone, type Tuned } from './regionKit';
 import { groundOf, trenchX, type GroundFn } from './regionGround';
 
 export interface Lamp { p: Vector3; reach: number; colour: [number, number, number]; k: number }
@@ -15,13 +15,15 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), F = 6;
 /** Everything built for one sea, and nothing that belongs to another. */
 export class WorldRegion implements RegionScene {
   /** Casts the baked shadow. */ readonly solid = new Group(); /** Light, smoke and sparks. */ readonly glow = new Group();
-  readonly ground: GroundFn | null; readonly arches: Arch[] = []; readonly lamps: Lamp[] = []; private readonly tuned: Tuned[] = []; private readonly mats = new Map<string, Material>(); private readonly grid = new Map<number, Dome[]>(); private readonly shelf: ((x: number, z: number) => number) | null = null; private motes: Glints | null = null;
-  constructor(readonly id: RegionId, seed: number, q: number, height: (x: number, z: number) => number) {
-    this.ground = groundOf(id); const R = rng(seed ^ (0x51ed * (id.length + id.charCodeAt(0)))), h = this.ground ? (x: number, z: number) => this.ground!(x, z).y : height;
+  readonly ground: GroundFn | null; readonly arches: Arch[] = []; readonly lamps: Lamp[] = []; private readonly tuned: Tuned[] = []; private readonly mats = new Map<string, Material>(); private readonly grid = new Map<number, Dome[]>(); private shelf: ((x: number, z: number) => number) | null = null; private motes: Glints | null = null;
+  /** What is still to be built; drain it, a step at a time or all at once. */ readonly work: Generator<void>;
+  constructor(readonly id: RegionId, seed: number, q: number, height: (x: number, z: number) => number) { this.ground = groundOf(id); this.work = this.raise(id, seed, q, height); }
+  private *raise(id: RegionId, seed: number, q: number, height: (x: number, z: number) => number): Generator<void> {
+    const R = rng(seed ^ (0x51ed * (id.length + id.charCodeAt(0)))), h = this.ground ? (x: number, z: number) => this.ground!(x, z).y : height;
     for (const d of inRegion(id)) { const s = new Group(), g = new Group(), x = CENTRE.x + d.at[0], z = CENTRE.z + d.at[1]; for (const k of [s, g]) k.position.set(x, -d.depth, z); this.solid.add(s); this.glow.add(g);
       const site: Site = { d, solid: s, glow: g, R, q, g: -d.rise, tuned: [], mat: this.mat, ball: (a, b, c, r) => this.dome(x + a, b - d.depth, z + c, r), post: (p, r, thread) => this.post(p.map(([a, b, c]) => V(x + a, b - d.depth, z + c)), r, thread), lamp: (a, b, c, reach, colour, k) => { this.lamps.push({ p: V(x + a, b - d.depth, z + c), reach, colour, k }); } };
-      sculpt(site); for (const t of site.tuned) this.tuned.push({ tune: (a, b) => t.tune(a, b), update: (e, f) => t.update(EYE.set(e.x - x, e.y + d.depth, e.z - z), f), cast: () => t.cast?.() }); }
-    if (id !== 'caribbean') this.shelf = SCENERY[id]({ R, q, h, root: this.solid, glow: this.glow, tuned: this.tuned, mat: this.mat, ball: this.dome, post: this.post, motes: (m) => { this.motes = m; this.tuned.push(m); } }) ?? null;
+      sculpt(site); yield; for (const t of site.tuned) this.tuned.push({ tune: (a, b) => t.tune(a, b), update: (e, f) => t.update(EYE.set(e.x - x, e.y + d.depth, e.z - z), f), cast: () => t.cast?.() }); }
+    if (id !== 'caribbean') this.shelf = (yield* SCENERY[id]({ R, q, h, root: this.solid, glow: this.glow, tuned: this.tuned, mat: this.mat, ball: this.dome, post: this.post, motes: (m) => { this.motes = m; this.tuned.push(m); } })) ?? null;
     for (const g of [this.solid, this.glow]) { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); }
   }
   private readonly mat = (key: string, make: () => Material) => { let m = this.mats.get(key); if (!m) this.mats.set(key, (m = make())); return m; };
@@ -34,7 +36,8 @@ export class WorldRegion implements RegionScene {
   update(eye: Vector3, bio: number, force = false) { for (const t of this.tuned) t.update(eye, force); if (this.motes) this.motes.glow = this.id === 'mariana-trench' ? 0.2 + bio * 3.6 : bio * 4; }
   /** Set the fires of this place alight. */
   light() { for (let i = 0; i < 2; i++) { const l = this.lamps[i], p = LAMPS.uLampP.value[i + 1], c = LAMPS.uLampC.value[i + 1]; if (l) { p.set(l.p.x, l.p.y, l.p.z, l.reach); c.set(...l.colour, l.k); } else c.w = 0; } }
-  dispose() { for (const g of [this.solid, this.glow]) release(g); for (const m of this.mats.values()) m.dispose(); this.mats.clear(); this.grid.clear(); this.arches.length = this.tuned.length = this.lamps.length = 0; this.motes = null; for (const i of [1, 2]) LAMPS.uLampC.value[i].w = 0; }
+  dispose() { for (const _ of this.retire()); }
+  /** Give it all back, a piece at a time. */ *retire(): Generator<void> { this.work.return(undefined); for (const g of [this.solid, this.glow]) yield* releasing(g); for (const m of this.mats.values()) m.dispose(); this.mats.clear(); this.grid.clear(); this.arches.length = this.tuned.length = this.lamps.length = 0; this.motes = null; }
 }
 const EYE = V();
 
@@ -61,58 +64,90 @@ function bergs(l: Land, at: Spot[]) { const m = solid({ frag: iceFrag(0.62) + 'i
 const beams = (l: Land, at: [number, number, number][], tall: number, c: string, k: number, y = -0.5) => { l.glow.add(shafts(at.map(([u, v, r]) => ({ p: V(CENTRE.x + u, y, CENTRE.z + v), r, tall })), c, k)); };
 const DUST = 'mix(vec3(.12, .85, 1.), mix(vec3(.25, 1., .55), vec3(.95, .25, .9), step(.5, fract(s.x * 7.))), step(.45, s.z))';
 
-const SCENERY: Record<Exclude<RegionId, 'caribbean'>, (l: Land) => ((u: number, v: number) => number) | void> = {
-  chesapeake(l) {
+const SCENERY: Record<Exclude<RegionId, 'caribbean'>, (l: Land) => Generator<void, ((u: number, v: number) => number) | void>> = {
+  *chesapeake(l) {
     const { R } = l, id = 'chesapeake'; l.tuned.push(new LodField(l.root, cluster(R, 26, 7, 1, 0.42, 0.2, false), cluster(R, 9, 4, 1, 0.45, 0.34, false), l.mat('oyster', () => solid({ noShadow: true, frag: OYSTER })), spread(l, id, 560, 96, (u, v, y) => y > -17.4 && y < -9 && noise2(u * 0.045 + 8, v * 0.06) > -0.02, even(R, 0.7, 2.1, 0.9), ['#a59c88', '#8b8574', '#bfb59d', '#77705f'], 0.05), { near: 22, far: 80 }));
+    yield;
     const cliff: Stone = { dark: '#7a6c4e', pale: '#d8c9a0', grow: 0.28, k: 0.16, more: 'float ly = fract(vW.y * .62 + a.r * .35); alb *= mix(.72, 1.12, smoothstep(.1, .5, ly)) * mix(1., .7, smoothstep(.86, .96, ly)); float sh = smoothstep(.76, .84, b.g) * step(.4, ly); alb = mix(alb, vec3(.86, .82, .72), sh * .7);' };
+    yield;
     const face: Spot[] = []; for (let i = 0; i < 26; i++) { const u = -84 + i * 6.8 + R() * 3, v = -64 - 5 * -noise2(u * 0.05, 2) - R() * 7, x = CENTRE.x + u, z = CENTRE.z + v, s = 4 + R() * 4; face.push({ x, y: l.h(x, z) + 0.6, z, s: [s * 1.2, s * (0.75 + R() * 0.4), s * 0.8], yaw: (R() - 0.5) * 0.7 }); } boulders(l, 'cliff', cliff, face, 8, [strata(26, 34, 3), strata(9, 14, 3)]); boulders(l, 'cliff', cliff, spread(l, id, 46, 90, (u, v) => clearOf(u, v), even(R, 0.5, 2.6, 0.7)), 8);
+    yield;
     weeds(l, spread(l, id, 620, 90, (u, v, y) => y > -17.8 && noise2(u * 0.05, v * 0.05 + 30) > -0.05, () => { const s = 1.1 + R() * 1.5; return [s, s * 1.15, s]; }), WEED('vec3(.045, .10, .025)', 'vec3(.36, .50, .13)'), 18, 0.022);
   },
-  mediterranean(l) {
+  *mediterranean(l) {
     const { R } = l, id = 'mediterranean', S: Stone = { dark: '#5f5a4c', pale: '#dccfae', grow: 0.4, moss: '#34472a', crust: '#b0705a' }, m = l.mat('limestone', () => solid({ frag: stoneFrag(S) })); gate(l, m, 14, 22, 17, 13, 1.9, 0.12, 3); gate(l, m, -16, 6, 13, 10, 1.6, 0.9, 6); gate(l, m, 30, -22, 19, 15, 2.3, -0.5, 11); gate(l, m, -52, 24, 15, 12, 1.8, 1.4, 15);
+    yield;
     boulders(l, 'limestone', S, spread(l, id, 120, 104, (u, v) => clearOf(u, v), even(R, 0.6, 5.2, 0.8, 3)));
+    yield;
     weeds(l, spread(l, id, 640, 92, (u, v) => noise2(u * 0.04 + 12, v * 0.04) > -0.02, () => { const s = 1 + R() * 1.4; return [s, s, s]; }), WEED('vec3(.03, .09, .03)', 'vec3(.30, .52, .12)'), 18, 0.026);
+    yield;
     const drums = new Geo(); drums.tube([[0, -0.5, 0], [0, 0.5, 0]], [0.55, 0.53], 16, [0, 0, 0, 0]); const dg = drums.build(); l.tuned.push(new LodField(l.root, dg, dg, l.mat('marble', () => solid({ frag: stoneFrag({ dark: '#8a8576', pale: '#f0eadb', grow: 0.34, moss: '#3a4d2a', crust: '#b08a5a', k: 0.3 }), side: DoubleSide })), spread(l, id, 54, 84, (u, v) => Math.hypot(u + 34, v + 26) < 56, () => { const s = 0.8 + R() * 0.8; return [s, s * (0.8 + R() * 1.6), s]; }, undefined, -0.24, 5), { near: 40, far: 100 }));
+    yield;
     l.tuned.push(...corals(l.root, R, spread(l, id, 130, 90, (_, __, y) => y > -30, () => [1, 1, 1]).map((s) => V(s.x, s.y + 0.1, s.z)), [0.5, 1.3], 0.05, l.q, ['#E2566B', '#F2A03D', '#E8D9B8', '#C04A58'])); beams(l, [[8, 28, 2.4], [-8, 20, 1.6], [20, 12, 2]], 26, '#BFE4FF', 0.08);
   },
-  pacific(l) {
+  *pacific(l) {
     const { R } = l, id = 'pacific', S: Stone = { dark: '#23272c', pale: '#6d7478', grow: 0.7, moss: '#1d4a34', crust: '#7c3d62' }; boulders(l, 'basalt', S, spread(l, id, 130, 106, (u, v) => clearOf(u, v), even(R, 0.7, 6, 1, 3)), 21);
+    yield;
     const kelp = spread(l, id, 150, 96, (u, v, y) => y > -44 && u < 44 && Math.abs(u - 6 - 9 * Math.sin(v * 0.045)) > 10 && noise2(u * 0.04 + 3, v * 0.04 + 9) > -0.12 && clearOf(u, v, 15) && Math.hypot(u + 22, v + 34) > 29 && Math.hypot(u + 11, v + 13) > 13 && Math.hypot(u - 6, v - 30) > 26, () => [1.7, 30, 1.7], undefined, 0.004); for (const k of kelp) { const s = 1.3 + R() * 0.7; k.s = [s, Math.min(-k.y - 0.6, 24 + R() * 14), s]; } l.tuned.push(kelpField({ solid: l.root, R, mat: l.mat }, kelp));
+    yield;
     l.tuned.push(...corals(l.root, R, spread(l, id, 240, 92, (u, _, y) => y > -46 && u < 60, () => [1, 1, 1]).map((s) => V(s.x, s.y + 0.1, s.z)), [0.7, 2], 0.08, l.q)); weeds(l, spread(l, id, 260, 90, (u) => u < 50, () => { const s = 1.2 + R() * 2; return [s, s, s]; }), WEED('vec3(.10, .035, .05)', 'vec3(.52, .16, .20)'), 12, 0.06);
+    yield;
     beams(l, [[2, 14, 2.6], [10, -4, 2], [-4, -14, 2.4], [16, 48, 1.8]], 34, '#D6F2FF', 0.085); l.motes(new Glints(l.glow, R, 900, { mode: 'float', box: 46, size: 0.075, colour: DUST }));
   },
-  antarctica(l) {
+  *antarctica(l) {
     const { R } = l, id = 'antarctica', S: Stone = { dark: '#252b34', pale: '#77828e', grow: 0.22, moss: '#24413f', crust: '#8b5f6c', frost: 0.75 }; boulders(l, 'antrock', S, spread(l, id, 120, 104, (u, v) => clearOf(u, v), even(R, 0.6, 4.6, 0.8, 3)), 31);
+    yield;
     /* the shelf: a snowfield above, and below it a ceiling of old ice split by glowing cracks */ const over = (u: number, v: number) => { const e = 6 * noise2(u * 0.05, v * 0.05) + 2.5 * noise2(u * 0.16 + 4, v * 0.16), north = -20 - v + e, west = Math.min(-15 - u + e, 54 - v + e); return Math.max(north, west); }, under = (u: number, v: number) => { const k = smooth(0, 5, over(u, v)); return 1 - k * (5.6 + 1.7 * noise2(u * 0.07, v * 0.07 + 2) + 0.7 * noise2(u * 0.23, v * 0.23)); };
+    yield;
     const g = new Geo(), n = Math.round(56 + 44 * l.q), W = 216, st = W / n, id2 = new Int32Array((n + 1) * (n + 1) * 2).fill(-1); const at = (i: number, j: number, top: number) => { const k = (j * (n + 1) + i) * 2 + top; if (id2[k] >= 0) return id2[k]; const u = -W / 2 + i * st, v = -W / 2 + j * st, e = smooth(0, 5, over(u, v)); return (id2[k] = g.v(CENTRE.x + u, top ? 1 + e * (2.2 + 0.8 * noise2(u * 0.09, v * 0.09)) : under(u, v), CENTRE.z + v, u, v, [top, e, 0, 0])); };
+    yield;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = -W / 2 + (i + 0.5) * st, v = -W / 2 + (j + 0.5) * st; if (over(u, v) < -st * 0.7) continue; for (const t of [0, 1]) { const a = at(i, j, t), b = at(i + 1, j, t), c = at(i, j + 1, t), d = at(i + 1, j + 1, t); if (t) g.idx.push(a, c, b, b, c, d); else g.idx.push(a, b, c, b, d, c); } }
+    yield;
     const roof = new Mesh(g.build(), solid({ frag: iceFrag(0.8) + 'if (vPart.x < .5) { float wd = texture(uNoise, vW.xz * .021).r, r1 = abs(texture(uNoise, vW.xz * .017 + wd * .25).r - .5), r2 = abs(texture(uNoise, vW.zx * .041 + wd * .2).r - .5), cr = smoothstep(.020, .002, r1) + .6 * smoothstep(.012, .0, r2); emis += mix(vec3(.10, .75, 1.), vec3(.32, .30, 1.), smoothstep(.42, .6, wd)) * cr * 1.5 + vec3(.02, .16, .26) * (.4 + a.g); } else { alb = mix(vec3(.80, .87, .94), vec3(.97, .98, 1.), b.g); emis = vec3(0.); gloss = .1; }' })); l.root.add(roof);
+    yield;
     beams(l, [[-24, 14, 2.2], [-34, 34, 3], [-46, 8, 2.6], [-26, -22, 2], [22, -40, 2.8], [34, -56, 2.2], [-40, -30, 3], [4, -76, 2.6], [-58, 30, 2.2], [40, -34, 1.6]], 32, '#38C8FF', 0.24, -5); beams(l, [[-30, 0, 1.8], [12, -60, 2.2], [-62, -14, 2.4], [-18, 44, 1.7]], 34, '#6A6CFF', 0.24, -5);
+    yield;
     const fl: Spot[] = []; for (const [u, v, r] of [[26, 20, 8], [44, -4, 10], [22, 52, 6.5], [58, 34, 12], [-4, 66, 9], [78, 4, 13], [66, 70, 14], [-34, 78, 10], [16, 84, 9], [92, -34, 14], [12, 4, 4.2], [32, 36, 4.8], [48, 58, 7]]) fl.push({ x: CENTRE.x + u, y: -r * 0.62, z: CENTRE.z + v, s: [r, r * (0.95 + R() * 0.25), r * (0.75 + R() * 0.4)], yaw: R() * 6 }); bergs(l, fl);
+    yield;
     l.tuned.push(...corals(l.root, R, spread(l, id, 130, 88, (_, __, y) => y > -50, () => [1, 1, 1]).map((s) => V(s.x, s.y + 0.1, s.z)), [0.5, 1.4], 0.16, l.q, ['#FF9F7A', '#F4E3C8', '#FFD27A', '#E88FB8'])); l.tuned.push(new LodField(l.root, sponge(R), sponge(R), solid({ noShadow: true, frag: coralFrag(0.1) }), spread(l, id, 90, 86, (_, __, y) => y > -50, () => { const s = 1 + R() * 2.2; return [s, s, s]; }, ['#F4D58A', '#E9E2D0', '#D98F6A']), { near: 24, far: 70 }));
+    yield;
     l.motes(new Glints(l.glow, R, 800, { mode: 'float', box: 44, size: 0.07, colour: DUST })); return (u, v) => (over(u, v) > 0.6 ? under(u, v) : 1e3);
   },
-  arctic(l) {
+  *arctic(l) {
     const { R } = l, id = 'arctic', S: Stone = { dark: '#14181f', pale: '#515b68', grow: 0.35, moss: '#2c4a30', crust: '#7d4a58', frost: 0.5 }; boulders(l, 'slate2', S, spread(l, id, 130, 104, (u, v) => clearOf(u, v), even(R, 0.6, 4.4, 0.7, 3)), 41);
+    yield;
     const ice = l.mat('crystal', () => solid({ frag: iceFrag(1.15) })); gate(l, ice, 8, 16, 15, 17, 1.7, 0.1, 2, 9); gate(l, ice, -8, -14, 18, 19, 2, -0.35, 7, 9); gate(l, ice, 30, -6, 14, 15, 1.6, 0.9, 12, 9); gate(l, ice, 20, -44, 20, 21, 2.2, 0.2, 19, 9);
+    yield;
     /* pack ice: plates that jostle on the swell */ const plate = (n: number) => { const g = new Geo(), t = g.v(0, 1, 0, 0.5, 0.5, [1, 0, 0, 0]), b = g.v(0, -1.6, 0, 0.5, 0.5, [0, 0, 0, 0]), ring = (y: number, k: number, p: number) => { const s = g.n; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, r = k * (0.86 + 0.2 * noise2(Math.cos(a) * 1.6 + 3, Math.sin(a) * 1.6)); g.v(Math.cos(a) * r, y, Math.sin(a) * r, i / n, y, [p, 0, 0, 0]); } return s; }, r1 = ring(1, 0.96, 1), r2 = ring(0.85, 1, 0), r3 = ring(-0.6, 0.95, 0), r4 = ring(-1.4, 0.6, 0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.idx.push(t, r1 + j, r1 + i, b, r4 + i, r4 + j); for (const [p, q] of [[r1, r2], [r2, r3], [r3, r4]]) g.idx.push(p + i, p + j, q + i, p + j, q + j, q + i); } return g.build(); };
+    yield;
     const fl: Spot[] = [], put: [number, number, number][] = []; for (let i = 0; i < 700 && fl.length < 92; i++) { const a = R() * TAU, r = Math.sqrt(R()) * 118, u = Math.cos(a) * r, v = Math.sin(a) * r, k = 3 + R() ** 2 * 8; if (!clearOf(u, v, 13 + k) || put.some(([x, z, s]) => Math.hypot(x - u, z - v) < (s + k) * 0.97)) continue; put.push([u, v, k]); fl.push({ x: CENTRE.x + u, y: 0.1, z: CENTRE.z + v, s: [k, 0.55 + R() * 0.5, k * (0.8 + R() * 0.3)], yaw: R() * 6 }); }
+    yield;
     l.tuned.push(new LodField(l.root, plate(22), plate(9), solid({ world: 'w.y += .16 * sin(uTime * .8 + M[3].x * .2) + .05 * p.x * sin(uTime * .6 + M[3].z);', frag: iceFrag(0.75) + 'if (vPart.x > .5 || vW.y > .35) { alb = mix(vec3(.80, .87, .93), vec3(.97), b.g); emis = vec3(0.); }' }), fl, { near: 40, far: 170 }));
+    yield;
     weeds(l, spread(l, id, 330, 88, (_, __, y) => y > -40, () => { const s = 1.4 + R() * 2.2; return [s, s * 1.2, s]; }), WEED('vec3(.05, .06, .02)', 'vec3(.36, .30, .09)'), 12, 0.06); l.tuned.push(...corals(l.root, R, spread(l, id, 130, 84, (_, __, y) => y > -44, () => [1, 1, 1]).map((s) => V(s.x, s.y + 0.1, s.z)), [0.5, 1.4], 0.14, l.q, ['#FF8A9E', '#F6E6D8', '#FFB26B', '#C99BFF']));
+    yield;
     beams(l, [[4, 26, 2.2], [-14, 10, 1.8], [18, 2, 2.4], [-24, -10, 2], [8, -30, 2.6], [34, 14, 1.8], [-40, 20, 2.2]], 30, '#6CFFC8', 0.15); l.motes(new Glints(l.glow, R, 700, { mode: 'float', box: 44, size: 0.07, colour: DUST }));
   },
-  'great-barrier-reef'(l) {
+  *'great-barrier-reef'(l) {
     const { R } = l, id = 'great-barrier-reef', S: Stone = { dark: '#5a4148', pale: '#c79f92', grow: 0.9, moss: '#5f3f7b', crust: '#e08a6a', k: 0.24 }, m = l.mat('bommie', () => solid({ frag: stoneFrag(S) })); gate(l, m, 6, 12, 14, 10.5, 1.7, 0.1, 4); gate(l, m, 26, -8, 12, 9.5, 1.5, 0.8, 9); gate(l, m, -30, 8, 13, 10, 1.6, -0.6, 14);
+    yield;
     const heads = spread(l, id, 84, 92, (u, v, y) => clearOf(u, v) && y > -24, even(R, 1.2, 4.2, 1.15, 1.6), undefined, 0.25); for (const h of heads) h.s[1] = Math.min(h.s[1], -h.y - 3); boulders(l, 'bommie', S, heads, 51); const on = [...spread(l, id, 760, 90, (u, v, y) => y > -23 && noise2(u * 0.05 + 11, v * 0.05 + 2) > -0.18, () => [1, 1, 1]).map((s) => V(s.x, s.y + 0.1, s.z))]; for (const h of heads) for (let i = 0; i < 5; i++) { const a = R() * TAU, e = 0.5 + R() * 1; on.push(V(h.x + Math.cos(a) * Math.cos(e) * h.s[0] * 0.95, h.y + Math.sin(e) * h.s[1] * 0.95, h.z + Math.sin(a) * Math.cos(e) * h.s[2] * 0.95)); }
+    yield;
     for (let i = on.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [on[i], on[j]] = [on[j], on[i]]; } l.tuned.push(...corals(l.root, R, on, [0.9, 2.4], 0.14, l.q));
+    yield;
     const table = new Geo(); table.tube([[0, -0.1, 0], [0.03, 0.3, 0], [0, 0.55, 0.02]], [0.13, 0.09, 0.2], 9, [0, 0, 0, 0], 2); table.blob([0, 0.62, 0], [1, 0.07, 1], 8, 28, [1, 0, 0, 0], (x, _, z) => 1 + 0.12 * noise2(x * 5, z * 5)); const tg = table.build(), tm = new Geo(); tm.blob([0, 0.6, 0], [1, 0.08, 1], 4, 10, [1, 0, 0, 0]); l.tuned.push(new LodField(l.root, tg, tm.build(), solid({ noShadow: true, frag: 'vec4 a = texture(uNoise, vO.xz * 2.4 + vO.y), b = texture(uNoise, vO.xz * 7.); float e = smoothstep(.72, 1., length(vO.xz)); alb = mix(vTint * .5, vTint, a.g * .5 + b.g * .6); alb = mix(alb, FOAM, e * .55); N = normalize(N + vec3(b.b - .5, 0., b.a - .5) * 1.3); sss = .3; ao = .6 + .4 * b.g;' }), spread(l, id, 150, 88, (_, __, y) => y > -23, () => { const s = 0.8 + R() * 1.7; return [s, s, s]; }, ['#B98AD9', '#E8B06A', '#6FC9B8', '#E58AA8']), { near: 24, far: 80 }));
+    yield;
     l.tuned.push(new LodField(l.root, sponge(R), sponge(R), solid({ noShadow: true, frag: coralFrag(0.06) }), spread(l, id, 130, 86, (_, __, y) => y > -24, () => { const s = 0.9 + R() * 1.4; return [s, s, s]; }, ['#FFB13D', '#D96C8A', '#9F7BFF', '#8FD694']), { near: 22, far: 70 })); beams(l, [[4, 26, 2.2], [-6, 4, 2], [16, -12, 2.4]], 20, '#EFFFE0', 0.085);
   },
-  'mariana-trench'(l) {
+  *'mariana-trench'(l) {
     const { R } = l, id = 'mariana-trench', S: Stone = { dark: '#0e0d11', pale: '#46414a', grow: 0.16, moss: '#17343a', crust: '#5a2a3c', k: 0.15, more: 'emis = vec3(1.5, .34, .05) * smoothstep(.016, .0, abs(m.r - .5)) * smoothstep(-128., -152., vW.y) * .9;' };
+    yield;
     boulders(l, 'lava', S, spread(l, id, 210, 104, () => true, even(R, 0.8, 7.5, 1.1, 2.6)), 61); /* columns of basalt on the walls */ const col: Spot[] = spread(l, id, 90, 86, (u, v, y) => y < -46 && y > -140 && Math.abs(u - trenchX(v)) > 18, () => { const s = 1.2 + R() * 1.6; return [s, s * (3 + R() * 4), s]; }, undefined, 0.35, 0.2), hex = (n: number) => { const g = new Geo(); for (let k = 0; k < n; k++) { const a = k * 2.4, r = k ? 0.95 : 0, t = 1 - 0.09 * k; g.tube([[Math.cos(a) * r, -0.3, Math.sin(a) * r], [Math.cos(a) * r, t, Math.sin(a) * r]], [0.56, 0.52], 6, [0, 0, k, 0]); } return g.build(); }; l.tuned.push(new LodField(l.root, hex(7), hex(3), l.mat('lava', () => solid({ frag: stoneFrag(S) })), col, { near: 40, far: 110 }));
+    yield;
     const NEON = ['#2BF0FF', '#7C5CFF', '#38FFB0', '#FF4FC0'], low = (_: number, __: number, y: number) => y < -40; weeds(l, spread(l, id, 620, 90, low, () => { const s = 1.2 + R() * 2.4; return [s, s * 1.3, s]; }, NEON), WEED('vTint * .03', 'vTint * .16', 'emis = vTint * (smoothstep(.55, 1., vUv.y) * 1.1 + .05) * (.65 + .35 * sin(uTime * 1.4 - vUv.y * 5. + vW.x));'), 11, 0.03);
+    yield;
     const bulb = new Geo(); bulb.tube([[0, -0.1, 0], [0.05, 0.6, 0], [0, 1.1, 0.04]], [0.05, 0.035, 0.03], 6, [0, 0, 0, 0], 3); bulb.blob([0, 1.25, 0.04], [0.2, 0.24, 0.2], 8, 12, [1, 0, 0, 0]); for (let i = 0; i < 4; i++) bulb.blob([Math.cos(i * 1.6) * 0.3, 0.12, Math.sin(i * 1.6) * 0.3], [0.13, 0.17, 0.13], 5, 8, [1, 0, i, 0]); const bl = new Geo(); bl.blob([0, 1.2, 0], [0.22, 0.26, 0.22], 3, 6, [1, 0, 0, 0]); l.tuned.push(new LodField(l.root, bulb.build(), bl.build(), solid({ noShadow: true, world: SWAYS, frag: 'float f = pow(max(1. - abs(dot(N, V)), 1e-4), 1.6); alb = vTint * .1; emis = vPart.x > .5 ? vTint * (.35 + 1.5 * f) * (.7 + .3 * sin(uTime * 1.2 + vW.x * 2. + vPart.z)) : vTint * .06; gloss = .5;' }), spread(l, id, 260, 88, low, even(R, 0.7, 2.6, 1.1), NEON), { near: 26, far: 90 }));
+    yield;
     l.motes(new Glints(l.glow, R, 1500, { mode: 'float', box: 50, size: 0.095, colour: DUST })); const cracks: Vector3[] = []; for (let v = -86; v < 90; v += 19) { if (Math.abs(v + 34) < 28) continue; const x = CENTRE.x + trenchX(v) + (R() - 0.5) * 10, z = CENTRE.z + v; cracks.push(V(x, l.h(x, z), z)); } l.tuned.push(new Glints(l.glow, R, 260, { mode: 'rise', from: cracks, tall: 22, spread: 1.6, size: 0.12, colour: 'mix(vec3(2., .7, .12), vec3(1.4, .25, .05), s.z)' }));
   },
 };

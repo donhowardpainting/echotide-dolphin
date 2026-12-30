@@ -10,6 +10,10 @@ const sun = new Vector3(-0.34, 0.8, -0.62).normalize();
 const sunW = new Vector3();
 const refractSun = () => { sunW.set(sun.x / 1.33, 0, sun.z / 1.33); sunW.y = Math.sqrt(1 - sunW.x ** 2 - sunW.z ** 2); };
 refractSun();
+/** Where that sun stands under water, without moving the one in the sky. */
+export function sunUnder(c: Climate) { const s = new Vector3(...c.sky.sun).normalize(); s.set(s.x / 1.33, 0, s.z / 1.33); s.y = Math.sqrt(1 - s.x ** 2 - s.z ** 2); return s; }
+/** Point the sun this way: for easing from one sky into another. */
+export function turnSun(to: Vector3) { sun.copy(to).normalize(); refractSun(); }
 
 /** Uniform objects shared by reference across every material. */
 export const G = {
