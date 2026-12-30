@@ -13,6 +13,7 @@
 #hud.compact .mm { --mm: 104px; left: var(--l); right: auto; bottom: calc(var(--b) + 326px); } .compact .mm-way { max-width: none; width: max-content; margin: 0 0 5px; font-size: 11.5px; } .compact .mm-zoom { right: -6px; }
 #hud.compact:is(.godly, .tutoring, .trayed, .streaming, .wb-open) .mm { display: none; }
 /* it makes way for the name of a new sea, and on all but the tallest for a discovery */ #hud.compact.entering .mm { visibility: hidden; } @media (max-height: 800px) { #hud.compact.finding .mm { visibility: hidden; } }
+/* gone at once, but back only when that name has faded right out, which takes it half a second */ #hud.compact:not(.entering, .finding, .busy) .mm { transition: visibility 0s .55s; }
 /* a hunt fills the top of a phone with its own readouts, so these step aside for it, and the map goes beside the meters */ .compact.hunting :is(.xp-top, .xp-depth, .xp-sonar) { visibility: hidden; } .compact.hunting .mm-way { display: none; } #hud.compact.hunting .mm { --mm: clamp(44px, 100vw - 268px, 92px); left: calc(var(--l) + 165px); top: calc(var(--t) + 156px); bottom: auto; } #hud.compact.hunting.bossing .mm { --mm: clamp(44px, 100vw - 268px, 78px); top: calc(var(--t) + 169px); } #hud.compact.hunting .mm-zoom { display: none; }
 @media (max-height: 760px) { .compact .mm-way { display: none; } }
 @media (max-height: 739px) { /* beside it is where the sonar's line goes, over the depth */
