@@ -70,14 +70,14 @@ export class OctopusCamo {
     return clamp(skin * (hue < 0.45 ? 0.35 + 1.4 * hue : 1) * (1 - 0.3 * clamp((b.speed - 0.3) / 2, 0, 1)) * (b.burst.active ? 0.6 : 1) * (b.inking > 0 ? 0.8 : 1) * (this.pattern === 'bioluminescent' ? 0.45 : 1), 0, 1);
   }
   step(dt: number) {
-    const b = this.body; if (this.who !== b) { if (this.who) { this.who.match = 0; this.old.add(this.who); } this.who = b; this.match = 0; if (b) this.old.delete(b); }
+    const b = this.body; if (this.who !== b) { if (this.who) { this.who.match = 0; this.who.dressed = false; this.old.add(this.who); } this.who = b; this.match = 0; if (b) this.old.delete(b); }
     for (const c of this.old) { const k = c.skin.camo; k[0].w = damp(k[0].w, 0, 1.5, dt); k[1].w = damp(k[1].w, 0, 1.5, dt); if (k[0].w < 0.01) { k[0].w = k[1].w = 0; this.old.delete(c); } }
     if (!b) return; if ((this.look -= dt) < 0) { this.look = 0.25; const s = this.sample(b.pos); if (this.on && this.auto) this.wear(s); else this.ground = s; }
     const K = b.skin.camo, k = 1 - Math.exp(-2.6 * dt), put = (v: Vector4, c: RGB) => { v.x += (c[0] - v.x) * k; v.y += (c[1] - v.y) * k; v.z += (c[2] - v.z) * k; }; if (K[0].w < 0.02) { K[0].set(...this.a, K[0].w); K[1].set(...this.b, K[1].w); } put(K[0], this.a); put(K[1], this.b); K[0].w = damp(K[0].w, this.on ? 1 : 0, 2.6, dt); K[1].w = damp(K[1].w, this.on ? this.rough : 0, 2.2, dt);
-    const P = this.pattern; K[2].x = damp(K[2].x, P === 'mottled' ? 1 : 0, 3, dt); K[2].y = damp(K[2].y, P === 'striped' ? 1 : 0, 3, dt); K[2].z = damp(K[2].z, P === 'disruptive' ? 1 : 0, 3, dt); K[2].w = damp(K[2].w, P === 'bioluminescent' ? 1 : 0, 3, dt); this.match = damp(this.match, this.judge(b), 4, dt); b.match = this.on ? this.match : 0;
+    const P = this.pattern; K[2].x = damp(K[2].x, P === 'mottled' ? 1 : 0, 3, dt); K[2].y = damp(K[2].y, P === 'striped' ? 1 : 0, 3, dt); K[2].z = damp(K[2].z, P === 'disruptive' ? 1 : 0, 3, dt); K[2].w = damp(K[2].w, P === 'bioluminescent' ? 1 : 0, 3, dt); this.match = damp(this.match, this.judge(b), 4, dt); b.match = this.on ? this.match : 0; b.dressed = this.on;
   }
-  reset() { this.on = false; this.auto = true; this.match = 0; for (const c of [...this.old, ...(this.who ? [this.who] : [])]) { c.match = 0; for (const v of c.skin.camo) v.w = 0; } this.old.clear(); this.who = null; }
+  reset() { this.on = false; this.auto = true; this.match = 0; for (const c of [...this.old, ...(this.who ? [this.who] : [])]) { c.match = 0; c.dressed = false; for (const v of c.skin.camo) v.w = 0; } this.old.clear(); this.who = null; }
   /** 0..1 for whoever the player is: painted skin, a body gone still on the reef, a crab under the sand, or a cloak. */
-  get factor() { const g = this.g, m = g.me; if (!('hush' in m)) return g.sandbox.combat.hidden ? 0.85 : 0; const b = m as Creature; return clamp(Math.max(b.form === 'octopus' ? this.match : 0, b.hush * 0.8, b.buried * 0.9, g.sandbox.combat.veiled ? 0.85 : 0), 0, 1); }
+  get factor() { const g = this.g, m = g.me; if (!('hush' in m)) return g.sandbox.combat.hidden ? 0.85 : 0; const b = m as Creature; return clamp(Math.max(b.form === 'octopus' ? this.match : 0, b.dressed ? 0 : b.hush * 0.8, b.buried * 0.9, g.sandbox.combat.veiled ? 0.85 : 0), 0, 1); }
   get state(): CamoState | null { const b = this.body; if (!b) return null; const K = b.skin.camo; return { active: this.on, auto: this.on && this.auto, substrate: this.ground.kind, ground: GROUND[this.ground.kind].name, color: this.colour, color1: hex(this.a), color2: hex(this.b), pattern: this.pattern, papillae: this.rough, bumpy: this.rough > 0.5, shown: { color: [K[0].x, K[0].y, K[0].z], color2: [K[1].x, K[1].y, K[1].z], papillae: K[1].w, mix: K[0].w }, match: this.match, camouflageMatch: this.match }; }
 }

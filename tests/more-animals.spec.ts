@@ -41,7 +41,7 @@ test('the signatures do what they say: spines, flutter, bark, glide and light', 
   await api(page, 'become', 'chicken'); await step(page, 10); const y = (await pos(page))[1]; await api(page, 'useAbility'); await step(page, 14); expect((await pos(page))[1], 'a short flutter').toBeGreaterThan(y + 0.12); expect((await api(page, 'movement')).verb).toBe('flutter'); await step(page, 150); expect(Math.abs((await pos(page))[1] - y), 'and down again').toBeLessThan(0.6);
   // Whichever way a hen walks, she does not walk into the sea.
   for (let i = 0; i < 8; i++) { await step(page, 120, { y: 1, x: i % 2 ? 0.3 : -0.3, boost: true }); const g = await api(page, 'groundHeight') as number; expect(g, 'she keeps to the shallows').toBeGreaterThan(-0.6); }
-  await api(page, 'become', 'sea-lion'); await api(page, 'moveTo', 2, -4, 8, 0); await api(page, 'useAbility'); await step(page, 20); expect(Math.abs((await api(page, 'movement')).bank), 'rolls as it barks').toBeGreaterThan(0.4);
+  await api(page, 'become', 'sea-lion'); await api(page, 'moveTo', 2, -4, 8, 0); await api(page, 'useAbility'); await step(page, 20); expect(Math.abs((await api(page, 'movement')).barrel), 'rolls as it barks').toBeGreaterThan(0.4);
   await api(page, 'become', 'human'); await api(page, 'moveTo', 2, -4, 8, 0); await api(page, 'useAbility'); await step(page, 5); expect((await api(page, 'getHumanBreath')).gliding).toBe(true);
 });
 
@@ -72,7 +72,7 @@ const LIVES: [line: string, species: string, stages: [string, string][]][] = [
 for (const [line, species, stages] of LIVES) test(`growing up: ${stages.map((s) => s[0]).join(', ')}`, async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page); expect(await api(page, 'startLifeStage', line)).toBe(true); const sizes: number[] = [], risks: number[] = [], kits = new Set<string>();
   for (const [i, [id, verb]] of stages.entries()) {
-    if (i) { const s = await api(page, 'advanceLifeStage'); expect(s.stageId).toBe(id); await frames(page); await expect(page.locator('.morph')).toHaveClass(/on/); }
+    if (i) { /* looked at in the same breath: on a slow machine the banner can be gone again in two frames */ const s = await page.evaluate(() => { const n = (window as any).__echotide.advanceLifeStage(), b = document.querySelector('.morph')!; return { stageId: n.stageId, on: b.classList.contains('on'), says: b.textContent }; }); expect(s.stageId).toBe(id); expect(s.on, 'a banner for the moment').toBe(true); expect(s.says).toContain('metamorphosis'); }
     const s = await api(page, 'getLifeStageState') as Snap; expect(s).toMatchObject({ lineId: line, species, stageId: id, stageIndex: i, stageCount: 3, complete: i === 2 }); expect(await api(page, 'form')).toBe(species); await step(page, 60, { y: 1 }); expect((await api(page, 'movement')).verb).toMatch(new RegExp(verb)); sizes.push(await api(page, 'bodySize')); risks.push(s.predatorRiskMultiplier); kits.add((await api(page, 'kit')).slots.join()); expect((await pos(page)).every(Number.isFinite)).toBe(true);
   }
   expect(sizes[2], 'grown up is bigger').toBeGreaterThan(sizes[0]); expect(risks[0], 'and safer').toBeGreaterThan(risks[2]); expect(kits.size, 'with powers of its own at every age').toBe(3); expect(await api(page, 'advanceLifeStage'), 'and there is nothing after that').toBeNull();

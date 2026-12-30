@@ -109,7 +109,7 @@ export class Creature {
   private whim = 0; private wx = 0; private wy = 0; /** Falling or jumping, m/s. */ vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
   // How this body is being itself at the moment; see Feel.ts.
   /** Seconds of long glide left after a sprint, and 0..1 of how still the tail is. */ coast = 0; still = 0; /** 0..1 riding a wave face or a bow wave. */ ride = 0; /** Leaps in a row, and seconds since the last came down. */ porps = 0; private dryT = 99;
-  /** Octopus: 0..1 matched to the ground it sits on, and how long it has kept still. */ hush = 0; private quiet = 0;
+  /** Octopus: 0..1 matched to the ground it sits on, and how long it has kept still. */ hush = 0; /** Wearing colours the player chose: keeping still no longer hides it, only wearing the right ones does. */ dressed = false; private quiet = 0;
   /** Crab: 0..1 under the sand; asked to dig in; seconds an ability keeps it there; seconds of springing out. */ buried = 0; digging = false; digT = 0; popT = 0; private dug = false; private spent = false;
   /** Turtle: seconds of fresh breath, of the breath being taken, and until the next is worth taking. */ fresh = 0; sip = 0; private lungs = 0;
   /** Wings: 0..1 carried by warm air, 0..1 folded into a stoop, seconds of the pull-up out of one, and which have been told. */ soar = 0; stoop = 0; pull = 0; soared = false; stooped = false;
@@ -144,14 +144,14 @@ export class Creature {
   /** Forget every mood of movement: a fresh start, or somebody else's body now. */
   settle() { this.coast = this.still = this.ride = this.porps = this.hush = this.quiet = this.buried = this.digT = this.popT = this.fresh = this.sip = this.lungs = this.soar = this.stoop = this.pull = 0; this.dryT = 99; this.digging = this.dug = this.spent = this.soared = this.stooped = false; }
   /** Nothing that hunts by eye can pick it out. */
-  get stealth() { return this.hush > 0.7 || this.buried > 0.7 || this.match > 0.62; }
+  get stealth() { return (this.hush > 0.7 && !this.dressed) || this.buried > 0.7 || this.match > 0.62; }
   get burrowed() { return this.buried > 0.7; } get soaring() { return this.soar > 0.5; } get diving() { return this.stoop > 0.5; }
   /** The top speed this body could be holding right now. */
   get reach() { return this.burst.active ? Math.max(this.burst.def.burst, this.m.boost) : this.m.boost; }
   get verb(): Verb {
     const f = this.form, fast = this.speed > this.m.cruise * 1.35; if (this.air) return LEAPERS.includes(f) && !this.tricks.log.length ? 'porpoise' : 'breach'; if (this.flyer) return this.sit > 0 ? 'perch' : this.pull > 0 ? 'pull-up' : this.diving ? 'dive-bomb' : this.soaring ? 'soar' : this.beat > 0.35 ? 'flap' : 'fly';
     if (this.gait === 'cocoon') return 'cocoon'; if (this.paddling) return this.burst.active ? 'burst' : 'crab-swim'; if (this.gait === 'foot' || this.ashore) return this.flutter > 0 ? 'flutter' : !this.grounded ? 'hop' : this.speed > 0.02 ? (f === 'urchin' || f === 'butterfly' ? 'creep' : this.boostK > 0.5 ? 'run' : 'walk') : f === 'sea-lion' ? 'haul-out' : 'rest'; if (this.gait === 'drift') return this.burst.active ? 'burst' : 'drift';
-    if (f === 'crab') return this.buried > 0.35 ? 'burrow' : this.popT > 0 ? 'ambush' : !this.grounded ? 'hop' : this.speed > 0.05 ? 'scuttle' : 'rest'; if (this.hush > 0.7) return 'camouflage'; if (this.gripping) return this.speed > 0.05 ? 'crawl' : 'rest';
+    if (f === 'crab') return this.buried > 0.35 ? 'burrow' : this.popT > 0 ? 'ambush' : !this.grounded ? 'hop' : this.speed > 0.05 ? 'scuttle' : 'rest'; if (this.hush > 0.7 && (!this.dressed || this.match > 0.62)) return 'camouflage'; if (this.gripping) return this.speed > 0.05 ? 'crawl' : 'rest';
     if (this.burst.active) return this.soft ? 'jet' : 'burst'; if (this.sip > 0) return 'fresh-breath'; if (this.ride > 0.35) return 'wake-surf'; if (this.coast > 0 && this.still > 0.4) return 'glide'; return this.soft && fast ? 'jet' : f === 'turtle' ? 'paddle' : 'swim';
   }
 
