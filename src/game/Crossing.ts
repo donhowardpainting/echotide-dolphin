@@ -65,15 +65,15 @@ export class Crossing {
 
   // ------------------------------------------------------------ going
   /** Let the water close in, then do this, as soon as `to` is ready. */
-  begin(to: RegionId, border: boolean, go: () => void) { this.to = to; this.border = border; this.go = go; this.rising = true; this.late = this.wait = 0; this.g.post.readyHaze(); this.prepare(to, true); }
+  begin(to: RegionId, border: boolean, go: () => void) { this.to = to; this.border = border; this.go = go; this.rising = true; /* from this very step, not the next picture: or the current turns whoever is leaving round before the haze has begun */ TIDE.open = border; this.late = this.wait = 0; this.g.post.readyHaze(); this.prepare(to, true); }
   /** Turned back, or somewhere else altogether: the water clears again. */
-  cancel(now = false) { this.go = null; this.rising = false; this.to = null; if (now) this.haze = this.old = 0; }
+  cancel(now = false) { this.go = null; this.rising = TIDE.open = false; this.to = null; if (now) this.haze = this.old = 0; }
   private get ready() { return /* nobody should be left in the haze for the sake of a stutter: what is not done by then is done at once */ this.wait > 4 || this.to === this.here() || (this.job?.id === this.to && this.job!.ready); }
   /** Once a frame, by the clock on the wall. `still` while a sheet is up. */
   frame(dt: number, still: boolean) {
     this.work(dt); if (still) return; TIDE.open = this.rising && this.border; if (!this.active) { this.to = null; return; } const d = Math.min(dt, 0.1), g = this.g; g.dirty = 3; this.old = Math.max(0, this.old - d / MELT);
     if (!this.rising) { this.haze = Math.max(0, this.haze - d / FALL); if (!this.active) g.post.dropHaze(); return; }
     /* by the clock, but never in a jump, however long the frame: a slow machine gets as many steps, and is let off some of the waiting instead */ this.haze = Math.min(1, this.haze + clamp(this.span, d, this.border ? 0.13 : 0.2) / RISE); if (this.haze < 1 || !this.ready) return; /* a leap is finished first, if it is a short one */ this.late += this.span; if (g.body.air && !g.body.flyer && this.late < 1.5) return;
-    const go = this.go; this.go = null; this.rising = false; this.swapping = true; const t = performance.now(); try { g.post.keep(); this.old = 1; go?.(); } finally { this.swapping = false; this.took = performance.now() - t; }
+    const go = this.go; this.go = null; this.rising = TIDE.open = false; this.swapping = true; const t = performance.now(); try { g.post.keep(); this.old = 1; go?.(); } finally { this.swapping = false; this.took = performance.now() - t; }
   }
 }
