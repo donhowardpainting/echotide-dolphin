@@ -78,7 +78,7 @@ function renderer(canvas: HTMLCanvasElement) {
 export class Game {
   // World and systems. Checkpoints and the debug API stage scenes through these, so they are readable from outside.
   readonly reef: Reef; readonly star: StarWorld; readonly planet: PlanetWorld; readonly micro: MicroWorld; readonly atom: AtomWorld; readonly dir = new ScaleDirector(); readonly chase = new ChaseCamera(); readonly hud = new HUD(); readonly audio = new AudioEngine(); readonly journal = new Journal(); readonly input: Input; readonly clock = new FixedClock(60);
-  readonly r: WebGLRenderer; readonly tier: Tier; private q; private bakes: Bakes; private post: Post;
+  readonly r: WebGLRenderer; readonly tier: Tier; private q; private bakes: Bakes; post: Post;
   readonly map: ControllerMap; readonly tutorial: Tutorial; readonly haptics: Haptics; private readonly controls: Controls;
   readonly sandbox: Sandbox; /** Three abilities and a passive for every animal, and how well each is known. */ readonly kits = new Kits(this); readonly eras: Eras; /** Biomes, Leviathans, the Trophy Reef, Photo Mode, and everything to do and find. */ readonly quest: Expedition; /** The blue whale, the pod, and the fight of an orca against a giant. */ readonly pod: OrcaHunt; /** The other seas, the depths, and what is hidden in them. */ readonly earth: WorldExplorer; /** Mycelium Hollow, under the island. */ readonly fungi: FungiWorld; readonly guide: FieldGuide; readonly lab: Lab; /** The last design let loose, and what the numbers said. */ released: { genome: Genome; profile: Profile } | null = null; readonly notes = new FieldNotes(); /** What has happened near you, and what the animals make of it. */ readonly chronicle = new Chronicle(); readonly voices: Voices;
   // Who you are, who you were, and who you could be.
@@ -452,7 +452,7 @@ export class Game {
     const asp = innerWidth / innerHeight, h = this.dir.hop, P = this.post; this.post.noShafts(); const need = (w: WorldId) => !h ? this.dir.world === w : h.from === w || h.to === w; if (need('ocean') || need('cretaceous')) this.bakes.caustics(); const living = !!this.eras.here || this.dir.world === 'ocean', glow = living ? Math.max(world.fx.bio * Number(this.dir.world === 'ocean'), world.fx.abyss) * 0.16 : 0; let lens = { on: false, cx: 0.5, cy: 0.5, p: 0, inner: 'ocean' as WorldId };
     if (h) { const outer = h.inward ? h.from : h.to, inner = h.inward ? h.to : h.from, p = this.dir.p; if (p < 0.985) this.draw(outer, P.rtA, asp); if (p > 0.01) this.draw(inner, P.rtB, asp); const cam = isEraWorld(outer) ? this.eras.world(outer).cam : { star: this.star, planet: this.planet, micro: this.micro, atom: this.atom, ocean: this.reef }[outer].cam; lens = { on: true, ...this.lensCentre(outer, cam), p, inner }; }
     else this.draw(this.dir.world, P.rtA, asp);
-    P.compose(lens, { exposure: this.exposure * (1 + this.sandbox.glare * 1.1), bloom: this.fungi.inside ? 0.36 : this.dir.world === 'star' ? 0.30 : (this.dir.world === 'ocean' ? 0.24 : 0.32) + glow, wet: this.dir.world === 'ocean' ? this.wet : 0, rush: this.rush * Number(!this.quest.photo.open), look: this.quest.look });
+    P.compose(lens, { exposure: this.exposure * (this.dir.world === 'ocean' && !this.fungi.inside ? this.earth.adapt : 1) * (1 + this.sandbox.glare * 1.1), bloom: this.fungi.inside ? 0.36 : this.dir.world === 'star' ? 0.30 : (this.dir.world === 'ocean' ? 0.24 : 0.32) + glow, wet: this.dir.world === 'ocean' ? this.wet : 0, rush: this.rush * Number(!this.quest.photo.open), look: this.quest.look });
   }
 
   /** Draw the current view now and count any pixel a shader got wrong. */
@@ -496,6 +496,6 @@ export class Game {
     if (this.fungi.inside) { this.audio.frame(dt, this.fungi.sound); return; }
     const e = this.eras.here; if (e) { const b = e.body; this.audio.frame(dt, { form: this.form, world: e.era, above: !!e.above, speed: clamp(b.speed / b.m.run, 0, 1.2), stride: 0, depth: Math.max(0, e.surf(b.pos.x, b.pos.z) - b.pos.y), hidden: document.hidden, shore: 0, wings: b.flyer ? b.beat : 0, whirl: 0 }); return; }
     const b = this.body, sea = this.dir.world === 'ocean', shore = sea ? clamp(1 - Math.abs(this.reef.ter.height(b.pos.x, b.pos.z)) / 7, 0, 1) : 0;
-    this.audio.frame(dt, { form: this.form, world: this.dir.world, above: !!this.reef.above, speed: clamp(b.speed / b.m.boost, 0, 1.2), stride: b.form === 'crab' && b.grounded ? b.speed * 24 : 0, depth: Math.max(0, -b.pos.y), hidden: document.hidden, shore, wings: sea && b.flyer ? b.beat : 0, whirl: b.air ? b.tricks.whirl : 0, biome: this.reef.biomes.here });
+    this.audio.frame(dt, { form: this.form, world: this.dir.world, above: !!this.reef.above, speed: clamp(b.speed / b.m.boost, 0, 1.2), stride: b.form === 'crab' && b.grounded ? b.speed * 24 : 0, depth: Math.max(0, -b.pos.y), hidden: document.hidden, shore, wings: sea && b.flyer ? b.beat : 0, whirl: b.air ? b.tricks.whirl : 0, biome: this.reef.biomes.here, region: this.earth.bound });
   }
 }

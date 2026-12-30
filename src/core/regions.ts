@@ -72,13 +72,11 @@ export const bearing = (dx: number, dz: number) => POINTS[(Math.round(Math.atan2
 
 /** Something that owns GPU memory and can give it all back. */
 export interface RegionScene { readonly id: RegionId; dispose(): void }
-/** Keeps exactly one region in memory. The one you leave is given back before the next is built, so nothing adds up however far you travel. */
+/** Holds the one region you are in. The next is built beside it and the last is given back a piece at a time (see Crossing), so nothing adds up however far you travel. */
 export class RegionStreamer<S extends RegionScene> {
   private held: S | null = null; loads = 0; unloads = 0;
-  constructor(private readonly build: (id: RegionId) => S) {}
   get scene() { return this.held; } get active(): RegionId | null { return this.held?.id ?? null; } get loaded(): RegionId[] { return this.held ? [this.held.id] : []; }
-  load(id: RegionId): S { if (this.held?.id === id) return this.held; this.unload(); this.loads++; return (this.held = this.build(id)); }
-  unload() { if (!this.held) return; this.held.dispose(); this.held = null; this.unloads++; }
+  /** Put a finished region in place. @returns the one it replaces, to be given back. */ swap(next: S): S | null { const was = this.held; this.held = next; this.loads++; if (was) this.unloads++; return was; }
 }
 
 export const WORLD_KEY = 'echotide.world.v1';

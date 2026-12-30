@@ -7,7 +7,7 @@ import { Helm, STEEP } from '../core/Helm';
 import { isCephalopod, isFlyer, isInsect, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
-import { afar, REEF_C, REEF_R, type Terrain } from '../worlds/Terrain';
+import { afar, range, REEF_C, REEF_R, TIDE, type Terrain } from '../worlds/Terrain';
 import { Dash, DASHES } from './Dash';
 import { FEEL, type Moment, type Verb } from './Feel';
 import { flyBird, flyerInstinct, flyInsect, flyTo } from './Flight';
@@ -78,7 +78,7 @@ export interface Wish { yaw: number; pitch: number; go: number }
 const F = new Vector3(), D = new Vector3(), G1 = new Vector3(), G2 = new Vector3(), QU = new Quaternion(), UP = new Vector3(0, 1, 0), QY = new Quaternion(), QX = new Quaternion(), XX = new Vector3(1, 0, 0), ZZ = new Vector3(0, 0, 1);
 const LEAPERS: readonly OceanForm[] = ['dolphin', 'orca'];
 /** Share of cruising speed kept while the stick is at rest: fish keep gliding, soft bodies hang in the water. */
-const GLIDE = 0.62, HANG = 0.12;
+const HUB = { x: 0, z: 0 }, GLIDE = 0.62, HANG = 0.12;
 
 /** A living body. Whoever holds it, the player or its own instincts, drives it through the same controls. */
 export class Creature {
@@ -157,6 +157,7 @@ export class Creature {
     this.yaw = wrapPi(this.yaw + wrapPi(Math.atan2(p.x - a.x, p.z - a.z) - this.yaw) * k); this.pitch += (clamp(Math.atan2(a.y - p.y, Math.hypot(a.x - p.x, a.z - p.z) + 0.1), -1, 0.9) - this.pitch) * k;
   }
 
+  /** Left alone, the player's body makes its own way: this heading, or null while somebody is steering. */ roam: number | null = null;
   /** Where the mouse is pointing it. */ readonly helm = new Helm();
   /** The Simple scheme. Up is up: the stick is the body's own, whichever way the camera looks, and the body keeps swimming while it is steered. */
   private direct(c: Ctl): Wish {
@@ -186,7 +187,7 @@ export class Creature {
     if (this.air) { this.fly(dt, c, e, surf); return; }
     const w = mine ? this.wish(c, e) : null, D2 = this.burst;
     if (this.form === 'octopus') { const o = w ?? { yaw: this.yaw - c.x, pitch: c.y, go: Math.min(1, Math.hypot(c.x, c.y)) }; if (grips(this, dt, o, boost > 0.6, e)) { creep(this, dt, o, boost, e); this.stance = damp(this.stance, 1, 7, dt); return; } this.stance = damp(this.stance, 0, 6, dt); }
-    this.wet = damp(this.wet, 0, 6, dt); const K = FEEL[this.form], fast = clamp((this.speed - m.cruise) / (m.boost - m.cruise), 0, 1), kick = D2.active || boost > 0.5; let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = afar(p.x, p.z);
+    this.wet = damp(this.wet, 0, 6, dt); const K = FEEL[this.form], fast = clamp((this.speed - m.cruise) / (m.boost - m.cruise), 0, 1), kick = D2.active || boost > 0.5; let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = !mine ? afar(p.x, p.z) : TIDE.open || this.roam !== null ? 0 : afar(p.x, p.z) - 14; /* whoever means to leave gets as far as the border first */ if (w && this.roam !== null) w.yaw = this.roam;
     if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
     if (kick) this.coast = K.coast; else if (this.coast > 0) { const was = this.coast; this.coast = this.speed > m.cruise * 1.08 ? was - dt : 0; if (mine && was === K.coast && this.speed > m.cruise * 1.8) e.moment(this, 'coast', this.speed / m.boost); } const gliding = mine && !kick && this.coast > 0;
     const own = !!w && !!c.direct, maxP = own ? STEEP : lerp(1.32, 0.98, m.mass), level = own && !c.y && !c.lift && !this.helm.on && !this.breachT;
@@ -195,7 +196,7 @@ export class Creature {
       const deep = surf - p.y; if (m.leap && boost > 0.5 && !this.breachT && c.y > 0.5 && w.pitch > -0.12 && deep < 7) w.pitch = Math.max(w.pitch, deep < 4 * Math.sqrt(k) ? 0.85 : 0.42); // near the surface, a charge ahead becomes a porpoising leap
       if (this.breachT > 0) { w.pitch = 1; w.go = 1; } else if (this.soft && w.go < 0.05 && this.form === 'octopus') w.pitch = own ? -0.18 : -0.5; /* at rest it sinks, but never so far down that Up has to undo it first */
       if (this.wall > 0) w.pitch = Math.max(w.pitch, 0.06);
-      this.steer(dt, w.yaw, far > REEF_R ? 1 : 0.45 + 0.55 * Math.min(1, w.go), m.turn * lerp(1.5, 1.15, m.mass) * (D2.active ? 1.5 : 1) * lerp(1, K.hold, fast) * (gliding ? K.sweep : 1), lerp(4.6, 1.7, m.mass));
+      this.steer(dt, w.yaw, far > REEF_R || this.roam !== null ? 1 : 0.45 + 0.55 * Math.min(1, w.go), m.turn * lerp(1.5, 1.15, m.mass) * (D2.active ? 1.5 : 1) * lerp(1, K.hold, fast) * (gliding ? K.sweep : 1), lerp(4.6, 1.7, m.mass));
       this.pitV = damp(this.pitV, clamp((clamp(w.pitch, -maxP, maxP) - this.pitch) * lerp(4, 1.9, m.mass) * (level ? 0.5 : 1), -1, 1) * m.pitch * (own ? (this.soft ? 1.6 : lerp(1.15, 1.75, m.mass)) : 1.15), lerp(10, own ? 5 : 3, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP);
     } else {
       const keen = this.mind.keen; this.turnV = damp(this.turnV, -x * m.turn * (1 + boost * 0.15) * keen, lerp(6, 1.6, m.mass) * keen, dt); this.yaw += this.turnV * dt;
@@ -314,7 +315,8 @@ export class Creature {
       const f = this.follow.pos, k = 1 - Math.exp(-0.9 * dt), nx = this.anchor.x + (f.x - this.anchor.x) * k, nz = this.anchor.z + (f.z - this.anchor.z) * k; if (e.ter.height(nx, nz) < -5.5) { this.anchor.x = nx; this.anchor.z = nz; }
       this.depth = clamp(f.y + (this.follow.form === 'crab' ? 3.0 : this.form === 'whale' ? 1 : 1.4), -40, -2.0);
     }
-    const dir = this.id % 2 ? 1 : -1, an = Math.atan2(p.z - this.anchor.z, p.x - this.anchor.x) + dir * 0.75, tx = this.anchor.x + Math.cos(an) * this.orbit, tz = this.anchor.z + Math.sin(an) * this.orbit; let ty = this.depth + Math.sin(e.t * 0.23 + this.id) * this.orbit * 0.12; const jumper = LEAPERS.includes(this.form);
+    const { x: ax, z: az } = range(this.anchor, this.orbit, HUB);
+    const dir = this.id % 2 ? 1 : -1, an = Math.atan2(p.z - az, p.x - ax) + dir * 0.75, tx = ax + Math.cos(an) * this.orbit, tz = az + Math.sin(an) * this.orbit; let ty = this.depth + Math.sin(e.t * 0.23 + this.id) * this.orbit * 0.12; const jumper = LEAPERS.includes(this.form);
     a.boost = false; if (jumper) { this.leapT -= dt; if (this.leapT < 0) ty = 3; if (this.leapT < -3 || this.air) this.leapT = (this.form === 'orca' ? 22 : 13) + e.rnd() * 18; a.boost = this.leapT < 0; }
     const wp = clamp((ty - p.y) / (this.orbit * 0.7 + 1), -0.8, 0.85), leaping = this.leapT < 0 && jumper; a.x = clamp(wrapPi(Math.atan2(p.x - tx, p.z - tz) - this.yaw) * -1.5, -1, 1) + this.wx * 0.3; a.y = leaping ? 1 : clamp((wp - this.pitch) * 2.2 + this.wy, -1, 1); if (leaping && this.pitch > 0.95) a.y = 0; return this.avoidShore(a, e);
   }

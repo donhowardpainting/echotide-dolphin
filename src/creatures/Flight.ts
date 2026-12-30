@@ -3,15 +3,15 @@ import { isInsect } from '../core/forms';
 import { STEEP } from '../core/Helm';
 import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
-import { REEF_C } from '../worlds/Terrain';
+import { range, REEF_C, TIDE } from '../worlds/Terrain';
 import type { Creature, Env } from './Creature';
 import { FEEL } from './Feel';
 
-const D = new Vector3(), SKY_R = 175;
+const D = new Vector3(), HUB = { x: 0, z: 0 }, SKY_R = 175;
 /** Steering shared by everything with wings: smoothed turn and pitch rates, and a wind that leans you home. */
 function steer(c: Creature, dt: number, ctl: Ctl, boost: number, level: number) {
   const m = c.m, p = c.pos; let x = ctl.x, y = ctl.y; if (ctl.direct && c.helm.take(ctl.aim, c.yaw, c.pitch, Math.hypot(x, y) > 0.05)) { x = clamp(wrapPi(c.helm.yaw - c.yaw) * -4 / m.turn, -1, 1); y = clamp(((c.helm.pitch - c.pitch) * 5) / m.pitch, -1, 1); } const dx = p.x - (REEF_C.x - 60), dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
-  if (far > SKY_R) x = lerp(x, clamp(wrapPi(Math.atan2(dx, dz) - c.yaw) * -1.4, -1, 1), smooth(SKY_R, SKY_R + 30, far));
+  if (c.player && c.roam !== null) x = clamp(wrapPi(c.roam - c.yaw) * -1.4, -1, 1); else if (far > SKY_R) x = lerp(x, clamp(wrapPi(Math.atan2(dx, dz) - c.yaw) * -1.4, -1, 1), smooth(SKY_R, SKY_R + 30, far));
   const K = FEEL[c.form], fast = clamp((c.speed - m.cruise) / (m.boost - m.cruise), 0, 1); c.turnV = damp(c.turnV, -x * m.turn * (1 + boost * 0.12) * (c.player ? lerp(1.08, K.hold, fast) : 1), 5, dt); c.yaw += c.turnV * dt;
   const against = y * c.pitch < 0 ? 1 + Math.min(1.2, Math.abs(c.pitch) * 1.8) : 1; // pushing over from a climb, or pulling out of a dive, bites harder
   c.pitV = damp(c.pitV, y * m.pitch * against, 11, dt); c.pitch = clamp(c.pitch + c.pitV * dt, ctl.direct ? -STEEP : -1.2, ctl.direct ? STEEP : 1.0); if (Math.abs(y) < 0.05) c.pitch = damp(c.pitch, level, 1.3, dt);
@@ -66,7 +66,7 @@ export function flyerInstinct(c: Creature, dt: number, e: Env, a: Ctl): Ctl {
     if (c.perch && c.perchT > 0) c.perch = null; const an = e.t * (0.25 + 0.05 * (c.id % 3)) * (c.id % 2 ? 1 : -1) + c.id * 2.1; D.set(c.anchor.x + Math.cos(an) * c.orbit, 0, c.anchor.z + Math.sin(an * 1.3) * c.orbit); D.y = e.ground(D.x, D.z) + c.depth + 0.25 * Math.sin(e.t * 0.9 + c.id); return aim(c, a, D, 2);
   }
   if (c.follow) { c.anchor.lerp(c.follow.pos, 1 - Math.exp(-0.6 * dt)); }
-  c.leapT -= dt; if (c.leapT < -4) c.leapT = 12 + e.rnd() * 14; const swoop = c.leapT < 0, dir = c.id % 2 ? 1 : -1, an = Math.atan2(p.z - c.anchor.z, p.x - c.anchor.x) + dir * 0.7; D.set(c.anchor.x + Math.cos(an) * c.orbit, 0, c.anchor.z + Math.sin(an) * c.orbit);
+  c.leapT -= dt; if (c.leapT < -4) c.leapT = 12 + e.rnd() * 14; const swoop = c.leapT < 0, dir = c.id % 2 ? 1 : -1, { x: hx, z: hz } = TIDE.abroad ? range(c.anchor, c.orbit, HUB) : c.anchor, an = Math.atan2(p.z - hz, p.x - hx) + dir * 0.7; D.set(hx + Math.cos(an) * c.orbit, 0, hz + Math.sin(an) * c.orbit);
   const low = Math.max(e.ground(D.x, D.z), 0); D.y = swoop ? low + 1.6 : Math.max(c.depth + 3 * Math.sin(e.t * 0.2 + c.id * 2), low + 5); return aim(c, a, D, 1.5);
 }
 /** Steer a winged body toward a point; the ecosystem uses it for hunting dives. */

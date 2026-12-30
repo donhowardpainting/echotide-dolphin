@@ -26,6 +26,7 @@ export class Particles {
       const f = Math.exp(-dr * dt); this.v[j] *= f; this.v[j + 1] *= k === BUBBLE || k === SPRAY || k === MIST ? 1 : f; this.v[j + 2] *= f; for (let a = 0; a < 3; a++) this.p[j + a] += this.v[j + a] * dt; this.d[i * 4 + 2] = Math.max(0, this.life[i] / this.max[i]); }
     this.g.attributes.position.needsUpdate = true; this.g.attributes.aD.needsUpdate = true;
   }
+  /** Carry everything along with a body that has changed seas. */ carry(d: Vector3) { for (let i = 0; i < N; i++) { this.p[i * 3] += d.x; this.p[i * 3 + 1] += d.y; this.p[i * 3 + 2] += d.z; } this.g.attributes.position.needsUpdate = true; }
   /** How many of a kind are still drifting, not counting those other animals left. */
   count(kind: number) { let n = 0; for (let i = 0; i < N; i++) if (this.life[i] > 0 && this.d[i * 4 + 1] === kind && !this.wild[i]) n++; return n; }
   clear() { this.life.fill(0); for (let i = 0; i < N; i++) this.d[i * 4 + 2] = 0; }

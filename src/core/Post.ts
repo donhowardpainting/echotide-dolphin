@@ -1,5 +1,6 @@
 import { AdditiveBlending, Color, DepthTexture, HalfFloatType, Matrix4, NoBlending, Scene, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import { flatCam, fsQuad, G } from './globals';
+import { SEA, seaUniforms } from './materials';
 import { GLSL_PALETTE, PAL } from './palette';
 import joint from '../shaders/joint.glsl?raw';
 import shaft from '../shaders/shaft.glsl?raw';
@@ -28,6 +29,7 @@ export const samplesFor = (msaa: number, pixels: number) => (pixels > 2.4e6 ? Ma
 export class Post {
   readonly rtA: WebGLRenderTarget; readonly rtB: WebGLRenderTarget; private rtC: WebGLRenderTarget; private rtS: WebGLRenderTarget; private rtS2: WebGLRenderTarget; private sB = new Scene(); private mips: WebGLRenderTarget[] = [];
   private sJ = new Scene(); private sS = new Scene(); private sD = new Scene(); private sU = new Scene(); private sF = new Scene();
+  /** Between two seas: haze, and the last picture of the one before. */ private sM: Scene | null = null; private rtO: WebGLRenderTarget | null = null; private misty = false; private readonly um = { tA: { value: null as unknown }, tDepth: { value: null as unknown }, tShaft: { value: null as unknown }, tOld: { value: null as unknown }, uShA: { value: 0 }, uShTint: G.uBeam, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() }, uHaze: { value: 0 }, uReach: { value: 14 }, uOld: { value: 0 }, uGain: { value: 1 } };
   private uj; private us; private ub; private ud; private uu; private uf;
 
   constructor(private r: WebGLRenderer, private readonly msaa: number, steps: number) {
@@ -49,7 +51,7 @@ export class Post {
   }
   setSize(w: number, h: number) {
     this.rtA.samples = this.rtB.samples = samplesFor(this.msaa, w * h);
-    for (const t of [this.rtA, this.rtB, this.rtC]) t.setSize(w, h); this.rtS.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.rtS2.setSize(this.rtS.width, this.rtS.height); this.ub.uPx.value.set(1 / this.rtS.width, 1 / this.rtS.height);
+    for (const t of [this.rtA, this.rtB, this.rtC]) t.setSize(w, h); this.rtO?.setSize(w, h); this.rtS.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.rtS2.setSize(this.rtS.width, this.rtS.height); this.ub.uPx.value.set(1 / this.rtS.width, 1 / this.rtS.height);
     this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1)))); this.uj.uAsp.value = this.uf.uAsp.value = w / h;
   }
   /** Shafts for whichever target holds the ocean this frame. */
@@ -62,10 +64,27 @@ export class Post {
     const count = (t: WebGLRenderTarget) => { const n = t.width * t.height * 4, b = new Uint16Array(n); this.r.readRenderTargetPixels(t, 0, 0, t.width, t.height, b); let bad = 0, neg = 0; for (let i = 0; i < n; i += 4) { let k = 0, m = 0; for (let j = i; j < i + 3; j++) { if ((b[j] & 0x7c00) === 0x7c00) k = 1; else if (b[j] > 0x8000) m = 1; } bad += k; neg += m; } return { bad, neg }; };
     const a = count(this.rtA), c = count(this.rtC); return { scene: a.bad, negative: a.neg, final: c.bad + c.neg, pixels: this.rtA.width * this.rtA.height };
   }
-  noShafts() { this.uj.uShA.value = this.uj.uShB.value = 0; }
+  noShafts() { this.uj.uShA.value = this.uj.uShB.value = 0; this.misty = false; }
+  // ------------------------------------------------------------ between two seas
+  /** Have the haze compiled and its memory set aside before it is needed. */
+  readyHaze() {
+    if (!this.rtO) this.rtO = new WebGLRenderTarget(this.rtC.width, this.rtC.height, { type: HalfFloatType, depthBuffer: false }); if (this.sM) return; this.sM = new Scene();
+    this.sM.add(fsQuad({ uniforms: seaUniforms(this.um), defines: { NO_SHADOW: '' }, blending: NoBlending, fragmentShader: `${SEA}${SANE} varying vec2 vUv; uniform sampler2D tA, tDepth, tShaft, tOld; uniform float uShA, uHaze, uReach, uOld, uGain; uniform vec3 uShTint, uEye; uniform mat4 uInv;
+      float thick(float L, float r){ return (1. - exp(-pow(max(L / r, 1e-4), 2.4))) * uHaze; }
+      void main(){ vec3 c = sane(tA, vUv); float z = texture(tDepth, vUv).r; vec4 h = uInv * vec4(vUv * 2. - 1., z * 2. - 1., 1.); vec3 d = h.xyz / h.w - uEye; float L = length(d); d /= max(L, 1e-4);
+        if (uEye.y < 0.) c = mix(c, waterCol(d, -uEye.y), thick(L, uReach)); else if (z < .9999) c = mix(c, sky(normalize(vec3(d.x, .05, d.z))) * .92, thick(L, uReach * 3.5));
+        c += texture(tShaft, vUv).rgb * uShA * uShTint; gl_FragColor = vec4(uOld > 0. ? mix(c, sane(tOld, vUv) * uGain, uOld) : c, 1.); }` }));
+    const was = this.r.getRenderTarget(); this.r.setRenderTarget(this.rtO); this.r.compile(this.sM, flatCam); this.r.setRenderTarget(was);
+  }
+  /** Lay haze over the sea just drawn: how much, how far one can still see through it, how much of the kept picture is left, and how much brighter it should be to look as it did. */
+  haze(k: number, reach: number, old: number, gain: number, cam: PerspectiveCamera) { this.readyHaze(); const u = this.um; this.misty = true; u.uHaze.value = k; u.uReach.value = reach; u.uOld.value = old; u.uGain.value = gain; u.uEye.value.copy(cam.position); u.uInv.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); }
+  /** Keep the picture now on screen, to melt away over the next ones. */
+  keep() { this.readyHaze(); [this.rtC, this.rtO] = [this.rtO!, this.rtC]; }
+  /** Give the memory back. The shader stays. */ dropHaze() { this.rtO?.dispose(); this.rtO = null; }
   compose(l: Lens, g: Grade) {
     const r = this.r, u = this.uj, D = this.ud, U = this.uu; u.tA.value = this.rtA.texture; u.tB.value = this.rtB.texture; u.uOn.value = l.on ? 1 : 0; u.uC.value.set(l.cx, l.cy); u.uP.value = l.p; u.uR.value = Math.exp(Math.log(0.012) + (Math.log(2.6) - Math.log(0.012)) * l.p); u.uRim.value.copy(RIM[l.inner]);
-    r.setRenderTarget(this.rtC); r.render(this.sJ, flatCam);
+    const mist = this.misty && !l.on; if (mist) { const m = this.um; m.tA.value = this.rtA.texture; m.tDepth.value = this.rtA.depthTexture; m.tShaft.value = this.rtS2.texture; m.uShA.value = u.uShA.value; m.tOld.value = this.rtO!.texture; }
+    this.uf.tC.value = this.rtC.texture; r.setRenderTarget(this.rtC); r.render(mist ? this.sM! : this.sJ, flatCam);
     let src = this.rtC; this.mips.forEach((m, i) => { D.t.value = src.texture; D.uPx.value.set(0.75 / src.width, 0.75 / src.height); D.uTh.value = i === 0 ? 1.0 : 0; r.setRenderTarget(m); r.render(this.sD, flatCam); src = m; });
     const ac = r.autoClear; r.autoClear = false; for (let i = this.mips.length - 1; i > 0; i--) { const m = this.mips[i]; U.t.value = m.texture; U.uPx.value.set(1 / m.width, 1 / m.height); r.setRenderTarget(this.mips[i - 1]); r.render(this.sU, flatCam); } r.autoClear = ac;
     const f = this.uf; f.uExp.value = g.exposure; f.uBloom.value = g.bloom; f.uWet.value = g.wet; f.uRush.value = g.rush; f.uLook.value = g.look ?? 0; r.setRenderTarget(null); r.render(this.sF, flatCam);

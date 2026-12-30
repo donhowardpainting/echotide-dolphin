@@ -1,3 +1,4 @@
+import type { RegionId } from '../core/regions';
 import type { FormId, WorldId } from '../core/forms';
 import { FORMS } from '../core/forms';
 import type { BiomeId } from '../core/biomes';
@@ -5,7 +6,7 @@ import type { KitSound } from '../core/abilities';
 import { clamp, damp } from '../core/math';
 import { VOICES, type VoiceName } from './voices';
 
-export interface AudioFrame { form: FormId; world: WorldId; above: boolean; speed: number; stride: number; depth: number; hidden: boolean; /** 0..1 nearness of breaking surf. */ shore: number; /** 0..1 how hard wings are working. */ wings: number; /** Mid-trick rotation speed. */ whirl: number; /** Which water it is, in the modern sea. */ biome?: BiomeId }
+export interface AudioFrame { form: FormId; world: WorldId; above: boolean; speed: number; stride: number; depth: number; hidden: boolean; /** 0..1 nearness of breaking surf. */ shore: number; /** 0..1 how hard wings are working. */ wings: number; /** Mid-trick rotation speed. */ whirl: number; /** Which water it is, in the modern sea. */ biome?: BiomeId; /** Which sea, or the one being crossed into. */ region?: RegionId }
 interface Bed { noise: [freq: number, q: number, gain: number]; drone: [f: number[], gain: number, cut: number, type: OscillatorType] }
 const BEDS: Record<WorldId, Bed> = {
   star:   { noise: [95, 0.6, 0.85],  drone: [[32.7, 49, 65.4, 98.6], 0.20, 210, 'sawtooth'] },
@@ -23,7 +24,10 @@ const WATERS: Record<BiomeId, Bed> = {
   abyss: { noise: [110, 0.9, 0.24],  drone: [[41.2, 61.9, 87.3, 123.8], 0.15, 640, 'sine'] },
   wreck: { noise: [235, 0.6, 0.32],  drone: [[55, 65.4, 98, 130.8], 0.07, 290, 'sawtooth'] },
 };
-const bedOf = (f: AudioFrame) => (f.world === 'ocean' && f.biome ? WATERS[f.biome] : BEDS[f.world]);
+/** Each of the other seas shifts the open-water bed a little: higher and thinner under ice, low and close over the trench. [noise pitch, noise gain, drone pitch, drone gain] */
+const SEAS: Partial<Record<RegionId, [number, number, number, number]>> = { chesapeake: [0.82, 1.1, 0.89, 1], mediterranean: [1.12, 0.9, 1.122, 1], pacific: [0.76, 1.05, 0.794, 1.15], antarctica: [1.5, 0.8, 1.335, 0.9], arctic: [1.4, 0.95, 1.189, 1], 'great-barrier-reef': [1.2, 1, 1.06, 0.95], 'mariana-trench': [0.55, 1.15, 0.667, 1.5] };
+const FAR = new Map<RegionId, Bed>(Object.entries(SEAS).map(([id, [n, g, d, k]]) => { const { noise: N, drone: D } = BEDS.ocean; return [id as RegionId, { noise: [N[0] * n, N[1], N[2] * g], drone: [D[0].map((f) => f * d), D[1] * k, D[2] * d, D[3]] }]; }));
+const bedOf = (f: AudioFrame) => (f.world === 'ocean' && f.biome ? (f.biome === 'shallows' && f.region && FAR.get(f.region)) || WATERS[f.biome] : BEDS[f.world]);
 /** Sounds for the way an animal moves. */
 export type Cue = 'swell' | 'ride' | 'coast' | 'jet' | 'shimmer' | 'breath' | 'burrow' | 'ambush' | 'thermal' | 'dive' | 'plunge' | 'pounce' | 'rustle' | 'ping';
 export type EraVoice = 'roar' | 'sonar' | 'thud' | 'step' | 'bite' | 'pack' | 'growl' | 'dash' | 'splash' | 'spent' | 'eat' | 'swoop';
@@ -87,7 +91,7 @@ export class AudioEngine {
   frame(dt: number, f: AudioFrame) {
     const wetWorld = f.world === 'ocean' || f.world === 'cretaceous', deep = wetWorld && !f.above ? 1 : 0; this.under = damp(this.under, deep, deep ? 9 : 24, dt); if (Math.abs(this.under - deep) < 0.004) this.under = deep; this.cutoff = Math.exp(Math.log(OVER.cut) + (Math.log(Math.max(1500, UNDER.cut - f.depth * UNDER.deep)) - Math.log(OVER.cut)) * this.under);
     const c = this.ctx; if (!c) return; if (f.hidden) { if (c.state === 'running') void c.suspend(); return; } if (c.state === 'suspended') void c.resume(); const t = c.currentTime;
-    const place = f.world === 'ocean' ? `ocean ${f.biome ?? 'shallows'}` : f.world; if (place !== this.world) { const slow = this.world.startsWith('ocean') && place.startsWith('ocean') ? 3 : 1; this.world = place; const b = bedOf(f); this.nf.frequency.setTargetAtTime(b.noise[0], t, 0.4 * slow); this.nf.Q.setTargetAtTime(b.noise[1], t, 0.4 * slow); this.dg.gain.setTargetAtTime(b.drone[1], t, 0.7 * slow); this.df.frequency.setTargetAtTime(b.drone[2], t, 0.5 * slow); this.osc.forEach((o, i) => { o.type = b.drone[3]; o.frequency.setTargetAtTime(b.drone[0][i], t, 0.35 * slow); }); this.next = 1; }
+    const place = f.world === 'ocean' ? `ocean ${f.biome ?? 'shallows'} ${f.region ?? ''}` : f.world; if (place !== this.world) { const slow = this.world.startsWith('ocean') && place.startsWith('ocean') ? 3 : 1; this.world = place; const b = bedOf(f); this.nf.frequency.setTargetAtTime(b.noise[0], t, 0.4 * slow); this.nf.Q.setTargetAtTime(b.noise[1], t, 0.4 * slow); this.dg.gain.setTargetAtTime(b.drone[1], t, 0.7 * slow); this.df.frequency.setTargetAtTime(b.drone[2], t, 0.5 * slow); this.osc.forEach((o, i) => { o.type = b.drone[3]; o.frequency.setTargetAtTime(b.drone[0][i], t, 0.35 * slow); }); this.next = 1; }
     this.hydro.frequency.setTargetAtTime(this.cutoff, t, 0.02); this.warm.gain.setTargetAtTime(UNDER.boost * this.under, t, 0.03); this.caveG.gain.setTargetAtTime(OVER.cavern + (UNDER.cavern - OVER.cavern) * this.under, t, 0.05); this.roomG.gain.setTargetAtTime(OVER.open * (1 - this.under), t, 0.05);
     const wild = f.world === 'savanna' || f.world === 'cretaceous', sea = f.world === 'ocean' || f.world === 'cretaceous', b = bedOf(f); this.ng.gain.setTargetAtTime(b.noise[2] * (sea ? 0.6 + f.speed * 1.5 : 1), t, 0.15);
     this.sea.frequency.setTargetAtTime(!sea || f.above ? 17000 : Math.max(420, 1150 - f.depth * 16), t, f.above && !this.above ? 0.012 : 0.05); this.wind.gain.setTargetAtTime(sea && f.above ? 0.16 + 0.22 * f.shore * (0.7 + 0.3 * Math.sin(t * 0.8)) + 0.24 * f.speed * (f.form === 'bird' ? 1 : 0.4) + 0.3 * f.whirl : 0, t, f.above ? 0.03 : 0.12); if (wild && f.above) this.wind.gain.setTargetAtTime(0.07 + 0.26 * f.speed * (f.wings > 0 ? 1 : 0.35), t, 0.1); this.above = f.above;
