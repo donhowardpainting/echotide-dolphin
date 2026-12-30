@@ -34,10 +34,13 @@ Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the
 | `B` | Abyssal dark, on and off |
 | `P` / sonar button | Sonar ping towards the nearest thing not yet found. Right after a perfect dodge, become the animal that missed you |
 | `9` | Photo Mode |
+| `;` `'` / wheel or a tap on its zoom label | Minimap out, in. A click on the minimap opens the World Map |
 | `Y` | Call a Leviathan. `U` aims at its weak points in turn |
 | Atom, planet, star | `Space` is the power of the place, `[` and `]` choose another, `F` or a click uses it, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
 
-**Controls & Settings** (`src/core/Settings.ts`, `src/ui/SettingsModal.ts`), from the menu: Simple or Classic, Invert pitch (flight style; the controller's left stick, on unless turned off), Invert Y (keys, mouse, touch and right stick), look sensitivity, camera distance, mouse aim, vibration, and a new key for any of the first eleven actions. It is all kept in the browser. *Classic* is how version 11 played: `W` swims away from the camera, a drag turns the camera, `N` and `T` dive and rise, `Space` `Q` `R` are the abilities and `C` travels.
+**Controls & Settings** (`src/core/Settings.ts`, `src/ui/SettingsModal.ts`), from the menu: Simple or Classic, Invert pitch (flight style; the controller's left stick, on unless turned off), Invert Y (keys, mouse, touch and right stick), look sensitivity, camera distance, mouse aim, vibration, the minimap, and a new key for any of the first eleven actions. It is all kept in the browser. *Classic* is how version 11 played: `W` swims away from the camera, a drag turns the camera, `N` and `T` dive and rise, `Space` `Q` `R` are the abilities and `C` travels.
+
+**The minimap** (`src/ui/Minimap.ts`, `src/worlds/chart.ts`) is read from the real height field, once for each sea or coast: colour is depth, with contours, reefs, land and ice as they stand. North is up. The coloured line is the edge of this sea and the names round the rim say what lies over it; `?` is something not yet found.
 
 **The menu** (`src/ui/PauseHub.ts`) holds everything: settings, the log, trophies, Photo Mode, the guide, the Lab, travel, the controller map, What's New and the tutorial. In every sheet the arrows or `Tab` move, `Enter` or `Space` chooses and `Esc` goes back.
 
@@ -195,6 +198,7 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 | `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right. `B` leaves |
 | Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
 | Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
+| Hold `LB`, then D-pad up / down | Minimap in / out (in the sea; in a hunt these buttons belong to the pod) |
 
 In every menu: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
 
@@ -221,7 +225,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `auditPixels()` renders and counts NaN, infinite and negative pixels before and after the safety pass
 - `moveTo(x, y, z, yaw, id?)`, `setVigor(0..1)`; read `eaten`, `schoolCount`, `podHunt`
 - `useSlot(1|2|3)`, `grantXp(n)`, `masteryOf(formId)`; read `kit` (names, passive, cooldowns, uses, last hit count, what is in effect) and `mastery`
-- `travelRegion(id)`, `diveTo(metres)`, `gotoDiscovery(id, discover = true)`, `openWorldMap('map'|'codex'?)`, `closeWorldMap()`, `setQuality('auto'|'high'|'medium'|'low')`, `worldStats()`; `triggerSonar()` returns the landmark that answered
+- `travelRegion(id)`, `diveTo(metres)`, `gotoDiscovery(id, discover = true)`, `openWorldMap('map'|'codex'?)`, `closeWorldMap()`, `setQuality('auto'|'high'|'medium'|'low')`, `worldStats()`, `chartAt(x, z)`; read `minimap`; `triggerSonar()` returns the landmark that answered
 - `warpBiome('shallows'|'kelp'|'abyss'|'wreck')`; read `biome`
 - `spawnBoss('kraken'|'megalodon'|'leviathan'?)`, `bossPhase('windup'|'stagger'|'circle')`, `hitBoss(slot)`, `setBossHealth(0..1)`, `aimBoss()`, `dismissBoss()`; read `boss`
 - `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`

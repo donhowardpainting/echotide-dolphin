@@ -15,13 +15,13 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), F = 6;
 /** Everything built for one sea, and nothing that belongs to another. */
 export class WorldRegion implements RegionScene {
   /** Casts the baked shadow. */ readonly solid = new Group(); /** Light, smoke and sparks. */ readonly glow = new Group();
-  readonly ground: GroundFn | null; readonly arches: Arch[] = []; readonly lamps: Lamp[] = []; private readonly tuned: Tuned[] = []; private readonly mats = new Map<string, Material>(); private readonly grid = new Map<number, Dome[]>(); private readonly shelf: ((x: number, z: number) => number) | null = null; private motes: Glints | null = null;
+  readonly ground: GroundFn | null; readonly arches: Arch[] = []; readonly lamps: Lamp[] = []; /** Ice afloat, for the chart: pack and bergs. */ readonly ice: Spot[] = []; private readonly tuned: Tuned[] = []; private readonly mats = new Map<string, Material>(); private readonly grid = new Map<number, Dome[]>(); private readonly shelf: ((x: number, z: number) => number) | null = null; private motes: Glints | null = null;
   constructor(readonly id: RegionId, seed: number, q: number, height: (x: number, z: number) => number) {
     this.ground = groundOf(id); const R = rng(seed ^ (0x51ed * (id.length + id.charCodeAt(0)))), h = this.ground ? (x: number, z: number) => this.ground!(x, z).y : height;
     for (const d of inRegion(id)) { const s = new Group(), g = new Group(), x = CENTRE.x + d.at[0], z = CENTRE.z + d.at[1]; for (const k of [s, g]) k.position.set(x, -d.depth, z); this.solid.add(s); this.glow.add(g);
       const site: Site = { d, solid: s, glow: g, R, q, g: -d.rise, tuned: [], mat: this.mat, ball: (a, b, c, r) => this.dome(x + a, b - d.depth, z + c, r), post: (p, r, thread) => this.post(p.map(([a, b, c]) => V(x + a, b - d.depth, z + c)), r, thread), lamp: (a, b, c, reach, colour, k) => { this.lamps.push({ p: V(x + a, b - d.depth, z + c), reach, colour, k }); } };
       sculpt(site); for (const t of site.tuned) this.tuned.push({ tune: (a, b) => t.tune(a, b), update: (e, f) => t.update(EYE.set(e.x - x, e.y + d.depth, e.z - z), f), cast: () => t.cast?.() }); }
-    if (id !== 'caribbean') this.shelf = SCENERY[id]({ R, q, h, root: this.solid, glow: this.glow, tuned: this.tuned, mat: this.mat, ball: this.dome, post: this.post, motes: (m) => { this.motes = m; this.tuned.push(m); } }) ?? null;
+    if (id !== 'caribbean') this.shelf = SCENERY[id]({ R, q, h, root: this.solid, glow: this.glow, tuned: this.tuned, mat: this.mat, ball: this.dome, post: this.post, ice: this.ice, motes: (m) => { this.motes = m; this.tuned.push(m); } }) ?? null;
     for (const g of [this.solid, this.glow]) { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); }
   }
   private readonly mat = (key: string, make: () => Material) => { let m = this.mats.get(key); if (!m) this.mats.set(key, (m = make())); return m; };
@@ -34,11 +34,11 @@ export class WorldRegion implements RegionScene {
   update(eye: Vector3, bio: number, force = false) { for (const t of this.tuned) t.update(eye, force); if (this.motes) this.motes.glow = this.id === 'mariana-trench' ? 0.2 + bio * 3.6 : bio * 4; }
   /** Set the fires of this place alight. */
   light() { for (let i = 0; i < 2; i++) { const l = this.lamps[i], p = LAMPS.uLampP.value[i + 1], c = LAMPS.uLampC.value[i + 1]; if (l) { p.set(l.p.x, l.p.y, l.p.z, l.reach); c.set(...l.colour, l.k); } else c.w = 0; } }
-  dispose() { for (const g of [this.solid, this.glow]) release(g); for (const m of this.mats.values()) m.dispose(); this.mats.clear(); this.grid.clear(); this.arches.length = this.tuned.length = this.lamps.length = 0; this.motes = null; for (const i of [1, 2]) LAMPS.uLampC.value[i].w = 0; }
+  dispose() { for (const g of [this.solid, this.glow]) release(g); for (const m of this.mats.values()) m.dispose(); this.mats.clear(); this.grid.clear(); this.arches.length = this.ice.length = this.tuned.length = this.lamps.length = 0; this.motes = null; for (const i of [1, 2]) LAMPS.uLampC.value[i].w = 0; }
 }
 const EYE = V();
 
-interface Land { R: Rng; q: number; h: (x: number, z: number) => number; root: Group; glow: Group; tuned: Tuned[]; mat: Site['mat']; ball(x: number, y: number, z: number, r: number): void; post(p: Vector3[], r: number, thread?: boolean): void; motes(g: Glints): void }
+interface Land { R: Rng; q: number; h: (x: number, z: number) => number; root: Group; glow: Group; tuned: Tuned[]; mat: Site['mat']; ball(x: number, y: number, z: number, r: number): void; post(p: Vector3[], r: number, thread?: boolean): void; ice: Spot[]; motes(g: Glints): void }
 type Pick2 = (u: number, v: number, y: number) => boolean;
 /** Places to put things: `n` spots in a disc, on the ground, wherever `ok` allows. The order is random, so any first part of the list is spread evenly. */
 function spread(l: Land, id: RegionId, n: number, far: number, ok: Pick2, size: () => [number, number, number], cols?: string[], sink = 0.1, lean = 0): Spot[] {
@@ -56,7 +56,7 @@ function gate(l: Land, m: Material, u: number, v: number, span: number, tall: nu
 }
 const clearOf = (u: number, v: number, r = 12) => Math.hypot(u - 4, v - 42) > r;
 /** Floating ice: most of it below the water, a white crown above. */
-function bergs(l: Land, at: Spot[]) { const m = solid({ frag: iceFrag(0.62) + 'if (vW.y > -.3) { alb = mix(vec3(.60, .76, .88), vec3(.95, .97, 1.), smoothstep(-.1, .55, N.y)); emis *= .25; } ', world: 'w.y += .22 * sin(uTime * .5 + M[3].x); w.x += .5 * sin(uTime * .11 + M[3].z);' }); l.tuned.push(new LodField(l.root, rock(4, 0.3, 17), rock(2, 0.3, 17), m, at, { near: 46, far: 230 })); for (const p of at) l.ball(p.x, p.y, p.z, Math.min(p.s[0], p.s[1]) * 0.92); }
+function bergs(l: Land, at: Spot[]) { l.ice.push(...at); const m = solid({ frag: iceFrag(0.62) + 'if (vW.y > -.3) { alb = mix(vec3(.60, .76, .88), vec3(.95, .97, 1.), smoothstep(-.1, .55, N.y)); emis *= .25; } ', world: 'w.y += .22 * sin(uTime * .5 + M[3].x); w.x += .5 * sin(uTime * .11 + M[3].z);' }); l.tuned.push(new LodField(l.root, rock(4, 0.3, 17), rock(2, 0.3, 17), m, at, { near: 46, far: 230 })); for (const p of at) l.ball(p.x, p.y, p.z, Math.min(p.s[0], p.s[1]) * 0.92); }
 /** Fallen shafts of light through cracks, at the given places. */
 const beams = (l: Land, at: [number, number, number][], tall: number, c: string, k: number, y = -0.5) => { l.glow.add(shafts(at.map(([u, v, r]) => ({ p: V(CENTRE.x + u, y, CENTRE.z + v), r, tall })), c, k)); };
 const DUST = 'mix(vec3(.12, .85, 1.), mix(vec3(.25, 1., .55), vec3(.95, .25, .9), step(.5, fract(s.x * 7.))), step(.45, s.z))';
@@ -97,7 +97,7 @@ const SCENERY: Record<Exclude<RegionId, 'caribbean'>, (l: Land) => ((u: number, 
     const ice = l.mat('crystal', () => solid({ frag: iceFrag(1.15) })); gate(l, ice, 8, 16, 15, 17, 1.7, 0.1, 2, 9); gate(l, ice, -8, -14, 18, 19, 2, -0.35, 7, 9); gate(l, ice, 30, -6, 14, 15, 1.6, 0.9, 12, 9); gate(l, ice, 20, -44, 20, 21, 2.2, 0.2, 19, 9);
     /* pack ice: plates that jostle on the swell */ const plate = (n: number) => { const g = new Geo(), t = g.v(0, 1, 0, 0.5, 0.5, [1, 0, 0, 0]), b = g.v(0, -1.6, 0, 0.5, 0.5, [0, 0, 0, 0]), ring = (y: number, k: number, p: number) => { const s = g.n; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, r = k * (0.86 + 0.2 * noise2(Math.cos(a) * 1.6 + 3, Math.sin(a) * 1.6)); g.v(Math.cos(a) * r, y, Math.sin(a) * r, i / n, y, [p, 0, 0, 0]); } return s; }, r1 = ring(1, 0.96, 1), r2 = ring(0.85, 1, 0), r3 = ring(-0.6, 0.95, 0), r4 = ring(-1.4, 0.6, 0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.idx.push(t, r1 + j, r1 + i, b, r4 + i, r4 + j); for (const [p, q] of [[r1, r2], [r2, r3], [r3, r4]]) g.idx.push(p + i, p + j, q + i, p + j, q + j, q + i); } return g.build(); };
     const fl: Spot[] = [], put: [number, number, number][] = []; for (let i = 0; i < 700 && fl.length < 92; i++) { const a = R() * TAU, r = Math.sqrt(R()) * 118, u = Math.cos(a) * r, v = Math.sin(a) * r, k = 3 + R() ** 2 * 8; if (!clearOf(u, v, 13 + k) || put.some(([x, z, s]) => Math.hypot(x - u, z - v) < (s + k) * 0.97)) continue; put.push([u, v, k]); fl.push({ x: CENTRE.x + u, y: 0.1, z: CENTRE.z + v, s: [k, 0.55 + R() * 0.5, k * (0.8 + R() * 0.3)], yaw: R() * 6 }); }
-    l.tuned.push(new LodField(l.root, plate(22), plate(9), solid({ world: 'w.y += .16 * sin(uTime * .8 + M[3].x * .2) + .05 * p.x * sin(uTime * .6 + M[3].z);', frag: iceFrag(0.75) + 'if (vPart.x > .5 || vW.y > .35) { alb = mix(vec3(.80, .87, .93), vec3(.97), b.g); emis = vec3(0.); }' }), fl, { near: 40, far: 170 }));
+    l.ice.push(...fl); l.tuned.push(new LodField(l.root, plate(22), plate(9), solid({ world: 'w.y += .16 * sin(uTime * .8 + M[3].x * .2) + .05 * p.x * sin(uTime * .6 + M[3].z);', frag: iceFrag(0.75) + 'if (vPart.x > .5 || vW.y > .35) { alb = mix(vec3(.80, .87, .93), vec3(.97), b.g); emis = vec3(0.); }' }), fl, { near: 40, far: 170 }));
     weeds(l, spread(l, id, 330, 88, (_, __, y) => y > -40, () => { const s = 1.4 + R() * 2.2; return [s, s * 1.2, s]; }), WEED('vec3(.05, .06, .02)', 'vec3(.36, .30, .09)'), 12, 0.06); l.tuned.push(...corals(l.root, R, spread(l, id, 130, 84, (_, __, y) => y > -44, () => [1, 1, 1]).map((s) => V(s.x, s.y + 0.1, s.z)), [0.5, 1.4], 0.14, l.q, ['#FF8A9E', '#F6E6D8', '#FFB26B', '#C99BFF']));
     beams(l, [[4, 26, 2.2], [-14, 10, 1.8], [18, 2, 2.4], [-24, -10, 2], [8, -30, 2.6], [34, 14, 1.8], [-40, 20, 2.2]], 30, '#6CFFC8', 0.15); l.motes(new Glints(l.glow, R, 700, { mode: 'float', box: 44, size: 0.07, colour: DUST }));
   },

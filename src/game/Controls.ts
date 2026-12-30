@@ -37,7 +37,7 @@ export class Controls {
       case B.X: if (kit && (lb || rb)) { i.pad.spend(B.X); g.kits.use(lb ? 1 : 2); } else g.act(); break; case B.Y: if (g.sandbox.scale === 'atom') g.sandbox.forge(); else i.onBecome(); break; case B.L3: g.sandbox.god(); break;
       case B.LB: U[B.LB] = 'held'; break; case B.RB: if (lb) { U[B.LB] = U[B.RB] = 'spent'; this.cycle(1); } else U[B.RB] = 'held'; break;
       case B.View: if (lb) i.onTrophies(); else this.view = 0; break; case B.Menu: if (lb) i.onMute(); else g.openHub(); break; case B.R3: if (lb) { i.onLog(); break; } if (g.dir.world === 'ocean' && g.quest.hunt.aim()) break; if (!g.sandbox.cycle(1)) g.centre(); break;
-      case B.Up: i.onRise(); break; case B.Down: i.onDive(); break; case B.Left: if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (god) g.sandbox.aim(1); else i.onWorld(); break;
+      case B.Up: case B.Down: if (lb && g.earth.mini.shown) { spend(); g.earth.mini.zoomBy(b === B.Up ? 1 : -1); } else if (b === B.Up) i.onRise(); else i.onDive(); break; case B.Left: if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (god) g.sandbox.aim(1); else i.onWorld(); break;
     }
   }
   /** One along the rail. Pressed again mid-journey it moves on from there, and the last one chosen is where you end up. */

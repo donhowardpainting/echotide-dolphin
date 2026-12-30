@@ -1,0 +1,30 @@
+/* The minimap. Desktop: the bottom right corner, beside the rail when that is out. Phones: whatever corner the thumbs and the readouts leave. */
+.mm { --mm: 184px; position: absolute; right: calc(var(--r) + var(--rw)); bottom: var(--b); width: var(--mm); display: none; text-shadow: none; z-index: 2; } .mini .mm { display: block; } .railed:not(.tucked) .mm { right: calc(var(--r) + var(--rw) + 14px); }
+.mm-disc { position: relative; width: var(--mm); height: var(--mm); } .mm-map { display: block; width: 100%; height: 100%; border-radius: 50%; touch-action: none; box-shadow: 0 4px 18px rgba(3, 16, 28, .4); transition: box-shadow .15s; } .mm-map canvas { display: block; width: 100%; height: 100%; border-radius: 50%; } .mm-map:hover { box-shadow: 0 0 0 2px rgba(108, 246, 255, .7), 0 4px 18px rgba(3, 16, 28, .4); } .mm-map:focus-visible { border-radius: 50%; }
+.mm-zoom { position: absolute; right: -4px; bottom: 0; min-width: 34px; height: 22px; padding: 0 6px; border-radius: 11px; background: rgba(5, 24, 38, .82); border: 1px solid rgba(191, 246, 255, .24); font-size: 11.5px; font-weight: 700; line-height: 1; color: rgba(236, 245, 247, .86); touch-action: manipulation; } .mm-zoom:hover { background: rgba(14, 60, 84, .95); } .mm-zoom::after { content: ''; position: absolute; inset: -9px -8px -10px -6px; }
+.mm-way { display: flex; align-items: center; justify-content: center; gap: 5px; width: fit-content; max-width: 100%; height: 22px; margin: 0 auto 6px; padding: 0 9px 0 7px; border-radius: 11px; background: rgba(5, 24, 38, .7); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .mm-way i { flex: none; width: 13px; height: 13px; color: var(--sol); } #hud .mm-way svg { width: 13px; height: 13px; stroke-width: 1; } .mm-way b { font-weight: 700; color: var(--c); } .mm-way span { opacity: .86; }
+.wait .mm-way, .wait .mm-zoom { visibility: hidden; } .wait .mm-map { background: rgba(5, 24, 38, .6); }
+.busy .mm { opacity: 0; visibility: hidden; } #hud:is(.picking, .reading, .browsing, .guiding, .labbing, .mapping) .mm { display: none; }
+/* the key hints and the abilities stop short of it */ #hud.mini:not(.compact) .dock { right: calc(var(--r) + var(--rw) + 212px); } #hud.mini.railed:not(.compact, .tucked) .dock { right: calc(var(--r) + var(--rw) + 226px); }
+@media (max-height: 699px), (max-width: 1159px) { .mm { --mm: 158px; } }
+@media (max-width: 768px), (max-height: 559px) { #hud:not(.compact) .mm { display: none; } }
+
+/* Phones, held upright: above the left thumb, under the name of the sea. */
+#hud.compact .mm { --mm: 104px; left: var(--l); right: auto; bottom: calc(var(--b) + 326px); } .compact .mm-way { max-width: none; width: max-content; margin: 0 0 5px; font-size: 11.5px; } .compact .mm-zoom { right: -6px; }
+#hud.compact:is(.godly, .tutoring, .trayed, .streaming, .wb-open) .mm { display: none; }
+/* it makes way for the name of a new sea, and on all but the tallest for a discovery */ #hud.compact.entering .mm { visibility: hidden; } @media (max-height: 800px) { #hud.compact.finding .mm { visibility: hidden; } }
+/* a hunt fills the top of a phone with its own readouts, so these step aside for it, and the map goes beside the meters */ .compact.hunting :is(.xp-top, .xp-depth, .xp-sonar) { visibility: hidden; } .compact.hunting .mm-way { display: none; } #hud.compact.hunting .mm { --mm: min(92px, 100vw - 268px); left: calc(var(--l) + 165px); top: calc(var(--t) + 156px); bottom: auto; } #hud.compact.hunting.bossing .mm { --mm: min(78px, 100vw - 268px); top: calc(var(--t) + 169px); } #hud.compact.hunting .mm-zoom { display: none; }
+@media (max-height: 760px) { .compact .mm-way { display: none; } }
+@media (max-height: 739px) { /* beside it is where the sonar's line goes, over the depth */
+  #hud.compact .mm { --mm: 86px; top: calc(var(--t) + 227px); bottom: auto; } #hud.compact.mini .xp-sonar { left: calc(var(--l) + 96px); max-width: calc(100vw - var(--l) - var(--r) - 96px); } #hud.compact.mini:has(.xp-sonar.on) .xp-depth { visibility: hidden; }
+  #hud.compact.hunting .mm { --mm: 62px; left: calc(var(--l) + 155px); top: calc(var(--t) + 156px); } #hud.compact.hunting.bossing .mm { --mm: 50px; top: calc(var(--t) + 169px); }
+}
+@media (max-height: 666px) { .compact.mini .thint { left: calc(var(--l) + 94px); font-size: 12px; } .compact.mini .thint span:last-child { display: none; } }
+@media (max-height: 610px) { #hud.compact .mm { --mm: 62px; left: auto; right: var(--r); top: calc(var(--t) + 184px); } #hud.compact.mini .xp-sonar { left: var(--l); max-width: calc(100vw - var(--l) - var(--r) - 104px); } .compact.mini .thint { left: var(--l); } #hud.compact.hunting .mm { display: none; } }
+/* On its side: under the buttons on the right, over Become. */
+@media (max-height: 480px) {
+  #hud.compact .mm { --mm: clamp(60px, 100vh - 262px, 96px); top: calc(var(--t) + 52px); } #hud.compact.mini .xp-sonar { left: 50%; max-width: 44vw; } #hud.compact.finding .mm, #hud.compact.entering .mm { visibility: visible; } #hud.compact.worldly .mm { display: none; } .compact.mini .xp-toast { width: min(480px, calc(100vw - 2 * var(--r) - 216px)); } #hud.compact .mm-zoom { right: auto; left: -8px; }
+  .compact.hunting .xp-top { visibility: visible; } #hud.compact.hunting .mm, #hud.compact.hunting.bossing .mm { display: block; --mm: clamp(44px, 100vh - 286px, 84px); right: calc(var(--r) + 138px); left: auto; top: calc(var(--t) + 108px); }
+}
+@media (max-height: 480px) and (max-width: 620px) { #hud.compact.finding .mm { visibility: hidden; } #hud.compact.mini .xp-toast { width: min(480px, calc(100vw - 2 * var(--l))); } }
+@media (max-height: 340px) { #hud.compact.hunting .mm, #hud.compact.hunting.bossing .mm { display: none; } }

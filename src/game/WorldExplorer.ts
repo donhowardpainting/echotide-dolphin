@@ -8,7 +8,9 @@ import { bearing, BORDER, CENTRE, compassOf, HOME_REGION, REGION_IDS, REGIONS, R
 import { settings } from '../core/Settings';
 import { world } from '../core/WorldState';
 import { ExplorationHUD } from '../ui/ExplorationHUD';
+import { Minimap, type Giant, type MiniModel } from '../ui/Minimap';
 import { WorldMapModal, type MapTab } from '../ui/WorldMapModal';
+import { ahead, drawChart, EDGE_HOME, type Chart } from '../worlds/chart';
 import { LAMPS } from '../worlds/lamps';
 import { SonarBeacon } from '../worlds/SonarBeacon';
 import { afar } from '../worlds/Terrain';
@@ -18,7 +20,6 @@ import type { Game } from './Game';
 /** What each setting asks for: most pixels per point, share of the scenery, and how far it is drawn. Auto walks down STEPS. */
 interface Detail { cap: number; density: number; reach: number }
 const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1 }, { cap: 1.25, density: 0.62, reach: 0.9 }, { cap: 1, density: 0.42, reach: 0.75 }, { cap: 0.85, density: 0.28, reach: 0.62 }], FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: STEPS[0], medium: STEPS[1], low: STEPS[3] };
-/** The home reef's own places reach further than the other seas, so its edge is further out. */ const EDGE_HOME = 123;
 /** The living-light sheen a body can wear, by its number in the skins. */ const GLOW = 3;
 const SLOW = 45, FINE = 57, UP = new Vector3(0, 1, 0), F = new Vector3(), A = new Vector3(), OPPOSITE: Record<Compass, [number, number]> = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] };
 export interface Ping { id: string; name: string; distance: number; bearing: string; found: boolean }
@@ -26,12 +27,12 @@ export interface WorldStats { region: RegionId; regionName: string; visitedRegio
 
 /** Everything beyond the home reef: which sea is loaded, how the light goes as you sink, what there is to find, and the map of it all. */
 export class WorldExplorer {
-  readonly save = new WorldSave(); readonly log = new Discoveries(this.save); readonly hud: ExplorationHUD; readonly map: WorldMapModal; readonly seas: RegionStreamer<WorldRegion>;
+  readonly save = new WorldSave(); readonly log = new Discoveries(this.save); readonly hud: ExplorationHUD; readonly map: WorldMapModal; readonly mini: Minimap; readonly seas: RegionStreamer<WorldRegion>;
   private readonly beacon: SonarBeacon; private readonly veil = document.createElement('div'); private pinged: Discovery | null = null; private hush = 0; private going = 0; private moving = false;
   private readonly from = Array.from({ length: 11 }, () => new Vector3()); private fade = 1; private lent = false; private bioK = 0; private beamK = 1; private lampK = 0; private step_ = 99; private slow = 0; private fine = 0; private rises = 0; private tally = { calls: 0, triangles: 0 }; private calm = 0;
   constructor(private readonly g: Game) {
-    const root = g.hud.root, R = g.reef; this.hud = new ExplorationHUD(root); this.map = new WorldMapModal(root, this.log, this.save.regions); this.beacon = new SonarBeacon(R.scene); this.veil.className = 'warp'; root.prepend(this.veil); this.seas = new RegionStreamer((id) => new WorldRegion(id, g.seed, clamp(R.flora ? g.detail : 1, 0.35, 1), (x, z) => R.ter.height(x, z)));
-    R.onHome = () => this.home(); this.hud.onMap = () => { g.input.onGesture(); this.open(true, 'map'); }; this.hud.onSonar = () => { g.input.onGesture(); this.sound(); }; const M = this.map; M.onGesture = () => g.input.onGesture();
+    const root = g.hud.root, R = g.reef; this.hud = new ExplorationHUD(root); this.map = new WorldMapModal(root, this.log, this.save.regions); this.mini = new Minimap(root); this.beacon = new SonarBeacon(R.scene); this.veil.className = 'warp'; root.prepend(this.veil); this.seas = new RegionStreamer((id) => new WorldRegion(id, g.seed, clamp(R.flora ? g.detail : 1, 0.35, 1), (x, z) => R.ter.height(x, z)));
+    R.onHome = () => this.home(); this.hud.onMap = () => { g.input.onGesture(); this.open(true, 'map'); }; this.mini.onOpen = this.hud.onMap; this.mini.onZoom = () => g.input.onGesture(); this.mini.onThumb = (e) => g.input.through(e, () => { /* the button's own click opens it */ }); this.hud.onSonar = () => { g.input.onGesture(); this.sound(); }; const M = this.map; M.onGesture = () => g.input.onGesture();
     M.onToggle = (on) => { if (on) g.quest.close(); g.sheeted(); if (!on) g.focus(); }; M.onTravel = (id) => { M.toggle(false); this.travel(id); }; M.onSwim = (id) => { M.toggle(false); this.swim(id); }; M.onQuality = (q) => this.setQuality(q); addEventListener('keydown', (e) => this.key(e), true); this.load(HOME_REGION);
   }
   get region() { return REGIONS[this.here]; } get here(): RegionId { return this.seas.active ?? HOME_REGION; } get abroad() { return this.here !== HOME_REGION; }
@@ -40,10 +41,10 @@ export class WorldExplorer {
   private get sea() { return this.g.dir.world === 'ocean'; }
 
   // ------------------------------------------------------------ keys
-  /** `M` opens the map and `P` is the sonar. Both are heard before the game's older use of them, unless that key has been given to something else or is needed for something urgent. */
+  /** `M` opens the map, `P` is the sonar, and `;` and `'` zoom the minimap out and in. The first two are heard before the game's older use of them, unless that key has been given to something else or is needed for something urgent. */
   private key(e: KeyboardEvent) {
-    const g = this.g, c = e.code, t = e.target; if ((c !== 'KeyM' && c !== 'KeyP' && c !== 'Digit0' && c !== 'Digit9') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || settings.action(c)) return; if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || g.lab.open || g.quest.photo.open) return; const take = () => { e.preventDefault(); e.stopImmediatePropagation(); g.input.pad.typed(); g.input.onGesture(); };
-    if (c === 'Digit0') { take(); g.input.onMute(); return; } if (c === 'KeyM') { take(); if (this.map.open) this.map.toggle(false); else { g.shut(); this.open(true); } return; } if (g.sheet) return; if (c === 'Digit9') { take(); g.quest.photo.toggle(true); return; } if (g.sandbox.combat.openingFor || !this.sea) return; take(); this.sound();
+    const g = this.g, c = e.code, t = e.target; if ((c !== 'KeyM' && c !== 'KeyP' && c !== 'Digit0' && c !== 'Digit9' && c !== 'Semicolon' && c !== 'Quote') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || settings.action(c)) return; if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || g.lab.open || g.quest.photo.open) return; const take = () => { e.preventDefault(); e.stopImmediatePropagation(); g.input.pad.typed(); g.input.onGesture(); };
+    if (c === 'Digit0') { take(); g.input.onMute(); return; } if (c === 'KeyM') { take(); if (this.map.open) this.map.toggle(false); else { g.shut(); this.open(true); } return; } if (g.sheet) return; if (c === 'Semicolon' || c === 'Quote') { if (this.mini.shown) { take(); this.mini.zoomBy(c === 'Quote' ? 1 : -1); } return; } if (c === 'Digit9') { take(); g.quest.photo.toggle(true); return; } if (g.sandbox.combat.openingFor || !this.sea) return; take(); this.sound();
   }
   open(on: boolean, tab?: MapTab) { this.map.state(this.here, this.save.quality, this.note); this.map.toggle(on, tab); }
 
@@ -118,7 +119,25 @@ export class WorldExplorer {
   frame(dt: number) {
     const g = this.g, n = this.log.of(this.here); this.pace(dt); if (this.pinged && this.hud.hearing) this.hud.sonar(this.readout(this.pinged), 0); this.map.state(this.here, this.save.quality, this.note);
     this.hud.frame({ on: this.sea && !g.busy, name: this.place, short: this.abroad || g.country.id === 'bahamas' ? this.region.short : g.country.name, color: this.region.color, found: n.total ? this.log.count : 0, total: this.log.total, depth: depthOf(g.body.pos.y), paused: g.sheet });
+    this.mini.show(settings.minimap && this.sea && !g.busy && !g.quest.photo.open); if (g.sheet || !this.mini.shown) return; if (this.survey(Math.max(5, Math.min(60, dt * 250)))) this.mini.frame(dt, () => this.model()); else this.mini.blank();
   }
+
+  // ------------------------------------------------------------ the minimap
+  private chart_: Chart | null = null; private chartOf = ''; private surveying: Generator<void, Chart> | null = null;
+  /** Draw the ground here the first time it is wanted, and again only when the sea or its coast has changed, a few milliseconds of each frame until it is done. @returns whether it is. */
+  private survey(ms: number) {
+    const key = this.abroad ? this.here : `${this.here}|${this.g.country.id}`; if (key !== this.chartOf) { this.chartOf = key; this.chart_ = null; this.surveying = drawChart(this.here, this.g.reef); }
+    const end = performance.now() + ms; while (this.surveying) { const r = this.surveying.next(); if (r.done) { this.chart_ = r.value; this.surveying = null; } else if (performance.now() > end) break; } return !!this.chart_;
+  }
+  private model(): MiniModel {
+    const g = this.g, b = g.body, p = b.pos, P = g.pod, L = g.quest.hunt, giants: Giant[] = [], orcas: [ArrayLike<number>, ArrayLike<number>, number][] = [];
+    if (P.core && P.target === 'blue-whale') giants.push({ x: P.whale.pos.x, z: P.whale.pos.z, yaw: P.whale.yaw, long: P.whale.half * 2, color: '#7FD4FF' }); if (L.active) giants.push({ x: L.pos.x, z: L.pos.z, yaw: L.yaw, long: 18, color: '#FF6A4A' });
+    if (P.core || g.reef.eco.ring.active) { const wild = g.reef.creatures.filter((c) => c.form === 'orca' && c !== b && c.away <= 0); orcas.push([wild.map((c) => c.pos.x), wild.map((c) => c.pos.z), wild.length]); if (P.core && P.swarm) orcas.push([P.swarm.x, P.swarm.z, P.swarm.count]); }
+    return { chart: this.chart_!, x: p.x, z: p.z, yaw: b.yaw, finds: inRegion(this.here).map((d) => ({ d, x: CENTRE.x + d.at[0], z: CENTRE.z + d.at[1], found: this.log.has(d.id) })), orcas, giants, ahead: () => ahead(this.here, p.x, p.z, b.yaw) };
+  }
+  /** For tests: what the minimap is showing, and a point on it beside the real ground. */
+  get miniStats() { const M = this.mini, C = this.chart_; return { on: M.shown, zoom: M.zoom, region: C?.region ?? null, shallow: C?.shallow ?? 0, deep: C?.deep ?? 0, contour: C?.step ?? 0, chartMs: +(C?.took ?? 0).toFixed(1), drawMs: +M.drawMs.toFixed(2), drawn: M.drawn, orcas: M.orcas }; }
+  chartAt(x: number, z: number) { this.survey(1e4); const C = this.chart_!, px = C.canvas.getContext('2d')!.getImageData(Math.round((x - C.x) / C.m), Math.round((z - C.z) / C.m), 1, 1).data; return { y: this.g.reef.groundAt(x, z), rgb: [px[0], px[1], px[2]] }; }
 
   // ------------------------------------------------------------ light
   private read(o: Vector3[]) { const W = G.uWater.value, S = G.uSky.value, m = G.uMood.value; W.forEach((v, i) => o[i].copy(v)); S.forEach((v, i) => o[3 + i].copy(v)); o[7].copy(G.uAbsorb.value); o[8].copy(G.uBeam.value); o[9].set(m.x, m.y, m.z); o[10].set(m.w, G.uCloud.value, 0); }
