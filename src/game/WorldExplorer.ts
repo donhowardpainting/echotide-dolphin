@@ -88,7 +88,7 @@ export class WorldExplorer {
   /** Watch the edges: get the next sea ready on the way there, and cross when it is close. Turning back in time calls it off. */
   private edge() {
     const g = this.g, C = this.crossing; if (g.busy || g.staging || g.hold) return; const p = g.body.pos, w = g.body.vel, u = p.x - CENTRE.x, v = p.z - CENTRE.z, r = Math.max(1, Math.hypot(u, v)), left = this.abroad ? BORDER - r : EDGE_HOME - afar(p.x, p.z), out = (w.x * u + w.z * v) / r;
-    if (C.active) { if (C.rising && C.border && left > 16 && out < 0) C.cancel(); return; } if (left > 90) { C.forget(); return; } if (left > AHEAD || (left > 12 && out < 1)) return;
+    if (C.rising) { if (C.border && left > 16 && out < 0) C.cancel(); return; } if (left > 90) { C.forget(); return; } if (left > AHEAD || (left > 12 && out < 1)) return;
     const t = clamp(left / Math.max(out, 2), 0, 12); C.prepare(this.region.next[compassOf(u + w.x * t, v + w.z * t)]); if (this.hush <= 0 && left < clamp(out * RISE, 0, 24)) this.cross(compassOf(u + w.x * RISE, v + w.z * RISE));
   }
   /** Swim to a landmark from the codex: to where it is best seen. */

@@ -20,7 +20,7 @@ interface Job { id: RegionId; region: WorldRegion | null; basin: Basin | null; w
  */
 export class Crossing {
   /** 0 clear water .. 1 nothing to be seen but whoever is close by. */ haze = 0; /** How much of the old picture is still showing. */ old = 0; /** Where to, once it has begun. */ to: RegionId | null = null; /** Closing in, not opening. */ rising = false; /** Over an edge, not by the map. */ border = false; /** The change is being made just now. */ swapping = false;
-  private go: (() => void) | null = null; private late = 0; /** Seconds spent in full haze, by the clock. */ private wait = 0; private job: Job | null = null; private readonly waste: Generator<unknown>[] = []; private probe: WebGLRenderTarget | null = null; /** The far corners of the home reef have been drawn once. */ private toured = false; /** The longest any one step of the last job took, milliseconds. */ private longest = 0; /** And the last change itself, all of it in one frame. */ private took = 0;
+  private go: (() => void) | null = null; private late = 0; /** Seconds spent in full haze, by the clock. */ private wait = 0; private at = 0; /** The last frame by the clock on the wall, seconds: the game's own time runs slow when frames are long. */ private span = 0; private job: Job | null = null; private readonly waste: Generator<unknown>[] = []; private probe: WebGLRenderTarget | null = null; /** The far corners of the home reef have been drawn once. */ private toured = false; /** The longest any one step of the last job took, milliseconds. */ private longest = 0; /** And the last change itself, all of it in one frame. */ private took = 0;
   constructor(private readonly g: Game, private readonly here: () => RegionId, private readonly detail: () => { density: number; reach: number }) {}
   get active() { return this.rising || this.haze > 0 || this.old > 0; }
   /** Something is being built behind the scenes. */ get busy() { return !!this.job && !this.job.ready; }
@@ -58,7 +58,7 @@ export class Crossing {
   retire(r: WorldRegion | null, b: Basin | null, now = false) { const l: Generator<unknown>[] = []; if (r) l.push(r.retire()); if (b) l.push(this.g.reef.drain(b)); if (now) for (const w of l) while (!w.next().done); else this.waste.push(...l); }
   /** A few milliseconds of whatever is waiting to be done. Slower machines have longer frames, so there is more room in each. */
   private work(dt: number) {
-    const ms = dt * 1000, late = this.rising && this.haze >= 1, end = performance.now() + clamp(ms * (late ? 0.4 : 0.2), 3, late ? 80 : 40), j = this.job, hurry = late && this.wait > (this.border ? 2.5 : 0); let gpu = clamp(Math.round(ms / 14), 1, late ? 8 : 5); if (j) j.age += dt; if (late) { this.wait += dt; /* nobody should be left in the haze for the sake of a stutter */ if (j && this.wait > 5) j.rush = true; }
+    const now = performance.now(), real = Math.min(5, (now - this.at) / 1000), ms = Math.max(dt, Math.min(real, 1)) * 1000; this.at = now; this.span = real; const late = this.rising && this.haze >= 1, end = performance.now() + clamp(ms * (late ? 0.4 : 0.2), 3, late ? 160 : 60), j = this.job, hurry = late && this.wait > (this.border ? 2.5 : 0); let gpu = clamp(Math.round(ms / 14), 1, late ? 8 : 5); if (j) j.age += dt; if (late) this.wait += real;
     if (j && !j.ready) { do { const t = performance.now(), s = j.work.next(); this.longest = Math.max(this.longest, performance.now() - t); if (s.done) { j.ready = true; break; } if (s.value === WAIT || (s.value === FULL && !hurry) || (s.value !== undefined && --gpu <= 0)) break; } while (performance.now() < end); return; }
     while (this.waste.length && gpu-- > 0 && performance.now() < end) if (this.waste[0].next().done) this.waste.shift();
   }
@@ -68,12 +68,12 @@ export class Crossing {
   begin(to: RegionId, border: boolean, go: () => void) { this.to = to; this.border = border; this.go = go; this.rising = true; this.late = this.wait = 0; this.g.post.readyHaze(); this.prepare(to, true); }
   /** Turned back, or somewhere else altogether: the water clears again. */
   cancel(now = false) { this.go = null; this.rising = false; this.to = null; if (now) this.haze = this.old = 0; }
-  private get ready() { return this.to === this.here() || (this.job?.id === this.to && this.job!.ready); }
+  private get ready() { return /* nobody should be left in the haze for the sake of a stutter: what is not done by then is done at once */ this.wait > (this.border ? 4 : 2.5) || this.to === this.here() || (this.job?.id === this.to && this.job!.ready); }
   /** Once a frame, by the clock on the wall. `still` while a sheet is up. */
   frame(dt: number, still: boolean) {
     this.work(dt); if (still) return; TIDE.open = this.rising && this.border; if (!this.active) { this.to = null; return; } const d = Math.min(dt, 0.1), g = this.g; g.dirty = 3; this.old = Math.max(0, this.old - d / MELT);
     if (!this.rising) { this.haze = Math.max(0, this.haze - d / FALL); if (!this.active) g.post.dropHaze(); return; }
-    this.haze = Math.min(1, this.haze + Math.min(dt, 0.25) / RISE); if (this.haze < 1 || !this.ready) return; /* a leap is finished first, if it is a short one */ this.late += d; if (g.body.air && !g.body.flyer && this.late < 1.5) return;
+    this.haze = Math.min(1, this.haze + clamp(this.span, d, 0.65) / RISE); if (this.haze < 1 || !this.ready) return; /* a leap is finished first, if it is a short one */ this.late += this.span; if (g.body.air && !g.body.flyer && this.late < 1.5) return;
     const go = this.go; this.go = null; this.rising = false; this.swapping = true; const t = performance.now(); try { g.post.keep(); this.old = 1; go?.(); } finally { this.swapping = false; this.took = performance.now() - t; }
   }
 }
