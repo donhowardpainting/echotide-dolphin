@@ -43,7 +43,7 @@ test('opens already swimming, with nothing in the way, and the canvas animates',
   await page.setViewportSize(SMALL); await open(page, 'seed=5612'); const a = await snap(page); expect(a.form).toBe('dolphin'); expect(a.held).toBe(false); expect(a.audio).toBe('locked');
   expect(await page.evaluate(() => document.elementFromPoint(300, 200)?.id || document.elementFromPoint(300, 200)?.closest('.ret')?.className)).toMatch(/view|ret/);
   const canvas = page.locator('#view'), one = await canvas.screenshot(); await page.waitForFunction((z) => Math.abs((window as any).__GAME_DEBUG__.position[2] - z) > 2, a.position[2], { timeout: 60_000 }); const px = await pixels(page, one, await canvas.screenshot()); expect(px.dev).toBeGreaterThan(8); expect(px.diff).toBeGreaterThan(1);
-  await page.keyboard.press('m'); const m = await snap(page); expect(m.muted).toBe(true); await expect.poll(async () => (await snap(page)).audio).toBe('running');
+  await page.keyboard.press('0'); const m = await snap(page); expect(m.muted).toBe(true); await expect.poll(async () => (await snap(page)).audio).toBe('running');
   const c = m.creatureCounts; expect(c.school).toBeGreaterThanOrEqual(250); for (const k of ['whale', 'dolphin', 'manta', 'turtle', 'fish', 'crab', 'jellyfish']) expect(c[k], k).toBeGreaterThan(0);
 });
 

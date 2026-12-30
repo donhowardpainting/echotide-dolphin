@@ -85,7 +85,7 @@ kbd { font: inherit; font-size: 12px; font-weight: 700; line-height: 1; color: v
 .stick b, .rest b { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(247, 251, 249, .82); }
 .touch .rest { display: block; left: calc(var(--l) + 2px); bottom: calc(var(--b) + 6px); opacity: .55; transition: opacity .2s; }
 .touch .hint.on, .touch .tag kbd, .touch .land kbd, .touch .beacon.focus kbd { display: none; } .touch .beacon.focus { padding-left: 14px; } .touch .beacon { min-height: 44px; border-radius: 22px; }
-.touch .tag { padding-left: 12px; } .touch .ret { pointer-events: none !important; } /* a thumb landing here still steers; the canvas handles taps on animals */
+.ret.mute .tag { visibility: hidden; } .touch .tag { padding-left: 12px; } .touch .ret { pointer-events: none !important; } /* a thumb landing here still steers; the canvas handles taps on animals */
 .busy .ret { opacity: 0; }
 /* Thumbs. One big button in the corner for what this body does best, Dash beside it, Become above it when there is someone to be. */
 .pad { --p: 88px; display: none; } .touch .pad { display: block; }
