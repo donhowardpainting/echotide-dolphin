@@ -21,7 +21,7 @@ import { oceanSkin, skyDome } from './SeaSkin';
 import { Island } from './Island';
 import { Streaks } from './Streaks';
 import { Thermals, type Column } from './Thermals';
-import { channelX, Terrain, type Bed } from './Terrain';
+import { channelX, Terrain, type Bed, TIDE } from './Terrain';
 import type { WorldRegion } from './WorldRegions';
 
 type Home = [x: number, z: number, orbit: number, depth: number];
@@ -106,7 +106,7 @@ export class Reef implements Habitat {
    * @param basin what `survey` made of it; the home reef has its own. @returns the basin that was in use, to be given back.
    */
   wander(p: WorldRegion, sky: Climate | null, absent: readonly OceanForm[] = [], basin: Basin | null = null): Basin | null {
-    const was = this.abroad, old = this.region; if (old) { old.solid.removeFromParent(); old.glow.removeFromParent(); } this.region = p; const away = this.abroad; setClimate(sky ?? this.country); const spent = this.basin; this.basin = basin; if (away || was) { this.ter.lay(basin?.bed ?? null); this.shade = basin?.shade ?? this.homeShade; this.shadeIn(); }
+    const was = this.abroad, old = this.region; if (old) { old.solid.removeFromParent(); old.glow.removeFromParent(); } this.region = p; const away = (TIDE.abroad = this.abroad); setClimate(sky ?? this.country); const spent = this.basin; this.basin = basin; if (away || was) { this.ter.lay(basin?.bed ?? null); this.shade = basin?.shade ?? this.homeShade; this.shadeIn(); }
     for (const o of [this.root, ...this.statics.children, ...Object.values(this.biomes['groups'])]) { if (o === this.ter.mesh) continue; if (away) { o.userData.home ??= o.visible; o.visible = false; } else if ('home' in o.userData) { o.visible = o.userData.home as boolean; delete o.userData.home; } }
     if (p) { this.statics.add(p.solid); this.scene.add(p.glow); } this.env.flora = p ? Object.create(this.flora, { near: { value: away ? p.near : (x: number, z: number) => { const a = this.flora.near(x, z), b = p.near(x, z); return a && b ? [...a, ...b] : a ?? b; } }, arches: { value: away ? p.arches : [...this.flora.arches, ...p.arches] } }) as Flora : this.flora;
     if (away || was) { this.elements.place(); this.creatures = this.pool.filter((k) => k.active && (k.player || !away || !(LOCAL.has(k.form) || absent.includes(k.form)))); for (const k of this.pool) { k.skin.mesh.visible = this.creatures.includes(k); if (!k.active) continue; k.mind.rest(); k.perch = null; if (k.form === 'octopus' || !k.flyer) k.pos.y = Math.max(k.pos.y, this.ter.height(k.pos.x, k.pos.z) + k.m.clear * k.scale + 0.3); } this.biomes.here = 'shallows'; } if (!away && (!was || this.faded)) this.bakeShadow(); return spent;

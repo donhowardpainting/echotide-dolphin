@@ -3,7 +3,7 @@ import { depthOf, moodAt, zoneAt, DEEPEST } from '../core/depthZones';
 import { Discoveries, DISCOVERIES, discovery, inRegion, type Discovery } from '../core/discoveries';
 import { isInsect } from '../core/forms';
 import { G, setClimate, turnSun } from '../core/globals';
-import { clamp, damp, lerp, smooth } from '../core/math';
+import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
 import { bearing, BORDER, CENTRE, compassOf, HOME_REGION, REGION_IDS, REGIONS, RegionStreamer, WorldSave, type Compass, type Quality, type RegionId } from '../core/regions';
 import { settings } from '../core/Settings';
 import { world } from '../core/WorldState';
@@ -11,7 +11,7 @@ import { ExplorationHUD } from '../ui/ExplorationHUD';
 import { WorldMapModal, type MapTab } from '../ui/WorldMapModal';
 import { LAMPS } from '../worlds/lamps';
 import { SonarBeacon } from '../worlds/SonarBeacon';
-import { afar } from '../worlds/Terrain';
+import { afar, haven } from '../worlds/Terrain';
 import { WorldRegion } from '../worlds/WorldRegions';
 import { Crossing, RISE } from './Crossing';
 import type { Game } from './Game';
@@ -22,6 +22,7 @@ const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1 }, { cap: 1.2
 /** The home reef's own places reach further than the other seas, so its edge is further out. */ const EDGE_HOME = 123;
 /** How far from an edge the sea beyond it is begun on, metres. */ const AHEAD = 58;
 /** The living-light sheen a body can wear, by its number in the skins. */ const GLOW = 3;
+/** Metres past the edge before it counts as crossed, and seconds after a crossing before there can be another. */ const PAST = 6, COOL = 8; /** Seconds without a hand on anything after which nobody is steering, and after which the body picks its own way. */ const LET_GO = 0.6, ROAM = 5;
 /** How many colours and numbers make up the light of a sea. */ const LIGHT = 15;
 const SLOW = 45, FINE = 57, UP = new Vector3(0, 1, 0), F = new Vector3(), A = new Vector3(), OPPOSITE: Record<Compass, [number, number]> = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] };
 export interface Ping { id: string; name: string; distance: number; bearing: string; found: boolean }
@@ -83,13 +84,21 @@ export class WorldExplorer {
       /* as near the same depth as this side allows: straight across, or a little along the edge */ let x = 0, z = 0, best = 1e9; const need = b.m.clear * b.scale + 1.5; for (let far = 98; far >= 58; far -= 5) for (const s of [0, 9, -9, 18, -18, 30, -30, 44, -44]) { const px = CENTRE.x + (ex ? ex * far : clamp(u, -55, 55) + s), pz = CENTRE.z + (ez ? ez * far : clamp(v, -55, 55) + s), low = R.groundAt(px, pz) + need, k = Math.max(0, low - at.y, low + 5) * 40 + Math.max(0, at.y - this.roof(px, pz)) * 40 + (98 - far) + Math.abs(s) * 0.5; if (k < best) { best = k; x = px; z = pz; } }
       if (g.body !== b) this.put(x, Math.min(at.y, -3), z, yaw); else {
         const low = R.groundAt(x, z) + need, y = b.air ? at.y : b.flyer ? Math.max(at.y, low) : Math.min(Math.max(at.y, low), this.roof(x, z), Math.max(at.y, -1.2)); A.set(x, y, z).sub(at); const by = A.clone(); for (const { c, p } of with_) { if (!R.creatures.includes(c)) continue; c.pos.copy(p).add(by); if (c !== b && !c.air) c.pos.y = Math.max(c.pos.y, R.ter.height(c.pos.x, c.pos.z) + c.m.clear * c.scale + 0.3); } R.fx.carry(by); R.streaks.carry(by);
-      } this.shut = Math.exp(Math.min(0, at.y - b.pos.y) * 0.045); this.arrived(); g.poseOcean(); this.announce(); });
+      } this.shut = Math.exp(Math.min(0, at.y - b.pos.y) * 0.045); this.arrived(); this.hush = COOL; g.poseOcean(); this.announce(); });
+  }
+  /** Seconds since the player last steered, and what the body is up to meanwhile. */ private alone = 0; private bent = 0; private inward = false; private readonly mid = { x: 0, z: 0 };
+  /** Left alone, a body never leaves its sea: it turns well before the edge, and otherwise wanders where it likes. A crossing already begun is seen through. */
+  private wander(dt: number) {
+    const g = this.g, b = g.body, c = g.told; if (Math.hypot(c.x, c.y) > 0.1 || Math.abs(c.lift ?? 0) > 0.1 || c.boost || (!!c.aim && !g.input.led)) this.alone = 0; else this.alone += dt;
+    if (this.alone < LET_GO || g.staging || g.hold || g.busy || b.air || (this.crossing.rising && this.crossing.border)) { b.roam = null; this.inward = false; return; }
+    const p = b.pos, left = haven(p.x, p.z, this.mid), t = G.uTime.value; this.inward = this.inward ? left < 46 : left < 26; if (!this.inward && (this.alone < ROAM || c.aim)) { b.roam = null; return; } if (b.roam === null) this.bent = b.yaw;
+    /* never straight for the middle, or it would swim the same line for ever */ if (this.inward) this.bent = Math.atan2(p.x - this.mid.x, p.z - this.mid.z) + 0.6 * Math.sin(t * 0.045 + b.id); else this.bent = b.yaw + clamp(wrapPi(this.bent + (0.10 * Math.sin(t * 0.19 + b.id) + 0.07 * Math.sin(t * 0.43 + 2)) * dt - b.yaw), -0.5, 0.5); b.roam = wrapPi(this.bent);
   }
   /** Watch the edges: get the next sea ready on the way there, and cross when it is close. Turning back in time calls it off. */
   private edge() {
     const g = this.g, C = this.crossing; if (g.busy || g.staging || g.hold) return; const p = g.body.pos, w = g.body.vel, u = p.x - CENTRE.x, v = p.z - CENTRE.z, r = Math.max(1, Math.hypot(u, v)), left = this.abroad ? BORDER - r : EDGE_HOME - afar(p.x, p.z), out = (w.x * u + w.z * v) / r;
-    if (C.rising) { if (C.border && left > 16 && out < 0) C.cancel(); return; } if (left > 90) { C.forget(); return; } if (left > AHEAD || (left > 12 && out < 1)) return;
-    const t = clamp(left / Math.max(out, 2), 0, 12); C.prepare(this.region.next[compassOf(u + w.x * t, v + w.z * t)]); if (this.hush <= 0 && left < clamp(out * RISE, 0, 24)) this.cross(compassOf(u + w.x * RISE, v + w.z * RISE));
+    if (C.rising) { if (C.border && left > -PAST && out < -0.5) C.cancel(); return; } if (left > 90) { C.forget(); return; } if (this.alone > LET_GO || left > AHEAD || (left > 12 && out < 1)) return;
+    const t = clamp(left / Math.max(out, 2), 0, 12); C.prepare(this.region.next[compassOf(u + w.x * t, v + w.z * t)]); if (this.hush <= 0 && left < clamp(out * RISE, 0, 24) - PAST) this.cross(compassOf(u + w.x * RISE, v + w.z * RISE));
   }
   /** Swim to a landmark from the codex: to where it is best seen. */
   swim(id: string) { const d = discovery(id); if (d) this.drift(d.region, () => { this.face(d, d.view[1]); this.announce(); }); }
@@ -123,7 +132,7 @@ export class WorldExplorer {
 
   // ------------------------------------------------------------ time
   step(dt: number) {
-    const g = this.g, b = g.body; this.step_ += dt; this.beacon.step(dt); if (!this.sea) return; this.hush = Math.max(0, this.hush - dt); if (this.save.regions.size === 0 && !g.staging) this.visit(this.here); this.edge(); if ((this.calm -= dt) < 0) { this.calm = 0.12; this.look(); }
+    const g = this.g, b = g.body; this.step_ += dt; this.beacon.step(dt); if (!this.sea) return; this.hush = Math.max(0, this.hush - dt); if (this.save.regions.size === 0 && !g.staging) this.visit(this.here); this.wander(dt); this.edge(); if ((this.calm -= dt) < 0) { this.calm = 0.12; this.look(); }
     const s = this.seas.scene; if (!s || s.id !== 'antarctica') return; for (const c of g.reef.creatures) { if (c.flyer || c.away > 0) continue; const y = s.roof(c.pos.x, c.pos.z); if (y > 100) continue; if (c.air) { /* a leap that meets the ice cliff falls back the way it came */ c.pos.x -= c.vel.x * dt * 1.6; c.pos.z -= c.vel.z * dt * 1.6; if (s.roof(c.pos.x, c.pos.z) > 100) { c.vel.x *= -0.35; c.vel.z *= -0.35; } continue; } const top = y - 0.4 - c.m.radius * c.scale; if (c.pos.y > top) { c.pos.y = Math.max(top, damp(c.pos.y, top, 14, dt)); if (c.vel.y > 0) c.vel.y = 0; if (c === b) { c.breachT = 0; c.pitch = Math.min(c.pitch, 0.1); } } }
   }
   /** Once a frame, by the clock on the wall. */

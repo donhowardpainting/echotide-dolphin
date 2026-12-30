@@ -14,7 +14,11 @@ export const REEF_R = 118; export const REEF_C = { x: 14, z: -22 };
 /** Where the sunlit plateau breaks into the canyon. */
 export const edgeX = (z: number) => 34 + 9 * Math.sin(z * 0.034) + 4 * Math.sin(z * 0.09 + 1);
 /** Metres from the middle of the playable sea; over `REEF_R` the current leans you home. Each biome extends the edge round itself. */
-export function afar(x: number, z: number) { let d = Math.hypot(x - REEF_C.x, z - REEF_C.z); if (d > REEF_R) for (const b of SITES) d = Math.min(d, REEF_R + Math.max(0, Math.hypot(x - b.x, z - b.z) - b.r - 4)); return d; }
+export function afar(x: number, z: number) { let d = Math.hypot(x - REEF_C.x, z - REEF_C.z); if (d > REEF_R && !TIDE.abroad) for (const b of SITES) d = Math.min(d, REEF_R + Math.max(0, Math.hypot(x - b.x, z - b.z) - b.r - 4)); return d; }
+/** The middle of an animal's round, drawn in until the whole round lies inside this sea: one that ran over the edge would be pulled out by its habits and in by the current, for ever. */
+export function range(a: { x: number; z: number }, orbit: number, to: { x: number; z: number }) { const x = a.x - REEF_C.x, z = a.z - REEF_C.z, k = TIDE.abroad || afar(a.x, a.z) > REEF_R ? Math.min(1, Math.max(10, REEF_R - 18 - orbit) / Math.max(1, Math.hypot(x, z))) : 1; to.x = REEF_C.x + x * k; to.z = REEF_C.z + z * k; return to; }
+/** How far inside the edge of this sea a place is, metres, and in `to` the middle of the part of it that place belongs to. */
+export function haven(x: number, z: number, to: { x: number; z: number }) { let k = (TIDE.abroad ? 108 : REEF_R) - Math.hypot(x - REEF_C.x, z - REEF_C.z); to.x = REEF_C.x; to.z = REEF_C.z; if (!TIDE.abroad) for (const b of SITES) { const q = b.r + 4 - Math.hypot(x - b.x, z - b.z); if (q > k) { k = q; to.x = b.x; to.z = b.z; } } return k; }
 export const channelX = (z: number) => 7 * Math.sin(z * 0.055 + 0.4) - 1;
 const islet = (x: number, z: number) => { const a = Math.hypot(x + 104, (z + 132) * 1.15), b = Math.hypot(x + 60, z + 176); return 17.5 * Math.exp(-((a / 31) ** 2)) + 13 * Math.exp(-((b / 17) ** 2)); };
 
@@ -37,8 +41,8 @@ function carve(x: number, z: number, o: { y: number; rock: number }) {
 }
 
 const { N, CELL, X: OX, Z: OZ } = GRID;
-/** While a crossing is under way the current stops leaning swimmers back toward the middle. */
-export const TIDE = { open: false };
+/** While a crossing is under way the current stops leaning swimmers back toward the middle. Abroad, the sea is a plain circle. */
+export const TIDE = { open: false, abroad: false };
 type Heights = Float32Array<ArrayBuffer>;
 /** One seabed, ready to be drawn and walked on. */
 export interface Bed { h: Heights; rk: Heights; g: BufferGeometry; tex: DataTexture }

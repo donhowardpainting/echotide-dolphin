@@ -123,7 +123,7 @@ export class Input {
   /** The same for a mouse that is steering. */
   spendAim(dt: number): Aim { const k = 1 - Math.exp(-26 * dt), H = this.hand, x = H.x * k, y = H.y * k; H.x -= x; H.y -= y; return { x, y, on: this.aiming || performance.now() - this.handAt < (this.locked ? REST * 1000 : 120) }; }
   /** Bring the nose round without a hand on it: a locked target pulls. */
-  lead(x: number, y: number) { this.hand.x += x; this.hand.y += y; this.handAt = performance.now(); }
+  lead(x: number, y: number) { this.hand.x += x; this.hand.y += y; this.handAt = this.ledAt = performance.now(); } private ledAt = -1e9; /** What turns the nose now is a locked target, and nobody's hand. */ get led() { return !this.aiming && performance.now() - this.ledAt < 250; }
   /** The view is being turned by hand, by a drag or by the right stick. */
   get viewing() { return this.look.on || this.pad.looking; }
 
