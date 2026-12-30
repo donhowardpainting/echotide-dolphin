@@ -92,7 +92,7 @@
 
 /* A biome is one more place to travel to. */
 .bios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 4px; } .bios button { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 6px 3px; border-radius: 11px; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; touch-action: manipulation; } .bios button:hover { background: rgba(247, 251, 249, .10); } .bios i { width: 100%; height: 26px; border-radius: 8px; } .bios .here { background: rgba(255, 184, 77, .15); color: var(--sol); }
-
+.warp { position: absolute; inset: 0; z-index: 1; background: var(--wc, #0b4b64); opacity: 0; pointer-events: none; transition: opacity .2s; } .warp.on { opacity: 1; }
 .fg-cups { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 42px; margin-top: 14px; border-radius: 13px; background: rgba(255, 184, 77, .16); color: var(--sol); font-size: 15px; font-weight: 600; } .fg-cups:hover { background: rgba(255, 184, 77, .28); } #hud .fg-cups svg { width: 19px; height: 19px; }
 @media (max-width: 639px) { #hud .xmap li { min-height: 35px; } #hud .xmap-go { grid-template-columns: repeat(4, 1fr); gap: 5px; } #hud .xmap-go button { height: 34px; padding: 0 2px; font-size: 12.5px; } }
 @media (max-width: 899px) { .reefs-body { grid-template-columns: minmax(0, 1fr); gap: 14px; } .reefs-wear { order: -1; } }
