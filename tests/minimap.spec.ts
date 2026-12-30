@@ -60,6 +60,14 @@ test.describe('phones', () => {
     await page.locator('#discovery-toast').waitFor({ state: 'hidden', timeout: 60_000 }); await page.locator('.mm-map').tap(); await expect(page.locator('#world-map')).toBeVisible(); await api(page, 'closeWorldMap');
     await api(page, 'travelRegion', 'caribbean'); await api(page, 'becomeForm', 'orca'); await api(page, 'startOrcaPodHunt', 24); await api(page, 'step', 240); await charted(page, 'caribbean'); await expect(page.locator('#region-banner')).toBeHidden({ timeout: 60_000 }); await clear(page, 'in a hunt');
   });
+  test('320px wide: the map, the name of the sea, the aim frame and the rest keep apart, and the name is whole', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 }); await open(page);
+    for (const region of ['caribbean', 'chesapeake', 'mariana-trench']) {
+      if (region !== 'caribbean') await go(page, region); await charted(page, region); await expect(page.locator('#region-banner')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('.ret'), `${region}: something is aimed at`).toHaveClass(/\bon\b/, { timeout: 60_000 }); await expect(page.locator('.ret')).toHaveCSS('opacity', '1', { timeout: 60_000 }); await clear(page, region);
+      const bad = await page.evaluate((qs) => { const seen = (q: string) => [...document.querySelectorAll(q)].filter((e) => (e as any).checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => ({ q, b: e.getBoundingClientRect() })).filter((o) => o.b.width > 1), out: string[] = []; for (const q of ['.ret', '#region-pill', '#sonar-btn']) { const mine = seen(q); if (!mine.length) out.push(`${q} is missing`); for (const { b: m } of mine) { if (m.left < 0 || m.right > innerWidth) out.push(`${q} leaves the window`); for (const { q: o, b } of qs.filter((o) => o !== q).flatMap(seen)) if (m.left < b.right && b.left < m.right && m.top < b.bottom && b.top < m.bottom) out.push(`${q} overlaps ${o}`); } } const n = document.querySelector('#region-pill b')!; if (n.scrollWidth > n.clientWidth) out.push(`${n.textContent} is cut short`); return out; }, [...REST, '.mm-map', '.mm-zoom']);
+      expect(bad, region).toEqual([]);
+    }
+  });
   test('a thumb that lands on the map and drags swims; only a tap opens the World Map', async ({ page }) => {
     await open(page); await charted(page, 'caribbean'); await api(page, 'moveTo', 1.5, -8, 17, 0); await api(page, 'step', 30); const b = (await page.locator('.mm-map').boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
     const cdp = await page.context().newCDPSession(page), touch = (type: string, ...at: number[]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: at.length ? [{ x: at[0], y: at[1] }] : [] }), high = async () => (await api(page, 'snapshot')).position[1] as number;

@@ -13,7 +13,7 @@
 #hud.compact .mm { --mm: 104px; left: var(--l); right: auto; bottom: calc(var(--b) + 326px); } .compact .mm-way { max-width: none; width: max-content; margin: 0 0 5px; font-size: 11.5px; } .compact .mm-zoom { right: -6px; }
 #hud.compact:is(.godly, .tutoring, .trayed, .streaming, .wb-open) .mm { display: none; }
 /* it makes way for the name of a new sea, and on all but the tallest for a discovery */ #hud.compact.entering .mm { visibility: hidden; } @media (max-height: 800px) { #hud.compact.finding .mm { visibility: hidden; } }
-/* a hunt fills the top of a phone with its own readouts, so these step aside for it, and the map goes beside the meters */ .compact.hunting :is(.xp-top, .xp-depth, .xp-sonar) { visibility: hidden; } .compact.hunting .mm-way { display: none; } #hud.compact.hunting .mm { --mm: min(92px, 100vw - 268px); left: calc(var(--l) + 165px); top: calc(var(--t) + 156px); bottom: auto; } #hud.compact.hunting.bossing .mm { --mm: min(78px, 100vw - 268px); top: calc(var(--t) + 169px); } #hud.compact.hunting .mm-zoom { display: none; }
+/* a hunt fills the top of a phone with its own readouts, so these step aside for it, and the map goes beside the meters */ .compact.hunting :is(.xp-top, .xp-depth, .xp-sonar) { visibility: hidden; } .compact.hunting .mm-way { display: none; } #hud.compact.hunting .mm { --mm: clamp(44px, 100vw - 268px, 92px); left: calc(var(--l) + 165px); top: calc(var(--t) + 156px); bottom: auto; } #hud.compact.hunting.bossing .mm { --mm: clamp(44px, 100vw - 268px, 78px); top: calc(var(--t) + 169px); } #hud.compact.hunting .mm-zoom { display: none; }
 @media (max-height: 760px) { .compact .mm-way { display: none; } }
 @media (max-height: 739px) { /* beside it is where the sonar's line goes, over the depth */
   #hud.compact .mm { --mm: 86px; top: calc(var(--t) + 227px); bottom: auto; } #hud.compact.mini .xp-sonar { left: calc(var(--l) + 96px); max-width: calc(100vw - var(--l) - var(--r) - 96px); } #hud.compact.mini:has(.xp-sonar.on) .xp-depth { visibility: hidden; }
@@ -28,3 +28,9 @@
 }
 @media (max-height: 480px) and (max-width: 620px) { #hud.compact.finding .mm { visibility: hidden; } #hud.compact.mini .xp-toast { width: min(480px, calc(100vw - 2 * var(--l))); } }
 @media (max-height: 340px) { #hud.compact.hunting .mm, #hud.compact.hunting.bossing .mm { display: none; } }
+/* The narrowest phones, held upright. Abroad the biome badge is away, so the name of the sea goes up beside the log and is read in full, well clear of the map. What is aimed at keeps to the gap Game.gap() gives it, and is not framed while a line of news is there. */
+@media (max-width: 359px) and (min-height: 481px) {
+  #hud.compact.abroad .xp-top { left: calc(var(--l) + 80px); top: calc(var(--t) + 105px); max-width: calc(100vw - var(--l) - var(--r) - 80px); gap: 5px; } #hud.compact .xp-pill { font-size: 13px; padding: 0 5px 0 10px; gap: 5px; } #hud.compact .xp-pill em { padding: 3px 7px; font-size: 12px; } #hud.compact .xp-ping { width: 36px; }
+  #hud.compact:has(.toast.on, .trick.on) .ret, #hud.compact:not(.abroad):has(.xp-sonar.on) .ret { opacity: 0; }
+}
+@media (max-width: 299px) { #hud.compact.hunting .mm { display: none; } }
