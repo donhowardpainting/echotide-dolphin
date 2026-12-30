@@ -3,16 +3,17 @@ import { BIOMES, type BiomeId } from '../core/biomes';
 import type { BossModel } from '../game/Leviathan';
 import { COMPASS } from './icons';
 import { swap } from './xbox';
+import { LENS } from '../micro/MicroHUD';
 
 
 /** The row under your name (where you are, the log, what is new) and the Leviathan's health bar. */
 export class Crest {
-  readonly el = document.createElement('div'); readonly boss = document.createElement('section'); onBiome = () => {}; onLog = () => {}; onNews = () => {}; onAim = () => {}; onGesture = () => {}; private last: Record<string, string> = {}; private readonly $: Record<string, HTMLElement> = {}; private readonly pips: HTMLElement[];
+  readonly el = document.createElement('div'); readonly boss = document.createElement('section'); onBiome = () => {}; onLog = () => {}; onLens = () => {}; onNews = () => {}; onAim = () => {}; onGesture = () => {}; private last: Record<string, string> = {}; private readonly $: Record<string, HTMLElement> = {}; private readonly pips: HTMLElement[];
   constructor(private readonly root: HTMLElement) {
-    const e = this.el; e.className = 'crest'; e.innerHTML = `<button class="bio" id="biome-badge" data-c="bio" title="Travel to another biome (C)"><i></i><span data-c="name"></span></button><button class="cr" data-c="log" aria-label="Explorer’s Log" title="Explorer’s Log (G)">${COMPASS}<u data-c="found"></u></button><button class="ver" data-c="ver" aria-label="What's new in version 12" title="What's new">v12</button>`;
+    const e = this.el; e.className = 'crest'; e.innerHTML = `<button class="bio" id="biome-badge" data-c="bio" title="Travel to another biome (C)"><i></i><span data-c="name"></span></button><button class="cr" data-c="log" aria-label="Explorer’s Log" title="Explorer’s Log (G)">${COMPASS}<u data-c="found"></u></button><button class="cr mz-open" id="micro-btn" data-c="lens" aria-label="Micro-Lens" title="Micro-Lens (8)">${LENS}</button><button class="ver" data-c="ver" aria-label="What's new in version 12" title="What's new">v12</button>`;
     const b = this.boss; b.className = 'boss'; b.id = 'boss-bar'; b.setAttribute('role', 'status'); b.setAttribute('aria-label', 'Leviathan'); b.innerHTML = `<header><b data-c="who"></b><em data-c="lvl"></em><span data-c="does"></span></header><div class="boss-hp" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100"><s></s><u></u></div><footer><span class="pips" aria-hidden="true"><i></i><i></i><i></i></span><span data-c="hint"></span><button data-c="aim" aria-pressed="false">Aim<kbd data-xk="R3">U</kbd></button></footer>`;
     root.append(e, b); for (const n of [...e.querySelectorAll<HTMLElement>('[data-c]'), ...b.querySelectorAll<HTMLElement>('[data-c]')]) this.$[n.dataset.c!] = n; this.pips = [...b.querySelectorAll<HTMLElement>('.pips i')];
-    const press = (k: string, f: () => void) => this.$[k].addEventListener('click', () => { this.$[k].blur(); this.onGesture(); f(); }); press('bio', () => this.onBiome()); press('log', () => this.onLog()); press('ver', () => this.onNews()); press('aim', () => this.onAim());
+    const press = (k: string, f: () => void) => this.$[k].addEventListener('click', () => { this.$[k].blur(); this.onGesture(); f(); }); press('bio', () => this.onBiome()); press('log', () => this.onLog()); press('lens', () => this.onLens()); press('ver', () => this.onNews()); press('aim', () => this.onAim());
   }
   private set(k: string, v: string) { if (this.last[k] === v) return; this.last[k] = v; this.$[k].textContent = v; }
   /** @param here null away from the modern sea. `living` is false among atoms and stars, where none of this has a place. */
