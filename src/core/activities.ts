@@ -101,6 +101,8 @@ export class Feats {
   private readonly times: Record<string, number> = {}; private readonly at = new Map<string, number>(); private readonly due = new Map<string, number>(); private readonly last = new Map<string, number>(); private now = 0; version = 0;
   /** One has been finished; `first` if it never had been. */ onDone: (a: Activity, first: boolean, times: number) => void = () => {}; onStep: (a: Activity, at: number) => void = () => {};
   constructor() { try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown> | null; if (o && typeof o === 'object') for (const a of ACTIVITIES) { const n = Number(o[a.id]); if (Number.isFinite(n) && n >= 1) this.times[a.id] = Math.floor(n); } } catch { /* private mode, or somebody else's data */ } }
+  /** For a save file. Taking one in keeps the higher count of each. */ get data() { return { ...this.times }; }
+  absorb(raw: unknown) { if (!raw || typeof raw !== 'object') return; for (const a of ACTIVITIES) { const n = Number((raw as Record<string, unknown>)[a.id]); if (Number.isFinite(n) && n >= 1) this.times[a.id] = Math.max(this.times[a.id] ?? 0, Math.floor(n)); } this.version++; this.save(); }
   private save() { try { localStorage.setItem(KEY, JSON.stringify(this.times)); } catch { /* private mode */ } }
   progress(a: Activity) { return this.at.get(a.id) ?? 0; } runs(a: Activity) { return this.times[a.id] ?? 0; } done(a: Activity) { return this.runs(a) > 0; }
   get finished() { return Object.keys(this.times).length; }

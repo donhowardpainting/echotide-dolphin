@@ -7,19 +7,19 @@ import { B } from '../core/Pad';
 export class PadNav {
   private at: HTMLElement | null = null; private sheet: HTMLElement | null = null;
   constructor() { addEventListener('focusin', (e) => { const t = e.target as HTMLElement; if (this.sheet?.contains(t) && this.items(this.sheet).includes(t)) this.mark(t, false); }); }
-  private items(s: HTMLElement) { return [...s.querySelectorAll<HTMLElement>('button, input[type=range]')].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetWidth > 0); }
+  private items(s: HTMLElement) { return [...s.querySelectorAll<HTMLElement>('button, input[type=range], input[data-nav]')].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetWidth > 0); }
   /** Follow whichever menu is open, starting from wherever you are in it. */
   watch(s: HTMLElement | null) {
     if (s !== this.sheet) { const was = this.sheet, f = document.activeElement; this.sheet = s; this.mark(null); if (!s) { if (f instanceof HTMLElement && was?.contains(f)) f.blur(); return; } this.mark(s.querySelector<HTMLElement>('[data-nav-first], .here, [aria-pressed="true"]') ?? this.items(s)[0] ?? null); }
     else if (s && !(this.at?.isConnected && this.at.offsetWidth)) this.mark(this.items(s)[0] ?? null);
   }
-  private mark(e: HTMLElement | null, focus = true) { if (this.at === e) return; this.at?.classList.remove('xfocus', 'pad-focus'); this.at = e; if (!e) return; e.classList.add('xfocus', 'pad-focus'); const t = document.activeElement; if (focus && !(t instanceof HTMLInputElement && t.type !== 'range')) e.focus({ preventScroll: true }); if (focus) e.scrollIntoView({ block: 'nearest' }); }
+  private mark(e: HTMLElement | null, focus = true) { if (this.at === e) return; this.at?.classList.remove('xfocus', 'pad-focus'); this.at = e; if (!e) return; e.classList.add('xfocus', 'pad-focus'); const t = document.activeElement; if (focus && (e.matches('input[data-nav]') || !(t instanceof HTMLInputElement && t.type !== 'range') || t.matches('input[data-nav]'))) e.focus({ preventScroll: true }); if (focus) e.scrollIntoView({ block: 'nearest' }); }
   press() { const a = this.at; if (a && !(a instanceof HTMLInputElement)) a.click(); }
   /** Tab and Shift+Tab: every item in turn, round and round, and never out of the menu. */
   tab(d: 1 | -1) { const s = this.sheet; if (!s) return; const l = this.items(s), i = this.at ? l.indexOf(this.at) : -1; if (l.length) this.mark(l[(i + d + l.length) % l.length]); }
   move(b: number) {
     const s = this.sheet, a = this.at; if (!s || !a) return; const dx = b === B.Left ? -1 : b === B.Right ? 1 : 0, dy = b === B.Up ? -1 : b === B.Down ? 1 : 0;
-    if (dx && a instanceof HTMLInputElement) { a.value = String(Number(a.value) + dx * Number(a.step) * Number(a.dataset.nudge ?? 2)); a.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    if (dx && a instanceof HTMLInputElement && a.type === 'range') { a.value = String(Number(a.value) + dx * Number(a.step) * Number(a.dataset.nudge ?? 2)); a.dispatchEvent(new Event('input', { bubbles: true })); return; }
     if (this.slide(s, a, dy)) return; const best = this.next(s, a, dx, dy); if (best) this.mark(best); else if (dy) this.scroll(dy * 120);
   }
   /** Below a row of tabs there may be a list with nothing in it to press: up and down read through it instead. */

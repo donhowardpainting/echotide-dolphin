@@ -3,6 +3,7 @@ import type { Device } from '../core/Pad';
 import { ACTIONS, keyFor, keyName, SENSITIVITY, settings, type ActionId, type CameraDistance, type Preset } from '../core/Settings';
 import { GEAR } from './PauseHub';
 import { glyph, navHint, type Glyph } from './xbox';
+import { ModeSwitch } from '../survival/ModeSwitch';
 
 /** What each action is called, and where it lives on a controller. */
 const NAMED: Record<ActionId, [name: string, pad: Glyph[]]> = {
@@ -22,7 +23,7 @@ export class SettingsModal {
       ${row('invertPitch')}${row('invertY')}<label class="set-row"><span><b>Look sensitivity</b><small>Mouse, touch and right stick</small></span><input type="range" data-set="mouseSensitivity" data-nudge="1" min="${SENSITIVITY.min}" max="${SENSITIVITY.max}" step="${SENSITIVITY.step}" aria-label="Look sensitivity"><output></output></label>
       <div class="set-row"><span><b>Camera distance</b></span><div class="set-seg" role="group" aria-label="Camera distance">${CAMERAS.map(([id, t]) => `<button data-camera="${id}">${t}</button>`).join('')}</div></div>${row('pointerLock')}${row('vibration')}${row('minimap')}</div>
       <div class="set-keys"><h3><span>Keys and buttons</span><em class="set-live"></em></h3><ul>${ACTIONS.map((a) => `<li data-action="${a}"><span>${NAMED[a][0]}</span><button data-bind="${a}"><kbd></kbd></button><i>${NAMED[a][1].map(glyph).join('')}</i></li>`).join('')}</ul><p class="set-note" role="status"></p><button class="set-reset" data-reset>Reset to Defaults</button></div></div></div>`;
-    e.querySelector('.sheet-card')!.append(navHint()); this.note = e.querySelector('.set-note')!; const on = (q: string, f: (b: HTMLElement) => void) => e.querySelectorAll<HTMLElement>(q).forEach((b) => b.addEventListener('click', () => { this.onGesture(); f(b); }));
+    const mode = new ModeSwitch(); mode.onGesture = () => this.onGesture(); e.querySelector('.set-main')!.append(mode.el); e.querySelector('.sheet-card')!.append(navHint()); this.note = e.querySelector('.set-note')!; const on = (q: string, f: (b: HTMLElement) => void) => e.querySelectorAll<HTMLElement>(q).forEach((b) => b.addEventListener('click', () => { this.onGesture(); f(b); }));
     on('.close', () => this.toggle(false)); e.addEventListener('pointerdown', (v) => { if (v.target === e) this.toggle(false); }); on('[data-preset]', (b) => settings.set({ preset: b.dataset.preset as Preset })); on('[data-camera]', (b) => settings.set({ cameraDistance: b.dataset.camera as CameraDistance }));
     on('[role=switch]', (b) => { const k = b.dataset.set as keyof typeof SWITCH; settings.set({ [k]: !settings[k] }); }); on('[data-bind]', (b) => this.wait(this.waiting === b.dataset.bind ? null : (b.dataset.bind as ActionId))); on('[data-reset]', () => { settings.resetBindings(); this.wait(null, 'Keys are back where they started'); });
     const r = e.querySelector<HTMLInputElement>('input')!; r.addEventListener('input', () => settings.set({ mouseSensitivity: Number(r.value) }));

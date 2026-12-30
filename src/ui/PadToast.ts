@@ -2,7 +2,7 @@ import { svg } from './glyphs';
 
 export const PAD_ICON = svg('<path d="M8 6.500h8c2.200 0 3.600 1.300 4.200 3.600l1 4.600c.5 2.600-2.300 4-4 2l-2-2.400H8.800l-2 2.400c-1.700 2-4.500.6-4-2l1-4.600C4.400 7.800 5.800 6.500 8 6.500z"/><path d="M8.500 9v3M7 10.500h3M15 9.500h.010M17 11.500h.010" />');
 /** Anything a notice must not sit on. */
-const BUSY = '.id, .feat, .tr > button, .tut, .ret, .tag, .rail, .cf-zoom, .cf-panel, .cf-line, .toast, .trick, .hint, .kit, .thint span, .book, .world, .fg, .beacon, .pad button, .rest, .xmap-card, .deck, .gbar, .wbadge, .crest, .boss, .sheet-card, .photo-bar, .photo-note, .lab-head, .lab-opts, .lab-stage p, .lab-stats, .lab-out, .lab-scroll, .lab-drop';
+const BUSY = '.sv, .sv-threat, .id, .feat, .tr > button, .tut, .ret, .tag, .rail, .cf-zoom, .cf-panel, .cf-line, .toast, .trick, .hint, .kit, .thint span, .book, .world, .fg, .beacon, .pad button, .rest, .xmap-card, .deck, .gbar, .wbadge, .crest, .boss, .sheet-card, .photo-bar, .photo-note, .lab-head, .lab-opts, .lab-stage p, .lab-stats, .lab-out, .lab-scroll, .lab-drop';
 const GAP = 8;
 
 /** "Xbox Controller Connected". It looks for a free place, so it never covers the reticle or anything else on screen. */
