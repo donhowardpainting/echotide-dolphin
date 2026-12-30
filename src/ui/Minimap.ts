@@ -8,6 +8,7 @@ import './minimap.css';
 /** Metres from the middle of the map to its rim, at each step in. */
 export const SPANS = [120, 80, 48, 28] as const;
 const NAMES = ['1×', '1.5×', '2.5×', '4×'], /** Seconds between redraws: markers do not need every frame. */ BEAT = 1 / 24;
+const WONDER = CATEGORIES.wonder.color;
 const NAV = svg('<path d="M12 3.500 18.500 20 12 16.200 5.500 20z" fill="currentColor"/>');
 const FONT = '"Avenir Next", Avenir, "Segoe UI Variable Display", "Segoe UI", "Nunito Sans", Roboto, sans-serif';
 
@@ -16,14 +17,14 @@ const ink = (hex: string) => { const n = parseInt(hex.slice(1), 16), up = (v: nu
 
 export interface Giant { x: number; z: number; yaw: number; /** Metres from nose to tail. */ long: number; color: string }
 export interface MiniModel {
-  chart: Chart; x: number; z: number; yaw: number; finds: { d: Discovery; x: number; z: number; found: boolean }[];
+  chart: Chart; x: number; z: number; yaw: number; finds: { d: Discovery; x: number; z: number; found: boolean; /** One of the ten natural wonders: a diamond, and never hidden behind a question mark. */ wonder: boolean }[];
   /** The hunt, if there is one: x, z for each orca, and what they are after. */ orcas: readonly [ArrayLike<number>, ArrayLike<number>, number][]; giants: readonly Giant[];
   /** The sea straight ahead, and how far. */ ahead: () => { to: RegionId; metres: number };
 }
 
 /** A round chart in the corner, north up, with you in the middle. The ground is a picture made once for each sea; only the marks on it move. */
 export class Minimap {
-  readonly el = document.createElement('div'); onOpen = () => {}; onZoom = () => {}; onThumb = (_: PointerEvent) => {}; zoom = 1; shown = false; /** Milliseconds of the last redraw. */ drawMs = 0; drawn = 0; orcas = 0;
+  readonly el = document.createElement('div'); onOpen = () => {}; onZoom = () => {}; onThumb = (_: PointerEvent) => {}; zoom = 1; shown = false; /** Milliseconds of the last redraw. */ drawMs = 0; drawn = 0; orcas = 0; /** Marked just now, wherever they are. */ wonders: string[] = [];
   private readonly cv: HTMLCanvasElement; private readonly g: CanvasRenderingContext2D; private readonly ring = document.createElement('canvas'); private ringKey = ''; private readonly say: HTMLElement; private readonly nav: HTMLElement; private readonly step: HTMLElement; private t = 0; private span: number = SPANS[1]; private size = 0; private dpr = 1; private band = 0; private last = ''; private readonly icons = new Map<string, Path2D>();
   constructor(private readonly root: HTMLElement) {
     const e = this.el; e.className = 'mm'; e.id = 'minimap'; e.innerHTML = `<p class="mm-way"><i>${NAV}</i><b></b><span></span></p><div class="mm-disc"><button class="mm-map" aria-label="Minimap. Open the World Map" title="World Map (M)"><canvas></canvas></button><button class="mm-zoom" title="Zoom (; and ')"></button></div>`;
@@ -49,8 +50,8 @@ export class Minimap {
     const g = this.g, S = this.size, D = this.dpr, c = S / 2, R = c - this.band, k = R / this.span, C = m.chart, X = (x: number) => c + (x - m.x) * k, Z = (z: number) => c + (z - m.z) * k, small = S < 140; g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, S, S); g.save(); g.beginPath(); g.arc(c, c, R + 0.5, 0, TAU); g.clip(); g.fillStyle = '#051421'; g.fillRect(0, 0, S, S); g.imageSmoothingQuality = 'high'; g.drawImage(C.canvas, X(C.x), Z(C.z), C.canvas.width * C.m * k, C.canvas.height * C.m * k);
     /* the way out: the edge of this sea, in the colour of whichever lies over it */ g.save(); g.translate(X(0), Z(0)); g.scale(k, k); g.lineWidth = 2 / k; for (const e of C.edges) { g.strokeStyle = REGIONS[e.to].color; g.stroke(e.path); } g.restore();
 
-    const r = small ? 6 : 7.5; for (const f of m.finds) {
-      let x = X(f.x) - c, y = Z(f.z) - c; const d = Math.hypot(x, y), max = R - r - 1.5, far = d > max; if (far) { x *= max / d; y *= max / d; } const q = far ? r * 0.8 : r, col = CATEGORIES[f.d.category].color; g.globalAlpha = far ? 0.8 : 1; g.beginPath(); g.arc(c + x, c + y, q, 0, TAU); g.fillStyle = 'rgba(4,22,36,.88)'; g.fill(); g.lineWidth = 1.3; g.strokeStyle = f.found ? col : 'rgba(255,255,255,.85)'; g.stroke();
+    this.wonders = m.finds.filter((f) => f.wonder).map((f) => f.d.id); const r = small ? 6 : 7.5; for (const f of m.finds) {
+      let x = X(f.x) - c, y = Z(f.z) - c; const d = Math.hypot(x, y), max = R - r - 1.5, far = d > max; if (far) { x *= max / d; y *= max / d; } const q = far ? r * 0.8 : r, col = CATEGORIES[f.d.category].color; g.globalAlpha = far ? 0.8 : 1; if (f.wonder) { this.gem(c + x, c + y, q, f.found); g.globalAlpha = 1; continue; } g.beginPath(); g.arc(c + x, c + y, q, 0, TAU); g.fillStyle = 'rgba(4,22,36,.88)'; g.fill(); g.lineWidth = 1.3; g.strokeStyle = f.found ? col : 'rgba(255,255,255,.85)'; g.stroke();
       if (f.found) { const s = (q * 1.3) / 24; g.save(); g.translate(c + x - 12 * s, c + y - 12 * s); g.scale(s, s); g.lineWidth = 1.15 / s; g.lineCap = g.lineJoin = 'round'; g.stroke(this.icons.get(f.d.category)!); g.restore(); } else { g.fillStyle = '#fff'; g.font = `800 ${(q * 1.6).toFixed(1)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('?', c + x, c + y + q * 0.57); } g.globalAlpha = 1;
     }
     let n = 0; g.beginPath(); const dot = small ? 1.5 : 1.9; for (const [ox, oz, count] of m.orcas) for (let i = 0; i < count; i++) { const x = X(ox[i]), y = Z(oz[i]); n++; if ((x - c) ** 2 + (y - c) ** 2 > R * R) continue; g.moveTo(x + dot, y); g.arc(x, y, dot, 0, TAU); } if (n) { g.lineWidth = 1.6; g.strokeStyle = 'rgba(3,14,26,.85)'; g.stroke(); g.fillStyle = '#fff'; g.fill(); } this.orcas = n;
@@ -58,6 +59,11 @@ export class Minimap {
 
     /* you */ const a = small ? 6.5 : 8; g.save(); g.translate(c, c); g.rotate(-m.yaw); const beam = g.createRadialGradient(0, 0, 2, 0, 0, a * 3.6); beam.addColorStop(0, 'rgba(255,255,255,.42)'); beam.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = beam; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, a * 3.6, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.fill(); g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.72, a * 0.8); g.lineTo(0, a * 0.42); g.lineTo(-a * 0.72, a * 0.8); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,20,33,.95)'; g.stroke(); g.fillStyle = '#ffb84d'; g.fill(); g.restore(); g.restore();
     this.rim(C.region); g.drawImage(this.ring, 0, 0, S, S);
+  }
+  /** A natural wonder: a cut stone with a spark in it, filled with light once it has been seen. */
+  private gem(x: number, y: number, q: number, found: boolean) {
+    const g = this.g, w = q * 1.05, h = q * 1.3, spark = (s: number) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, l = i % 2 ? s * 0.26 : s; g.lineTo(x + Math.sin(a) * l, y - Math.cos(a) * l); } g.closePath(); g.fill(); };
+    g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w, y); g.lineTo(x, y + h); g.lineTo(x - w, y); g.closePath(); g.fillStyle = found ? WONDER : 'rgba(4,30,46,.92)'; g.fill(); g.lineJoin = 'round'; g.lineWidth = 1.5; g.strokeStyle = found ? '#fff' : WONDER; g.stroke(); g.fillStyle = found ? '#04263a' : '#fff'; spark(q * 0.72);
   }
   /** The compass round it never turns, so it is drawn once: four points, and on a big enough map the sea that lies each way. */
   private rim(id: RegionId) {

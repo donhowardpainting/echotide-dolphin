@@ -5,12 +5,13 @@ import { Geo, type V3 } from '../creatures/Geo';
 import { dug } from '../core/biomes';
 import { nearShore } from './islandShape';
 import { boulder, BUMP, grass, P, scatter, starfish, SWAY } from './scatter';
+import { wonderDug } from '../wonders/ground';
 import { channelX, edgeX, REEF_C, REEF_R, type Terrain } from './Terrain';
 
 export interface Dome { x: number; y: number; z: number; r: number }
 export interface Arch { pts: Vector3[]; r: number; mid: Vector3; dir: Vector3; done: number }
 
-const M = new Matrix4(), hide = (x: number, z: number) => nearShore(x, z) || dug(x, z);
+const M = new Matrix4(), hide = (x: number, z: number) => nearShore(x, z) || dug(x, z) || wonderDug(x, z);
 
 /** Tall weed parts round the lens instead of slapping across it. */
 export const PART = 'vec2 lens = w.xz - cameraPosition.xz; float gap = length(lens) + 1e-3; w.xz += lens / gap * max(0., uLens - gap) * .92;';

@@ -1,6 +1,10 @@
 import { AdditiveBlending, DoubleSide, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type Group, type Material } from 'three';
 import type { Discovery } from '../core/discoveries';
 import { MARINE } from '../fungi/marine';
+import { BAY_FRAMES } from '../wonders/BiolumBay';
+import { CAVE_FRAMES } from '../wonders/CenoteCave';
+import { chimney, RIDGE_FRAMES, STACKS } from '../wonders/HydrothermalVent';
+import { ICON_FRAMES } from '../wonders/IconicSpots';
 import { G } from '../core/globals';
 import { noise3, smooth, TAU, type Rng } from '../core/math';
 import { Geo, type V3 } from '../creatures/Geo';
@@ -10,7 +14,7 @@ import { STEP, STEPS } from './regionGround';
 
 /** Everything a sculptor needs: where to put solid things and glowing things, and how to say what can be bumped into. Origin at the landmark's heart. */
 export interface Site {
-  d: Discovery; solid: Group; glow: Group; R: Rng; q: number; /** Ground under it, on this scale. */ g: number;
+  d: Discovery; solid: Group; glow: Group; R: Rng; q: number; /** Ground under it, on this scale. */ g: number; /** And under any other place near it. */ h(x: number, z: number): number;
   ball(x: number, y: number, z: number, r: number): void; post(pts: V3[], r: number, thread?: boolean): void; tuned: Tuned[];
   lamp(x: number, y: number, z: number, reach: number, colour: [number, number, number], k: number): void;
   /** Materials are made once per region. */ mat(key: string, make: () => Material): Material;
@@ -63,7 +67,7 @@ function megTooth(g: Geo, rows: number, cols: number, k: number, saw: number) {
 }
 
 const SCULPT: Record<string, (s: Site) => void> = {
-  ...MARINE,
+  ...MARINE, ...BAY_FRAMES, ...CAVE_FRAMES, ...RIDGE_FRAMES, ...ICON_FRAMES,
   'yonaguni-pyramid'(s) {
     const g = new Geo(), R = s.R, G0 = s.g, on: Vector3[] = [], marks: Parameters<typeof glyphs>[1] = [];
     STEPS.forEach(([a, b], i) => { const y = G0 + i * STEP, h = STEP / 2; g.box([0, y + h - 0.3, 0], [a, h + 0.3, b], Z4); g.box([0, y + STEP - 0.06, 0], [a + 0.18, 0.14, b + 0.18], Z4); /* bites and half steps, so no two ledges match */
@@ -171,8 +175,8 @@ const SCULPT: Record<string, (s: Site) => void> = {
     s.tuned.push(new Glints(s.glow, R, 150, { mode: 'rise', from: [V(0, s.g, 0)], tall: 32, spread: 13, size: 0.06, colour: 'mix(vec3(.7, 1., .4), vec3(1., .9, .5), s.z) * .7' }));
   },
   'hydrothermal-vents'(s) {
-    const R = s.R, g = new Geo(), tops: Vector3[] = [], stacks: [number, number, number, number][] = [[0, -1, 10.5, 1.9], [-5.4, 1.4, 7.4, 1.5], [5, 1.8, 8.4, 1.6], [2.4, -6, 12.5, 2], [-6.6, -5.6, 9.6, 1.7], [9.6, -4.4, 6.6, 1.3], [-10.6, 3.6, 5, 1.1]];
-    stacks.forEach(([x, z, h, r], n) => { const p: V3[] = [], q: number[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([x + 0.5 * noise3(t * 3, n, 1) * t * 2, s.g - 0.5 + h * t, z + 0.5 * noise3(t * 3, n, 7) * t * 2]); q.push(r * (1.25 - 0.85 * Math.pow(t, 0.7)) * (1 + 0.28 * noise3(t * 6, n * 2, 3))); } const b = g.n; g.tube(p, q, Math.round(12 + 8 * s.q), [0, 0, n, 0], 5); for (let i = b; i < g.n; i++) { const px = g.pos[i * 3], py = g.pos[i * 3 + 1], pz = g.pos[i * 3 + 2], k = 0.34 * noise3(px * 1.3, py * 0.9, pz * 1.3) + 0.14 * noise3(px * 3.4, py * 2.4, pz * 3.4); g.pos[i * 3] += k; g.pos[i * 3 + 2] += k * 0.8; }
+    const R = s.R, g = new Geo(), tops: Vector3[] = [], stacks = STACKS;
+    stacks.forEach(([, , , r], n) => { const p: V3[] = [], q: number[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push(chimney(n, t, s.g)); q.push(r * (1.25 - 0.85 * Math.pow(t, 0.7)) * (1 + 0.28 * noise3(t * 6, n * 2, 3))); } const b = g.n; g.tube(p, q, Math.round(12 + 8 * s.q), [0, 0, n, 0], 5); for (let i = b; i < g.n; i++) { const px = g.pos[i * 3], py = g.pos[i * 3 + 1], pz = g.pos[i * 3 + 2], k = 0.34 * noise3(px * 1.3, py * 0.9, pz * 1.3) + 0.14 * noise3(px * 3.4, py * 2.4, pz * 3.4); g.pos[i * 3] += k; g.pos[i * 3 + 2] += k * 0.8; }
       for (let k = 0; k < 3; k++) { const a = R() * TAU, t = 0.25 + R() * 0.45, o = p[Math.round(t * 8)], l = 0.9 + R() * 1.3; g.tube([[o[0], o[1], o[2]], [o[0] + Math.cos(a) * r * 0.9, o[1] + l * 0.4, o[2] + Math.sin(a) * r * 0.9], [o[0] + Math.cos(a) * r * 1.0, o[1] + l * 1.5, o[2] + Math.sin(a) * r * 1.0]], [0.36, 0.3, 0.17], 9, [0, 0.8, n, 0], 3); } const e = p[8]; tops.push(V(e[0], e[1] + 0.1, e[2])); s.post([p[0], p[4], p[8]], r * 0.95); });
     s.solid.add(mesh(g.build(), solid({ frag: 'vec3 w3 = tw(N); vec4 a = tri(vW, w3, .21), b = tri(vW, w3, .93); alb = mix(vec3(.030, .026, .030), vec3(.23, .17, .13), clamp(a.g * .5 + b.g * .55 - .1, 0., 1.)); alb = mix(alb, vec3(.55, .42, .20), smoothstep(.60, .74, b.r) * .4); float cr = smoothstep(.042, .0, abs(a.r - .5)) + .5 * smoothstep(.03, .0, abs(b.r - .5)) * smoothstep(.45, .6, a.r), up = smoothstep(.80, 1., vPart.y); emis = vec3(2.3, .66, .10) * (cr * (.65 + .35 * sin(uTime * 1.7 + vW.y * 1.3 + vPart.z * 2.)) + up * .55 * b.g); N = normalize(N + vec3(a.b + b.b - 1., b.a - .5, a.a - .5) * 1.7); ao = .5 + .5 * b.g; gloss = .05;' })));
     const pl = plumes(tops, 21, 2.7); s.glow.add(pl); s.tuned.push(new Glints(s.glow, R, 420, { mode: 'rise', from: tops, tall: 19, spread: 1.8, size: 0.11, colour: 'mix(vec3(2.2, .75, .12), vec3(1.6, .28, .05), s.z)' }));
@@ -190,4 +194,4 @@ export function kelpField(s: Pick<Site, 'solid' | 'R' | 'mat'>, at: Spot[]) {
 }
 
 /** Carve one landmark. */
-export function sculpt(s: Site) { SCULPT[s.d.id](s); }
+export function sculpt(s: Site) { /* some are nothing but what lives there */ SCULPT[s.d.id]?.(s); }

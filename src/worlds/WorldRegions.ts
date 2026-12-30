@@ -1,6 +1,7 @@
 import { DoubleSide, Group, Material, Mesh, Vector3 } from 'three';
 import { inRegion } from '../core/discoveries';
 import { noise2, rng, smooth, TAU, type Rng } from '../core/math';
+import { homeRoof } from '../wonders/ground';
 import { CENTRE, type RegionId, type RegionScene } from '../core/regions';
 import { Geo } from '../creatures/Geo';
 import { sponge, type Arch, type Dome } from './Flora';
@@ -21,21 +22,22 @@ export class WorldRegion implements RegionScene {
   private *raise(id: RegionId, seed: number, q: number, height: (x: number, z: number) => number): Generator<void> {
     const R = rng(seed ^ (0x51ed * (id.length + id.charCodeAt(0)))), h = this.ground ? (x: number, z: number) => this.ground!(x, z).y : height;
     for (const d of inRegion(id)) { const s = new Group(), g = new Group(), x = CENTRE.x + d.at[0], z = CENTRE.z + d.at[1]; for (const k of [s, g]) k.position.set(x, -d.depth, z); this.solid.add(s); this.glow.add(g);
-      const site: Site = { d, solid: s, glow: g, R, q, g: -d.rise, tuned: [], mat: this.mat, ball: (a, b, c, r) => this.dome(x + a, b - d.depth, z + c, r), post: (p, r, thread) => this.post(p.map(([a, b, c]) => V(x + a, b - d.depth, z + c)), r, thread), lamp: (a, b, c, reach, colour, k) => { this.lamps.push({ p: V(x + a, b - d.depth, z + c), reach, colour, k }); } };
+      const site: Site = { d, solid: s, glow: g, R, q, g: -d.rise, h: (a, b) => h(x + a, z + b) + d.depth, tuned: [], mat: this.mat, ball: (a, b, c, r) => this.dome(x + a, b - d.depth, z + c, r), post: (p, r, thread) => this.post(p.map(([a, b, c]) => V(x + a, b - d.depth, z + c)), r, thread), lamp: (a, b, c, reach, colour, k) => { this.lamps.push({ p: V(x + a, b - d.depth, z + c), reach, colour, k }); } };
       sculpt(site); yield; for (const t of site.tuned) this.tuned.push({ tune: (a, b) => t.tune(a, b), update: (e, f) => t.update(EYE.set(e.x - x, e.y + d.depth, e.z - z), f), cast: () => t.cast?.() }); }
     if (id !== 'caribbean') this.shelf = (yield* SCENERY[id]({ R, q, h, root: this.solid, glow: this.glow, tuned: this.tuned, mat: this.mat, ball: this.dome, post: this.post, ice: this.ice, motes: (m) => { this.motes = m; this.tuned.push(m); } })) ?? null;
+    else this.shelf = (u, v) => homeRoof(CENTRE.x + u, CENTRE.z + v);
     for (const g of [this.solid, this.glow]) { g.updateMatrixWorld(true); g.traverse((o) => { o.matrixAutoUpdate = false; }); }
   }
   private readonly mat = (key: string, make: () => Material) => { let m = this.mats.get(key); if (!m) this.mats.set(key, (m = make())); return m; };
   private readonly dome = (x: number, y: number, z: number, r: number) => { const d = { x, y, z, r }; for (let i = Math.floor((x - r - 2) / F); i <= Math.floor((x + r + 2) / F); i++) for (let j = Math.floor((z - r - 2) / F); j <= Math.floor((z + r + 2) / F); j++) { const k = i * 1000 + j, l = this.grid.get(k); if (l) l.push(d); else this.grid.set(k, [d]); } };
   private readonly post = (pts: Vector3[], r: number, thread = false) => { const m = V(); for (const p of pts) m.addScaledVector(p, 1 / pts.length); this.arches.push({ pts, r, mid: m, dir: V(0, 0, 1), done: thread ? -99 : 1e9 } as Arch); };
   /** Solid lumps near a point. */ near = (x: number, z: number) => this.grid.get(Math.floor(x / F) * 1000 + Math.floor(z / F));
-  /** Underside of the ice over a point, or far above. */ roof(x: number, z: number) { return this.shelf ? this.shelf(x - CENTRE.x, z - CENTRE.z) : 1e3; }
+  /** Underside of the ice or rock over a point, or far above. */ roof(x: number, z: number) { return this.shelf ? this.shelf(x - CENTRE.x, z - CENTRE.z) : 1e3; }
   cast() { for (const t of this.tuned) t.cast?.(); }
   tune(density: number, reach: number) { for (const t of this.tuned) t.tune(density, reach); }
   update(eye: Vector3, bio: number, force = false) { for (const t of this.tuned) t.update(eye, force); if (this.motes) this.motes.glow = this.id === 'mariana-trench' ? 0.2 + bio * 3.6 : bio * 4; }
-  /** Set the fires of this place alight. */
-  light() { for (let i = 0; i < 2; i++) { const l = this.lamps[i], p = LAMPS.uLampP.value[i + 1], c = LAMPS.uLampC.value[i + 1]; if (l) { p.set(l.p.x, l.p.y, l.p.z, l.reach); c.set(...l.colour, l.k); } else c.w = 0; } }
+  /** Set the fires of this place alight: the two nearest, each dying down before it is too far off to matter. */
+  light(eye: Vector3) { const near = this.lamps.length > 2 ? [...this.lamps].sort((a, b) => a.p.distanceToSquared(eye) - b.p.distanceToSquared(eye)) : this.lamps; for (let i = 0; i < 2; i++) { const l = near[i], p = LAMPS.uLampP.value[i + 1], c = LAMPS.uLampC.value[i + 1]; if (l) { p.set(l.p.x, l.p.y, l.p.z, l.reach); c.set(...l.colour, l.k * smooth(110, 75, l.p.distanceTo(eye))); } else c.w = 0; } }
   dispose() { for (const _ of this.retire()); }
   /** Give it all back, a piece at a time. */ *retire(): Generator<void> { this.work.return(undefined); for (const g of [this.solid, this.glow]) yield* releasing(g); for (const m of this.mats.values()) m.dispose(); this.mats.clear(); this.grid.clear(); this.arches.length = this.ice.length = this.tuned.length = this.lamps.length = 0; this.motes = null; }
 }
