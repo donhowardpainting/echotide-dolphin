@@ -67,7 +67,7 @@ export const RIGS: Record<OceanForm, Rig> = {
   chicken:   { back: 1.25, up: 0.36, tilt: -0.02, fov: 60, follow: 4.6, near: 0.03, cine: 0 },
   human:     { back: 3.2, up: 0.85, tilt: -0.10, fov: 62, follow: 3.2, near: 0.06, cine: 0.62 },
   jellyfish: { back: 1.15, up: 0.26, tilt: -0.05, fov: 60, follow: 2.8, near: 0.03, cine: 0.6 },
-  frog:      { back: 0.42, up: 0.12, tilt: 0, fov: 60, follow: 4.8, near: 0.015, cine: 0 },
+  frog:      { back: 0.46, up: 0.22, tilt: -0.16, fov: 60, follow: 4.8, near: 0.015, cine: 0 },
   custom:    { back: 4.6, up: 1.25, tilt: -0.10, fov: 62, follow: 3, near: 0.06, cine: 0.62 },
 };
 /** Those who came with the More Animals update. They keep to their own dice, so that the older residents of a seed are where they always were. */

@@ -11,8 +11,8 @@ const ROWS: [Row[], Row[]] = [[
   { g: ['LB'], on: [B.LB], title: 'Previous animal', note: (v) => (v.kit ? `Hold, then X: ${v.kit.two}` : 'One up the rail') },
   { g: ['LS'], on: [-1, B.L3], title: 'Climb, dive and turn', note: (v) => (world.god ? 'D-pad picks, press to use' : `${cap(v.move)}. Press: God mode`) },
   { g: ['updown'], on: [B.Up, B.Down], title: 'Change scale', note: () => 'Up is larger, down is smaller. With LB, map zoom' },
-  { g: ['left'], on: [B.Left], title: 'Wild feed', note: () => 'Whisper, Stream, Off' },
-  { g: ['right'], on: [B.Right], title: 'Travel', note: () => 'Eras and coasts' },
+  { g: ['left'], on: [B.Left], title: 'Wild feed', note: () => 'Whisper, Stream, Off. With LB, camouflage' },
+  { g: ['right'], on: [B.Right], title: 'Travel', note: () => 'Eras and coasts. With LB, animals' },
   { g: ['view'], on: [B.View], title: 'Explorer’s Log, photo', note: () => 'Tap: log. Hold: Photo Mode' },
   { g: ['menu'], on: [B.Menu], title: 'Menu', note: () => 'Everything else. With LB, sound' },
 ], [

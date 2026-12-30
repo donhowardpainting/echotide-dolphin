@@ -49,7 +49,7 @@ export const LINES: Record<LineId, LineDef> = {
     { id: 'butterfly', line: 'insect', index: 2, name: 'Butterfly', size: '10 cm wingspan', blurb: 'Full flight', predatorRiskMultiplier: 1, takes: 0, codex: 'It came out with wet, crumpled wings, pumped them full, and flew. The scales on them are flattened hairs, about 600 to each square millimetre.' }] },
   'sea-turtle': { id: 'sea-turtle', name: 'Sea Turtle', form: 'turtle', intro: 'From the sand to the sea, and one day back again', stages: [
     { id: 'hatchling', line: 'sea-turtle', index: 0, name: 'Turtle Hatchling', size: '8 cm', blurb: 'Run for the brightest horizon. Do not stop', predatorRiskMultiplier: 2.4, takes: 90, ability: 'Frenzy stroke', codex: 'Hatchlings dig out together at night and run for the brightest horizon, which should be the sea. Then they swim without a rest for a day or more. Perhaps one in a thousand will live to nest.',
-      body: body('hatchling', 1.3, 'both', { size: 0.08, cruise: 0.36, boost: 0.9, accel: 5, turn: 2.8, pitch: 1.8, beat: 3.4, amp: 0.16, radius: 0.026, clear: 0.05 }, [0.36, 0.11, -0.02, 0.014]),
+      body: body('hatchling', 1.3, 'both', { size: 0.08, cruise: 0.36, boost: 0.9, accel: 5, turn: 2.8, pitch: 1.8, beat: 3.4, amp: 0.16, radius: 0.026, clear: 0.05 }, [0.36, 0.15, -0.12, 0.014]),
       kit: kit(['Frenzy stroke', 'Swim as if everything depends on it', { color: FOAM, dash: true, haste: [1.4, 0.4], sound: 'rush', feel: 'dash' }], ['Sargassum Hide', 'A raft of gold weed, and nobody at home', { color: GOLD, veil: 5, heal: 0.2 }], ['Dash to the Sea', 'Every flipper at once', { haste: [4, 0.9], shield: 1.5, dust: 20, sound: 'rush', feel: 'rush' }], ['Magnetic Memory', 'The dash refills 50% faster', { dash: 0.5 }], ['cloak', 'rush']) },
     { id: 'juvenile-turtle', line: 'sea-turtle', index: 1, name: 'Juvenile Turtle', size: '45 cm', blurb: 'The lost years: drift, feed and grow', predatorRiskMultiplier: 1.4, takes: 110, ability: 'Shell skip', codex: 'Biologists call this the lost years. Young turtles ride ocean currents for a decade, warming themselves in floating weed, before they settle on a reef. Satellite tags finally began to show where they go.',
       body: body('young-turtle', 1.3, 'swim', { size: 0.45, cruise: 1.2, boost: 3.6, accel: 2.4, turn: 1.8, pitch: 1.4, beat: 1.9, amp: 0.14, radius: 0.14, clear: 0.2 }, [1.15, 0.30, -0.08, 0.03], 3.4),
@@ -110,7 +110,7 @@ export class LifeStages {
   private put(b: Creature, s: StageDef) {
     const R = this.g.reef, m = R.island.meadow; switch (s.id) {
       case 'tadpole': case 'froglet': { const k = this.shore(s.id === 'tadpole' ? -0.75 : -0.10); b.place(k.at.x, s.id === 'tadpole' ? k.at.y + 0.3 : k.at.y + 0.02, k.at.z, k.sea); break; }
-      case 'frog': { const k = this.shore(0.35); b.place(k.at.x, k.at.y + 0.03, k.at.z, k.sea); break; } case 'hatchling': { const k = this.shore(0.95); b.place(k.at.x, k.at.y + 0.02, k.at.z, k.sea); break; }
+      case 'frog': { const k = this.shore(0.1); b.place(k.at.x, k.at.y + 0.03, k.at.z, k.sea); break; } case 'hatchling': { const k = this.shore(0.3); b.place(k.at.x, k.at.y + 0.02, k.at.z, k.sea); break; }
       case 'caterpillar': case 'chrysalis': b.place(m.x + 1.5, R.groundAt(m.x + 1.5, m.z) + 0.02, m.z, 1.2); break; case 'crab-larva': b.place(4, -3.2, 6, 0.4); break; case 'juvenile-crab': case 'adult-crab': R.homestead(b); break; case 'butterfly': b.place(m.x + 5, R.groundAt(m.x + 5, m.z) + 0.8, m.z, 1.5); break; default: b.place(2, -4.4, 10, 0.4);
     } this.last.copy(b.pos); this.g.snapCam(); }
   /** The new body has to fit where the old one was. */
@@ -121,8 +121,8 @@ export class LifeStages {
 
   // ------------------------------------------------------------ the moment itself
   private party(b: Creature, s: StageDef) {
-    const g = this.g, R = g.reef, z = Math.max(0.12, b.size); this.moment = 2.4; b.glow = 1; b.act = 1; for (let i = 0; i < 4; i++) R.rings.fire(1, b.pos, UP, 0, z * 0.4, z * (1.6 + i * 0.8), 1.5, [CY, GOLD, LEAF, '#FF9FD8'][i], i * 0.16, 0.9); R.pulses.fire(b.pos, z * 6, z * 14, GOLD, 1.1); g.audio.metamorphosis(s.index); g.feel('rank'); g.journal.add(120); const last = !s.takes;
-    g.hud.toast(last ? `Fully grown: ${s.name}` : `You are now a ${s.name}`, s.blurb); g.hud.metamorphosis(s.name, LINES[s.line].name, s.index + 1, LINES[s.line].stages.length);
+    const g = this.g, R = g.reef, z = Math.max(0.12, b.size); this.moment = 2.4; b.glow = 1; b.act = 1; for (let i = 0; i < 4; i++) R.rings.fire(1, b.pos, UP, 0, z * 0.4, z * (1.6 + i * 0.8), 1.5, [CY, GOLD, LEAF, '#FF9FD8'][i], i * 0.16, 0.9); R.pulses.fire(b.pos, z * 6, z * 14, GOLD, 1.1); g.audio.metamorphosis(s.index); g.feel('rank'); g.journal.add(120); 
+    g.hud.metamorphosis(s.name, LINES[s.line].name, s.index + 1, LINES[s.line].stages.length, s.takes ? s.blurb : `Fully grown. ${s.blurb}`);
   }
   private motes(b: Creature, n: number) { const F = this.g.reef.fx, z = Math.max(0.05, b.size); for (let i = 0; i < n; i++) F.emit(SPARK, b.pos.x + (Math.random() - 0.5) * z * 1.6, b.pos.y + (Math.random() - 0.2) * z, b.pos.z + (Math.random() - 0.5) * z * 1.6, 0, 0.04 + Math.random() * 0.08, 0, 0.004 + z * 0.02 * Math.random(), 0.9 + Math.random() * 0.6, 0.35); }
   /** Two threads of light winding up round the body. */

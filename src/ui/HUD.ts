@@ -25,7 +25,7 @@ const I = {
   book: svg('<path d="M5 4.500h9.500a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h9.500M8.500 8h5"/>'), become: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.600"/>'),
   bite: svg('<path d="M3 9c2-4 5.500-6 9-6s7 2 9 6l-3-.5-1.500 3-2.500-3.200-2 3.200-2-3.200-2.500 3.200L6 8.500zM3 15c2 4 5.500 6 9 6s7-2 9-6l-3 .5-1.500-3-2.500 3.200-2-3.200-2 3.200-2.500-3.200L6 15.500z"/>'),
 };
-/** What the label on an animal must keep clear of. */ const TAKEN = '.id, .tr, .cf-line.on, .cf-zoom, .crest button, #region-pill, #sonar-btn, #depth-meter, #sonar-readout, #discovery-toast, #minimap, .an-chip.on, .camo.on, .morph.on';
+/** What the label on an animal must keep clear of. */ const TAKEN = '.id, .tr, .cf-line.on, .cf-zoom, .crest button, #region-pill, #sonar-btn, #depth-meter, #sonar-readout, #discovery-toast, #minimap, .camo.on, .morph.on';
 export interface Reticle { x: number; y: number; r: number; label: string; key: string; touch: string; kind: 'become' | 'dive' | 'beacon'; /** Metres, for creatures. */ dist?: string; /** Nothing of it may pass this x. */ edge?: number; /** Where your own body is on the screen: no label goes over it. */ mine?: { x: number; y: number; w: number; h: number } }
 export interface HudFrame { form: FormId; log: number; ret: Reticle | null; journal: Journal; touch: boolean; busy: boolean; depth: string; /** When this one is not the size its kind usually is. */ size?: string; name: string; /** The signature, if it is not the one its kind usually has. */ does?: string; /** Ability slot while a leap is in progress. */ flip: boolean; leaper: boolean; /** Recharge 0..1, or null where there is nothing to dash through. */ dash: { charge: number; on: boolean } | null; beacons: BeaconPoint[] | null; /** What F is called for a body with a bite, and whether it is ready. */ strike: { label: string; ready: boolean } | null; /** The abilities, for a body that has them. */ kit: KitModel | null; /** An opening is there to be taken: Y alone becomes it. */ seize: boolean; /** Stamina 0..1, or null outside the sea. */ vigor: number | null; event: WildEvent | null; era: EraId; chronicle: Chronicle; /** What this coast calls each form. */ nameOf(f: FormId): string }
 
@@ -57,13 +57,16 @@ this.$.menu.addEventListener('click', () => { this.onGesture(); this.$.menu.blur
   /** The menu has something in it that has not been seen. */ fresh(on: boolean) { this.$.news.classList.toggle('on', on); } private keyed = false;
   toast(t: string, sub = '', big = false) { const e = this.$.toast; e.innerHTML = ''; const b = document.createElement('b'); b.textContent = t; e.append(b); if (sub) { const s = document.createElement('span'); s.textContent = sub; e.append(s); } e.classList.toggle('big', big); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(this.timer); this.timer = window.setTimeout(() => e.classList.remove('on'), big ? 3600 : 2300); }
   /** A message is still up. */ get speaking() { return this.$.toast.classList.contains('on') || this.$.trick.classList.contains('on'); } /** The title you have chosen to wear. */ title(t: string) { this.set('title', t); }
-  metamorphosis(name: string, line: string, n: number, of: number) { this.animals.metamorphosis(name, line, n, of); }
+  metamorphosis(name: string, line: string, n: number, of: number, blurb = '') { this.clearToast(); this.animals.metamorphosis(name, line, n, of, blurb); }
   clearToast() { clearTimeout(this.timer); this.$.toast.classList.remove('on'); }
   /** The celebratory badge. `hold` keeps it up while the world is frozen for review. */
   trick(t: string, sub = '', hold = false) { const e = this.$.trick; e.innerHTML = ''; const b = document.createElement('b'); b.textContent = `${t}!`; e.append(b); if (sub) { const s = document.createElement('span'); s.textContent = sub; e.append(s); } e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(this.trickT); if (!hold) this.trickT = window.setTimeout(() => e.classList.remove('on'), 1250); }
   clearTrick() { clearTimeout(this.trickT); this.$.trick.classList.remove('on'); }
   /** Where the hints and the abilities begin, measured up from the bottom of the window. */
   get floor() { if (!this.foot) { const b = this.$.side.getBoundingClientRect(); this.foot = b.height ? innerHeight - b.top + 12 : 24; } return this.foot; }
+  private mapBox: DOMRect | null = null; private mapT = -1e9;
+  /** Whether this place is under the minimap, where a frame round an animal would only be in the way. */
+  covered(x: number, y: number, r = 12) { const now = performance.now(); if (now - this.mapT > 400) { this.mapT = now; const e = this.root.querySelector('#minimap'); this.mapBox = e?.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ? e.getBoundingClientRect() : null; } const b = this.mapBox; return !!b && b.width > 1 && x > b.left - r && x < b.right + r && y > b.top - r && y < b.bottom + r; }
   /** Slide the label sideways so it never runs under the rail or off the screen; the brackets stay on the animal. */
   private placeTag(r: Reticle) {
     const key = r.label + (r.dist ?? '').length; if (key !== this.tagKey) { this.tagKey = key; const t = this.$.rl.parentElement as HTMLElement; this.tagHalf = t.offsetWidth / 2; this.tagHigh = t.offsetHeight; }
