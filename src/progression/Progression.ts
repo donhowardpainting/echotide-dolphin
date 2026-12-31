@@ -47,8 +47,8 @@ export class Progression {
   // ------------------------------------------------------------ what levels are worth
   level(f: FormId = this.g.form) { return this.levels.of(f).level; }
   /** The level of somebody wild, as things stand. */ wild(id: number) { return wildLevel(this.level(), PACE[settings.difficulty], id); }
-  /** Times what a blow lands for: yours, and theirs on you. */ get might() { return might(this.g.form, this.level()) * (this.g.form === 'custom' ? CUSTOM.harm : 1); }
-  harm(kind: string, id: number) { return harm(kind, this.wild(id), this.g.form, this.level()); }
+  /** Times what a blow lands for: yours, and theirs on you. */ get might() { return might(this.g.form, this.level()); }
+  harm(kind: string, id: number) { return harm(kind, this.wild(id), this.g.form, this.level()) * (this.g.form === 'custom' ? CUSTOM.harm : 1); }
   /** Times how long a dodge stays good. */ get reflex() { return 1 + 0.5 * training(this.level()) + signature(this.g.form, this.level(), 'escape'); }
   /** Times the breath a boost costs. */ get effort() { return (1 - 0.25 * training(this.level())) * (1 - signature(this.g.form, this.level(), 'stamina')) * (this.g.form === 'custom' ? CUSTOM.effort : 1); }
   /** Hook the wildlife's own fights to all this. Called again when another era has been built. */
