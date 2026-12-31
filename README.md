@@ -101,7 +101,7 @@ You open mid-swim as a dolphin over a sunlit coral reef, with the light dancing 
 <td><img src="docs/media/shot-animals.jpg" alt="The animal switcher"></td>
 </tr>
 <tr>
-<td><img src="docs/media/shot-kelp.jpg" alt="Giant kelp cathedral"></td>
+<td><img src="docs/media/shot-cenote.jpg" alt="Light falling into the Yucatan cenote"></td>
 <td><img src="docs/media/shot-map.jpg" alt="The World Map"></td>
 </tr>
 </table>
