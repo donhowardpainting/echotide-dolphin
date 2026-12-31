@@ -1,5 +1,5 @@
 import { clamp, smooth, TAU } from '../core/math';
-import { BORDER, CENTRE, compassOf, HOME_REGION, REGIONS, type Compass, type RegionId } from '../core/regions';
+import { BORDER, CENTRE, compassOf, HOME_REGION, REGIONS, type Compass, type RegionId, type SeaId } from '../core/regions';
 import type { Reef } from './Reef';
 import { afar } from './Terrain';
 
@@ -11,7 +11,7 @@ export const beyond = (id: RegionId, x: number, z: number) => (id === HOME_REGIO
 /** Water by depth, metres: the same scale in every sea, so a bay looks shallow beside a trench. */
 const WATER: readonly [number, RGB][] = [[0, [168, 240, 226]], [5, [112, 217, 211]], [12, [62, 178, 197]], [20, [40, 139, 181]], [32, [30, 101, 158]], [48, [27, 70, 128]], [75, [31, 46, 98]], [110, [30, 27, 70]], [165, [17, 10, 38]]];
 /** What stands proud of the sand: living coral where it is warm, oyster bars, bare or frosted rock elsewhere. */
-const ROCK: Record<RegionId, RGB> = { caribbean: [255, 128, 104], chesapeake: [188, 176, 124], mediterranean: [214, 190, 146], pacific: [120, 164, 122], antarctica: [150, 172, 190], arctic: [142, 162, 182], 'great-barrier-reef': [255, 122, 152], 'mariana-trench': [132, 92, 104] };
+const ROCK: Record<RegionId, RGB> = { 'open-ocean': [120, 150, 170], caribbean: [255, 128, 104], chesapeake: [188, 176, 124], mediterranean: [214, 190, 146], pacific: [120, 164, 122], antarctica: [150, 172, 190], arctic: [142, 162, 182], 'great-barrier-reef': [255, 122, 152], 'mariana-trench': [132, 92, 104] };
 const ICE: RGB = [228, 243, 250], VOID: RGB = [5, 20, 33];
 
 function water(d: number): RGB {
@@ -21,7 +21,7 @@ const srgb = (c: RGB): RGB => [255 * c[0] ** (1 / 2.2), 255 * c[1] ** (1 / 2.2),
 
 export interface Chart {
   region: RegionId; canvas: HTMLCanvasElement; /** World place of its corner, and metres to a pixel. */ x: number; z: number; m: number;
-  /** The edge of this sea, one line for each neighbour, in world metres. */ edges: { way: Compass; to: RegionId; path: Path2D }[];
+  /** The edge of this sea, one line for each neighbour, in world metres. */ edges: { way: Compass; to: SeaId; path: Path2D }[];
   /** Depth of the shallowest and the deepest ground inside the edge. */ shallow: number; deep: number; /** Metres between contours. */ step: number; /** Milliseconds it took. */ took: number;
 }
 
@@ -64,6 +64,6 @@ function edgesOf(id: RegionId): Chart['edges'] {
 }
 
 /** Straight on from here: which sea that leads to, and how far off it begins. */
-export function ahead(id: RegionId, x: number, z: number, yaw: number): { to: RegionId; way: Compass; metres: number } {
+export function ahead(id: RegionId, x: number, z: number, yaw: number): { to: SeaId; way: Compass; metres: number } {
   const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let d = 0; while (d < 420 && beyond(id, x + dx * d, z + dz * d) < 0) d += 3; const way = compassOf(x + dx * d - CENTRE.x, z + dz * d - CENTRE.z); return { to: REGIONS[id].next[way], way, metres: d };
 }

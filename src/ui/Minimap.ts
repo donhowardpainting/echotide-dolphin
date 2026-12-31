@@ -1,6 +1,8 @@
 import { CATEGORIES, type Discovery } from '../core/discoveries';
 import { clamp, TAU } from '../core/math';
-import { REGIONS, type RegionId } from '../core/regions';
+import { LANDS } from '../core/lands';
+import { REGIONS, type RegionId, type SeaId } from '../core/regions';
+import type { Geo } from '../core/voyage';
 import type { Chart } from '../worlds/chart';
 import { svg } from './glyphs';
 import './minimap.css';
@@ -19,8 +21,11 @@ export interface Giant { x: number; z: number; yaw: number; /** Metres from nose
 export interface MiniModel {
   chart: Chart; x: number; z: number; yaw: number; finds: { d: Discovery; x: number; z: number; found: boolean; /** One of the ten natural wonders: a diamond, and never hidden behind a question mark. */ wonder: boolean }[];
   /** The hunt, if there is one: x, z for each orca, and what they are after. */ orcas: readonly [ArrayLike<number>, ArrayLike<number>, number][]; giants: readonly Giant[];
-  /** The sea straight ahead, and how far. */ ahead: () => { to: RegionId; metres: number };
+  /** The sea straight ahead, and how far. */ ahead: () => { to: SeaId; metres: number };
 }
+/** The same chart out in the open: the Earth itself, with the way across it. */
+export interface Crossing { at: Geo; line: readonly Geo[]; /** How much of it is behind you, 0..1. */ km: number; to: SeaId; from: SeaId; far: number; /** True bearing of the body, radians clockwise from north. */ course: number }
+/** Degrees from the middle to the rim, at each step in. */ const DEGREES = [70, 42, 24, 12] as const;
 
 /** A round chart in the corner, north up, with you in the middle. The ground is a picture made once for each sea; only the marks on it move. */
 export class Minimap {
@@ -41,6 +46,20 @@ export class Minimap {
   /** Nothing to draw on yet: the ground is still being read. */ blank() { if (this.fit()) this.g.clearRect(0, 0, this.cv.width, this.cv.height); this.el.classList.add('wait'); this.t = 0; }
   frame(dt: number, model: () => MiniModel) {
     if (!this.shown) return; const want = SPANS[this.zoom]; if (this.span !== want) { this.span += (want - this.span) * (1 - Math.exp(-14 * Math.min(dt, 0.1))); if (Math.abs(this.span - want) < 0.3) this.span = want; } if ((this.t -= dt) > 0) return; this.t = BEAT; if (!this.fit()) return; this.el.classList.remove('wait'); const t0 = performance.now(), m = model(); this.draw(m); this.words(m); this.drawMs = performance.now() - t0; this.drawn++;
+  }
+  private coast: Path2D | null = null; private deg = 42;
+  /** The ocean chart, in place of the sea's own. */
+  sail(dt: number, model: () => Crossing) {
+    if (!this.shown) return; const want = DEGREES[this.zoom]; this.deg += (want - this.deg) * (1 - Math.exp(-10 * Math.min(dt, 0.1))); if ((this.t -= dt) > 0) return; this.t = BEAT * 2; if (!this.fit()) return; this.el.classList.remove('wait'); const t0 = performance.now(), m = model(), g = this.g, S = this.size, D = this.dpr, c = S / 2, R = c - this.band, k = R / this.deg;
+    if (!this.coast) { const p = (this.coast = new Path2D()); for (const l of LANDS) { for (let i = 0; i < l.length; i += 2) p[i ? 'lineTo' : 'moveTo'](l[i], -l[i + 1]); p.closePath(); } } const small = S < 140;
+    g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, S, S); g.save(); g.beginPath(); g.arc(c, c, R + 0.5, 0, TAU); g.clip(); const sea = g.createRadialGradient(c, c, 4, c, c, R); sea.addColorStop(0, '#1a7199'); sea.addColorStop(1, '#0a3a5c'); g.fillStyle = sea; g.fillRect(0, 0, S, S);
+    /* degrees of longitude close up toward the poles, so the coasts keep their shape */ const kx = k * Math.max(0.25, Math.cos((m.at.lat * Math.PI) / 180)), near = (lon: number) => { let d = lon - m.at.lon; while (d > 180) d -= 360; while (d < -180) d += 360; return d; }; g.lineJoin = 'round';
+    for (const turn of [-360, 0, 360]) { if (Math.abs(turn - m.at.lon) > 180 + R / kx) continue; g.save(); g.translate(c, c); g.scale(kx, k); g.translate(turn - m.at.lon, m.at.lat); g.fillStyle = '#b9c49a'; g.fill(this.coast); g.restore(); }
+    g.beginPath(); let last = 0; m.line.forEach((p, i) => { let d = near(p.lon); if (i) { while (d - last > 180) d -= 360; while (d - last < -180) d += 360; } last = d; g[i ? 'lineTo' : 'moveTo'](c + d * kx, c - (p.lat - m.at.lat) * k); }); g.lineWidth = small ? 2 : 2.4; g.lineCap = 'round'; g.setLineDash([0.5, small ? 4.5 : 6]); g.strokeStyle = '#ffd27a'; g.stroke(); g.setLineDash([]);
+    for (const id of [m.from, m.to]) { const r = REGIONS[id]; let x = near(r.lon) * kx, y = -(r.lat - m.at.lat) * k; const d = Math.hypot(x, y), max = R - 7; if (d > max) { x *= max / d; y *= max / d; } g.beginPath(); g.arc(c + x, c + y, small ? 3.6 : 5, 0, TAU); g.fillStyle = r.color; g.fill(); g.lineWidth = 1.6; g.strokeStyle = id === m.to ? '#fff' : 'rgba(4,22,36,.9)'; g.stroke(); }
+    const a = small ? 6.5 : 8; g.translate(c, c); g.rotate(m.course); g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.72, a * 0.8); g.lineTo(0, a * 0.42); g.lineTo(-a * 0.72, a * 0.8); g.closePath(); g.lineWidth = 3; g.strokeStyle = 'rgba(4,20,33,.95)'; g.stroke(); g.fillStyle = '#ffb84d'; g.fill(); g.restore(); this.rim('open-ocean'); g.drawImage(this.ring, 0, 0, S, S);
+    if (this.say.offsetParent) { const km = Math.max(1, Math.round(m.far / (m.far > 400 ? 10 : 1)) * (m.far > 400 ? 10 : 1)), key = `${m.to}|${km}km`; this.nav.style.transform = `rotate(${((m.course * 180) / Math.PI).toFixed(0)}deg)`; if (key !== this.last) { this.last = key; const r = REGIONS[m.to]; this.say.style.setProperty('--c', ink(r.color)); this.say.querySelector('b')!.textContent = r.short; this.say.querySelector('span')!.textContent = `${km.toLocaleString('en')} km`; } }
+    this.wonders = []; this.orcas = 0; this.drawMs = performance.now() - t0; this.drawn++;
   }
   /** Size the picture to the space the page gives it. @returns false while there is none. */
   private fit() { if (this.size) return true; const s = this.cv.clientWidth; if (!s) return false; this.size = s; this.dpr = Math.min(2.5, devicePixelRatio || 1); this.cv.width = this.cv.height = Math.round(s * this.dpr); this.band = s >= 140 ? 15 : s >= 70 ? 11 : 3; return true; }
@@ -69,8 +88,8 @@ export class Minimap {
   private rim(id: RegionId) {
     const S = this.size, key = `${id}|${S}|${this.dpr}`; if (key === this.ringKey) return; this.ringKey = key; const v = this.ring; v.width = v.height = this.cv.width; const g = v.getContext('2d')!, c = S / 2, B = this.band, mid = c - B / 2 - 0.5; g.scale(this.dpr, this.dpr); g.lineWidth = B - 1; g.strokeStyle = 'rgba(5,24,38,.86)'; g.beginPath(); g.arc(c, c, mid, 0, TAU); g.stroke(); g.lineWidth = 1; g.strokeStyle = 'rgba(191,246,255,.34)'; for (const r of [c - 0.6, c - B]) { g.beginPath(); g.arc(c, c, r, 0, TAU); g.stroke(); }
     g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const named = S >= 140, px = named ? 10 : 8.5; (['N', 'E', 'S', 'W'] as const).forEach((way, i) => {
-      const r = REGIONS[REGIONS[id].next[way]], a = (i * Math.PI) / 2; if (B < 8) return; if (!named) { g.font = `800 ${px}px ${FONT}`; g.fillStyle = way === 'N' ? '#fff' : ink(r.color); g.fillText(way, c + Math.sin(a) * mid, c - Math.cos(a) * mid + px * 0.36); return; }
-      /* set along the curve, letter by letter; the southern one is turned to read the right way up */ const flip = way === 'S', text = `${way}  ${r.short}`, at = mid + (flip ? px * 0.36 : -px * 0.36); g.font = `700 ${px}px ${FONT}`; const wide = [...text].map((t) => g.measureText(t).width + 0.35), all = wide.reduce((p, q) => p + q, 0); let u = -all / 2; [...text].forEach((t, j) => { const o = (u + wide[j] / 2) / at; u += wide[j]; const q = flip ? a - o : a + o; g.save(); g.translate(c + Math.sin(q) * at, c - Math.cos(q) * at); g.rotate(flip ? q + Math.PI : q); g.fillStyle = j ? ink(r.color) : '#fff'; g.fillText(t, 0, 0); g.restore(); });
+      const r = REGIONS[REGIONS[id].next[way]], a = (i * Math.PI) / 2; if (B < 8) return; if (!named) { g.font = `800 ${px}px ${FONT}`; g.fillStyle = way === 'N' || id === 'open-ocean' ? '#fff' : ink(r.color); g.fillText(way, c + Math.sin(a) * mid, c - Math.cos(a) * mid + px * 0.36); return; }
+      /* set along the curve, letter by letter; the southern one is turned to read the right way up */ const flip = way === 'S', text = id === 'open-ocean' ? way : `${way}  ${r.short}`, at = mid + (flip ? px * 0.36 : -px * 0.36); g.font = `700 ${px}px ${FONT}`; const wide = [...text].map((t) => g.measureText(t).width + 0.35), all = wide.reduce((p, q) => p + q, 0); let u = -all / 2; [...text].forEach((t, j) => { const o = (u + wide[j] / 2) / at; u += wide[j]; const q = flip ? a - o : a + o; g.save(); g.translate(c + Math.sin(q) * at, c - Math.cos(q) * at); g.rotate(flip ? q + Math.PI : q); g.fillStyle = j ? ink(r.color) : '#fff'; g.fillText(t, 0, 0); g.restore(); });
     });
   }
 }

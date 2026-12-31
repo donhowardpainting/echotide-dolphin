@@ -2,18 +2,19 @@ import type { Climate } from './countries';
 import type { OceanForm } from './forms';
 
 export const REGION_IDS = ['caribbean', 'chesapeake', 'mediterranean', 'pacific', 'antarctica', 'arctic', 'great-barrier-reef', 'mariana-trench'] as const;
-export type RegionId = (typeof REGION_IDS)[number];
+/** The water between them: no place on the list, and nowhere to be found or finished, but a sea to swim in like the rest. */ export const OPEN = 'open-ocean';
+export type SeaId = (typeof REGION_IDS)[number]; export type RegionId = SeaId | typeof OPEN;
 export type Compass = 'N' | 'E' | 'S' | 'W';
-export const isRegion = (s: unknown): s is RegionId => typeof s === 'string' && (REGION_IDS as readonly string[]).includes(s);
+export const isRegion = (s: unknown): s is SeaId => typeof s === 'string' && (REGION_IDS as readonly string[]).includes(s);
 /** The reef the game has always begun on. Its ground, animals and light are its own; the other seven replace them. */
-export const HOME_REGION: RegionId = 'caribbean';
+export const HOME_REGION = 'caribbean' satisfies SeaId;
 /** The middle of every region, and how far from it the next sea begins, metres. */
 export const CENTRE = { x: 14, z: -22 } as const, BORDER = 108;
 
 export interface Region {
   id: RegionId; name: string; /** Fits the pill on a phone. */ short: string; lat: number; lon: number; blurb: string; color: string;
   /** Metres from the shallowest ground to the deepest. */ depths: readonly [number, number];
-  /** Which sea lies over each edge. */ next: Record<Compass, RegionId>;
+  /** Which sea lies over each edge. */ next: Record<Compass, SeaId>;
   /** Where fast travel puts you, from the middle: x, y, z, heading. */ arrive: readonly [number, number, number, number];
   /** Light, water and sky. The home reef uses its country's. */ climate: Climate | null;
   /** Colour the seabed is dyed, linear, and how strongly. */ ground: readonly [number, number, number, number];
@@ -61,6 +62,12 @@ export const REGIONS: Record<RegionId, Region> = {
     id: 'mariana-trench', name: 'Mariana Abyssal Trench', short: 'Mariana Trench', lat: 11, lon: 142, color: '#FF9A4A', depths: [30, 162], blurb: 'Volcanic walls fall away past every kind of darkness, to chimneys that burn at the bottom.',
     next: { N: 'arctic', E: 'pacific', S: 'great-barrier-reef', W: 'mediterranean' }, arrive: [2, -14, 44, 0], ground: [0.17, 0.155, 0.17, 0.86], absent: ['turtle', 'manta'],
     climate: { water: { surf: '#1B74BC', pelagic: '#092E70', abyss: '#040F30', absorb: [0.046, 0.0215, 0.013] }, light: { beam: [0.7, 0.92, 1.0], mood: [1.3, 0.9, 1.3, 1.2] }, sky: { zenith: [0.07, 0.25, 0.58], horizon: [0.6, 0.79, 0.9], haze: [0.94, 0.84, 0.74], light: [1.56, 1.42, 1.2], sun: [0.34, 0.84, -0.42], cloud: 0.04 }, land: land([0.3, 0.28, 0.28], [0.12, 0.11, 0.12]) },
+  },
+  /* Its own light is only the blue of the middle of a crossing; at either end it takes that of the sea nearby. See Voyage. */
+  [OPEN]: {
+    id: OPEN, name: 'Open Ocean', short: 'Open Ocean', lat: 0, lon: -30, color: '#5FA8FF', depths: [16, 125], blurb: 'Blue water from one horizon to the other, and the great currents that run through it.',
+    next: { N: 'arctic', E: 'mediterranean', S: 'antarctica', W: 'pacific' }, arrive: [0, -6, 0, 0], ground: [0.30, 0.36, 0.44, 0.55], absent: ['fish', 'octopus', 'sea-lion', 'human'],
+    climate: { water: { surf: '#1B86D2', pelagic: '#07397F', abyss: '#04163F', absorb: [0.040, 0.0185, 0.0112] }, light: { beam: [0.74, 0.95, 1.0], mood: [1.5, 1.05, 0.9, 1.4] }, sky: { zenith: [0.07, 0.27, 0.64], horizon: [0.62, 0.81, 0.94], haze: [1.0, 0.86, 0.72], light: [1.66, 1.48, 1.2], sun: [0.38, 0.74, -0.55], cloud: 0.02 }, land: land([0.6, 0.62, 0.58], [0.26, 0.28, 0.3]) },
   },
 };
 
