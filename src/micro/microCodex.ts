@@ -49,6 +49,8 @@ export class MicroLog {
   private readonly got = new Set<string>();
   constructor() { try { const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]'); if (Array.isArray(raw)) for (const id of raw) if (typeof id === 'string' && isMicro(id)) this.got.add(id); } catch { /* private mode, or a damaged save */ } }
   has(id: string) { return this.got.has(id); } get count() { return this.got.size; } get total() { return MICRO.length; } get ids() { return MICRO.filter((d) => this.got.has(d.id)).map((d) => d.id); }
-  /** @returns true the first time. */ find(id: string) { if (this.got.has(id)) return false; this.got.add(id); try { localStorage.setItem(KEY, JSON.stringify([...this.got])); } catch { /* private mode */ } return true; }
+  /** For a save file. Taking one in only ever adds to what has been found. */ get data() { return this.ids; } absorb(raw: unknown) { if (!Array.isArray(raw)) return; for (const id of raw) if (typeof id === 'string' && isMicro(id)) this.got.add(id); this.save(); }
+  private save() { try { localStorage.setItem(KEY, JSON.stringify([...this.got])); } catch { /* private mode */ } }
+  /** @returns true the first time. */ find(id: string) { if (this.got.has(id)) return false; this.got.add(id); this.save(); return true; }
   /** The next thing to notice here, if there is one. */ next(s: SubjectId, level: number) { return MICRO.find((d) => d.level === level && d.subjects.includes(s) && !this.got.has(d.id)); }
 }

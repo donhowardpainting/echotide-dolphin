@@ -5,7 +5,7 @@ import { Geo } from '../creatures/Geo';
 
 const N = 420, P = new Vector3(), F = new Vector3();
 /** Colours of each trail; the prism runs through its list. */
-const TRAIL: Record<string, string[]> = { cyan: ['#6CF6FF', '#2FA8FF'], gold: ['#FFD75E', '#FF9A2E'], magenta: ['#FF5FD6', '#9A4BFF'], prism: ['#FF5C7C', '#FFB84D', '#8BF08A', '#4FE3FF', '#7E8BFF', '#E07BFF'], pearl: ['#FFF6FB', '#FFC9E8', '#C9E2FF', '#E2D2FF'] };
+const TRAIL: Record<string, string[]> = { cyan: ['#6CF6FF', '#2FA8FF'], gold: ['#FFD75E', '#FF9A2E'], magenta: ['#FF5FD6', '#9A4BFF'], seafoam: ['#E8FFF6', '#59E8A6'], lava: ['#FFD04A', '#FF3B1E'], aurora: ['#59E8A6', '#6C8BFF', '#E07BFF'], prism: ['#FF5C7C', '#FFB84D', '#8BF08A', '#4FE3FF', '#7E8BFF', '#E07BFF'], pearl: ['#FFF6FB', '#FFC9E8', '#C9E2FF', '#E2D2FF'] };
 /** Which light the skin shader lays round the body; see AURA in skinkit.ts. */
 const AURAS: Record<string, number> = { none: 0, tidal: 1, ember: 2, biolume: 3, starlight: 4, compass: 5 };
 interface Body { pos: Vector3; vel: Vector3; size: number; speed: number; air: boolean; form: string | null; gripping?: boolean; forward(o?: Vector3): Vector3; skin: { mesh: Mesh<BufferGeometry, ShaderMaterial>; veil: { z: number; w: number } } }
@@ -40,8 +40,8 @@ export class Adorn {
   }
   private flush() { if (!this.pts.visible) return; const a = this.pts.geometry.attributes; a.position.needsUpdate = a.aC.needsUpdate = a.aD.needsUpdate = true; }
   /** Dress the body; call after it has been posed. */
-  wear(b: Body, aura: string, crown: string) {
-    if (this.was && this.was !== b) { this.was.skin.veil.z = this.was.skin.veil.w = 0; } this.was = b; b.skin.veil.z = AURAS[aura] ?? 0; b.skin.veil.w = b.skin.veil.z ? 0.72 : 0;
+  wear(b: Body, aura: string, crown: string, skin = 0) {
+    if (this.was && this.was !== b) { this.was.skin.veil.z = this.was.skin.veil.w = 0; } this.was = b; b.skin.veil.z = AURAS[aura] ?? 0; b.skin.veil.w = b.skin.veil.z ? 0.72 : 0; b.skin.veil.z += skin * 10;
     for (const [id, m] of this.crowns) m.visible = id === crown; if (crown === 'none') return; let m = this.crowns.get(crown); if (!m) { m = crownMesh(crown); m.frustumCulled = false; this.crowns.set(crown, m); this.rack.add(m); }
     const S = b.skin.mesh, h = head(S.geometry, b.form ?? ''); S.updateMatrixWorld(); m.visible = S.visible; P.set(0, h.y - h.w * 0.12, h.z).applyMatrix4(S.matrixWorld); if (b.gripping) P.copy(b.pos).y += b.size * 0.42; /* an octopus on the ground holds its mantle up */ m.position.copy(P); m.quaternion.setFromRotationMatrix(S.matrixWorld.clone().extractRotation(S.matrixWorld)); m.scale.setScalar(S.matrixWorld.getMaxScaleOnAxis() * h.w * 1.7);
   }

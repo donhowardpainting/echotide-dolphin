@@ -1,5 +1,6 @@
 import { clamp, lerp, smooth } from '../core/math';
 import { getScaleSpec, isScaleId } from '../creatures/ScaleTable';
+import { strikeFactor } from '../progression/stats';
 import { TUNING, type Difficulty } from './Difficulty';
 import { appetite, predatorSpec, TIPS, type TipId } from './FoodChain';
 
@@ -21,13 +22,15 @@ export interface PredationContext {
   /** Above 1 for a hatchling, a larva or a juvenile. Counts in full against medium predators, and by half against tiny and giant ones. */ lifeStageMultiplier?: number;
   /** In a dash, or only just out of one. */ evading?: boolean;
   /** Seconds of safety left after arriving or changing body. */ grace?: number;
+  /** 1 to 100, and 1 if nobody says. What training has done for each of them; see progression/stats.ts. */ predatorLevel?: number; preyLevel?: number;
   difficulty?: Difficulty;
 }
 export interface PredationFactors { hunger: number; sizeRatio: number; visibility: number; distance: number; altitudeOrDepth: number; speciesPreference: number; camouflageFactor: number }
 export interface PredationRisk {
   /** Odds that a strike made now would land, 0..100. It is what is shown, and what is rolled. */ chance: number;
   state: PredatorState; factors: PredationFactors; predatorName: string; escapeTip: string;
-  /** What it wants to do, 0..100, before difficulty has its say. */ intent: number;
+  /** What it wants to do, 0..100, before difficulty and levels have their say. */ intent: number;
+  /** Times the odds, for how strong each of the two has grown. 1 when both are at level 1. */ powerFactor: number;
 }
 
 /** Interest at which each state begins. */
@@ -57,8 +60,9 @@ export function evaluatePredationRisk(ctx: PredationContext): PredationRisk {
   const altitudeOrDepth = spec ? height(ctx.altitude, spec.reach) : 0, speciesPreference = appetite(ctx.predator, ctx.prey), fit = spec ? sizing(sizeRatio, spec.most) : 0;
   const raw = Math.max(0, ctx.lifeStageMultiplier ?? 1), stage = 1 + (raw - 1) * (big >= 0.3 && big <= 6 ? 1 : 0.5);
   const intent = (ctx.grace ?? 0) > 0 ? 0 : clamp(126 * speciesPreference * fit * lerp(0.45, 1, hunger) * visibility * distance * altitudeOrDepth * (1 - VEIL * camouflage) * stage * (evading ? 0.5 : 1), 0, 100);
+  const powerFactor = strikeFactor({ predator: ctx.predator, predatorLevel: ctx.predatorLevel, prey: ctx.prey, preyLevel: ctx.preyLevel, hidden: Math.max(camouflage, cover, school), evading });
   return {
-    chance: Math.min(SURE, Math.round(intent * TUNING[ctx.difficulty ?? 'normal'].odds)), state: stateOf(intent), intent, predatorName: name, escapeTip: advise(ctx, spec?.tips ?? ['dash']),
+    chance: Math.min(SURE, Math.round(intent * TUNING[ctx.difficulty ?? 'normal'].odds * powerFactor)), state: stateOf(intent), intent, powerFactor, predatorName: name, escapeTip: advise(ctx, spec?.tips ?? ['dash']),
     factors: { hunger, sizeRatio, visibility, distance, altitudeOrDepth, speciesPreference, camouflageFactor: camouflage },
   };
 }

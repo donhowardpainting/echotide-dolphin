@@ -96,7 +96,7 @@ export class Explorer {
     const b = g.me, t = G.uTime.value, live = !g.staging, list = live && !g.busy ? this.list(g.form) : []; if ((this.link -= dt) < 0) this.combo = 0; this.hold -= dt; if (live) { this.feel(dt, v); if (!g.busy) this.feats.step(dt, g.form, this.sense); }
     v.items.step(dt, t, b.pos, (id) => this.log.has(id), live); v.marks.step(dt, t, b, list, (a) => this.heading(a), (a) => this.feats.progress(a)); if (!live || g.busy) return; this.invite(dt, g.form === 'octopus' && this.sense.hush > 0.5);
     const n = v.items.near; if (n) { this.hush -= dt; if (v.items.gap < 1.3 + b.size * 0.5) this.find(n.c, n.at); else if (v.items.gap < 15 && this.hush < 0) { this.hush = 3.5 + v.items.gap * 0.2; g.audio.cue('shimmer', clamp(1.6 - v.items.gap / 13, 0.4, 1.5)); } }
-    for (const { l, at } of v.places) if (!this.log.has(l.id) && Math.hypot(b.pos.x - at.x, b.pos.z - at.z) < l.r && (l.tall || Math.abs(b.pos.y - at.y) < Math.max(9, l.r))) { this.reach(l); break; }
+    for (const { l, at } of v.places) if (Math.hypot(b.pos.x - at.x, b.pos.z - at.z) < l.r && (l.tall || Math.abs(b.pos.y - at.y) < Math.max(9, l.r))) { /* been there before: still worth a visit today */ g.progress.note('landmark', 1, l.id); if (this.log.has(l.id)) continue; this.reach(l); break; }
   }
   /** Filtering makes a new list, so each one is kept. */ private readonly lists = new Map<FormId, readonly Activity[]>(); private list(f: FormId) { let l = this.lists.get(f); if (!l) this.lists.set(f, (l = activitiesOf(f))); return l; }
   /** Which way a run should lead: a migration makes for the next biome, anything else goes the way you are going. */
