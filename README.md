@@ -251,6 +251,22 @@ In every menu: D-pad or left stick moves, `A` chooses, `B` closes, and the right
 
 Rumble is different for every kind of ability (stun, veil, shield, slam, grab and so on), sonar, breach, splashdown, dash, strike, being hit, scale changes and possession, and is silent where the browser has no motor to drive. Any controller the browser reports with the standard mapping works. `src/core/Pad.ts` reads it, `src/core/Haptics.ts` is the rumble, and `src/game/Controls.ts` says what each button means for each body.
 
+## Accounts and cloud saves
+
+Playing never needs an account, and a guest causes no network requests. Signing in (Menu, Settings or Saves & Slots) keeps the five save slots and the progress below them the same on every machine. There is a username, a password and a one-time recovery code, and no email address.
+
+- `src/net/AccountClient.ts` signs in and out, and syncs: the newer copy of each slot wins, and progress is added together (`src/net/merge.ts`), never lowered. Settings, sound and graphics stay on the machine. If a second person signs in on the same browser, the first one's slots are put aside for them, though unlocked progress on that browser is shared.
+- `src/ui/AccountModal.ts` is the sheet for it.
+- `worker/` is the Cloudflare Worker: accounts and saves in D1, and `WorldRoom`, an empty Durable Object for multiplayer. It has no dependencies.
+
+```sh
+cd worker
+npx wrangler d1 execute echotide-mp-db --remote --file=schema.sql   # once, safe to repeat
+npx wrangler deploy
+```
+
+`VITE_MP_API_URL` at build time points the game at another server; `?mpApi=http://localhost:8787` does so for one visit, for a server on the same machine only.
+
 ## Review mode
 
 `/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod|savanna-lion|savanna-bat|cretaceous-trex|cretaceous-raptor|cretaceous-pteranodon|cretaceous-mosasaurus`
@@ -282,6 +298,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `become(formId)`, `getReticleLabel()`, `openAnimals(on?)`; `setOctopusCamo({ sample | on | color, color2, pattern, papillae })`, `getOctopusCamo()`, `openCamoPicker()`; read `playerCamouflageFactor`, `foodChain`
 - `startLifeStage(line)`, `advanceLifeStage()`, `getLifeStageState()`, `setLifeStageState(state)`, `growLifeStage(k)`; read `predatorRiskMultiplier`; `getCrabSwimState()`, `getHumanBreath()`, `setHumanBreath(0..1)`
 - `openHub()`, `openSettings()`, `closeMenus()`, `startTutorial()`, `settings.set({ ... })`, `settings.bind(action, code)`, `settings.reset()`; read `settings`, `steering`, `menus`
+- `openAccount()`, `clearSlot(n)`; read `account`
 - `openNews()`, `closeNews()`, `setMuted(on)`; read `newsOpen`, `muted`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
@@ -294,6 +311,8 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
 - `src/worlds` reef, biomes, Leviathan models, cosmetics, island and landmarks, star, planet, plankton, atom
 - `src/wonders` natural wonders: their facts and light, ground, living parts, and the manager that builds and frees them
+- `src/net` accounts and cloud saves
+- `worker` the server behind them
 - `src/ui` HUD, the rail, wild feed, field guide, Creature Lab, country sheet, planet beacons
 - `src/shaders` sky, water optics, caustics, light shafts, lens, grade. `pow` of zero or less is undefined in GLSL and shows up as black streaks on some GPUs, so every `pow` is written `pow(max(x, 1e-5), y)`; a test checks it
 

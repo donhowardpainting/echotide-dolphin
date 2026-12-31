@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "echotide-mp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-30",
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "echotide-mp-db", "database_id": "57efe6be-e2a5-4647-9c9e-6902fc16f11d" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "WorldRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorldRoom"] }]
+}

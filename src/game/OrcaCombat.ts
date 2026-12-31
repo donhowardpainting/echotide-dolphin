@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { settings } from '../core/Settings';
 import { FORMS } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi } from '../core/math';
+import { typing } from '../core/Input';
 import { B } from '../core/Pad';
 import { BlueWhale, DEEP } from '../creatures/BlueWhale';
 import { ATTACKS, COMMAND_NAME, COMMANDS, DIFFICULTY, DODGE, HOLD, HuntCore, isDifficulty, isDive, MOVE_DEFS, scatters, SHAKE_EVERY, zoneAt, type AttackKind, type Blow, type HuntDifficulty, type HuntMove, type HuntTarget, type PodCommand, type Zone } from '../creatures/HuntCore';
@@ -49,7 +50,7 @@ export class OrcaHunt {
   private listen() {
     const g = this.g, i = g.input, canvas = () => g.r.domElement, live = () => this.joined && !g.sheet && !g.menu && !g.busy && !g.frozen;
     addEventListener('keydown', (e) => {
-      if (!live() || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || settings.action(e.code)) return; const v = KEYS[e.code]; if (!v) return; e.preventDefault(); e.stopImmediatePropagation(); i.onGesture(); if (!e.repeat) this.verb(v);
+      if (!live() || e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || settings.action(e.code)) return; const v = KEYS[e.code]; if (!v) return; e.preventDefault(); e.stopImmediatePropagation(); i.onGesture(); if (!e.repeat) this.verb(v);
     }, true);
     addEventListener('pointerdown', (e) => { if (e.button === 2 && e.target === canvas() && live()) { e.preventDefault(); e.stopImmediatePropagation(); i.onGesture(); this.dodge(); } }, true);
     const tap = i.onTap; i.onTap = (x, y) => { if (live() && !i.touchMode && !g.sandbox.combat.openingFor) this.attack('lunge'); else tap(x, y); };

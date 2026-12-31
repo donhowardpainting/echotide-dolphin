@@ -1,5 +1,6 @@
 import { ERAS, eraOfWorld } from '../core/eras';
 import { FORMS, isEraWorld, type OceanForm } from '../core/forms';
+import { isMicro } from '../micro/microCodex';
 import { HOME_REGION } from '../core/regions';
 import { settings } from '../core/Settings';
 import type { Game } from '../game/Game';
@@ -10,13 +11,13 @@ import { decode, encode, VERSION, type Parsed, type SaveData } from './codec';
 /** `auto` is written by itself; `last` is where you were before the last load, or when you last left. */
 export type SlotId = 'auto' | 'last' | '1' | '2' | '3';
 export const MANUAL = ['1', '2', '3'] as const; export const SLOTS: readonly SlotId[] = ['auto', 'last', ...MANUAL];
-const KEY = (s: SlotId) => `echotide.save.${s}`;
+export const KEY = (s: SlotId) => `echotide.save.${s}`;
 /** Seconds between autosaves, before the first one of a visit, and from something worth saving to its being saved. */ const EVERY = 30, FIRST = 20, SOON = 1.2;
 export type Result = { ok: true } | { ok: false; error: string };
 
 /** Everything about where you are and what you have done, in one piece: to a slot in this browser, or to a line of text that goes anywhere. */
 export class SaveManager {
-  /** Something in the list has changed. */ onChange = () => {}; onLoad = (_: SaveData) => {}; autosaves = 0;
+  /** Something in the list has changed. */ onChange = () => {}; onLoad = (_: SaveData) => {}; /** The game has written a slot, or emptied it. Not called for one that came from the cloud. */ onWrite = (_: SlotId) => {}; autosaves = 0;
   private t = EVERY; private age = 0; private due = 0; private key = ''; private wrote = false;
   constructor(private readonly g: Game) { addEventListener('pagehide', () => { if (this.wrote || this.age > FIRST) this.auto(); }); }
   private get found() { const g = this.g, L = g.quest.wild.log; return g.earth.log.count + L.found + L.reached; }
@@ -41,9 +42,20 @@ export class SaveManager {
   }
 
   // ------------------------------------------------------------ slots
-  private put(s: SlotId, code: string): Result { try { localStorage.setItem(KEY(s), code); this.onChange(); return { ok: true }; } catch { return { ok: false, error: 'This browser has no room to save, or will not let the game save' }; } }
+  private put(s: SlotId, code: string): Result { try { localStorage.setItem(KEY(s), code); this.onChange(); this.onWrite(s); return { ok: true }; } catch { return { ok: false, error: 'This browser has no room to save, or will not let the game save' }; } }
   private get(s: SlotId) { try { return localStorage.getItem(KEY(s)); } catch { return null; } }
   /** What is in a slot: null if nothing is. */ read(s: SlotId): Parsed | null { const c = this.get(s); return c === null ? null : decode(c); }
+  /** Exactly what is kept in a slot. */ code(s: SlotId) { return this.get(s); }
+  /** Empty a slot. */ remove(s: SlotId) { try { localStorage.removeItem(KEY(s)); } catch { return; } this.onChange(); this.onWrite(s); }
+  /** Put a save from the cloud in a slot. @returns false if there is no room. */
+  receive(s: SlotId, code: string) { try { localStorage.setItem(KEY(s), code); } catch { return false; } /* as at the start of a visit, the next autosave keeps this one before writing over it */ if (s === 'auto') this.wrote = false; return true; }
+  /** Progress from the cloud, by its key in this browser. It is added to what the running game knows, which would otherwise write over it with less. */
+  absorb(of: (key: string) => unknown) {
+    const g = this.g, W = g.quest.wild, staged = g.staging, J = of('echotide.v1'), micro = of('echotide.micro.v1'); g.staging = true; try {
+      g.earth.save.absorb(of('echotide.world.v1')); g.notes.absorb(of('echotide.notes')); g.kits.mastery.absorb(of('echotide.mastery')); W.log.absorb(of('echotide.collection')); W.feats.absorb(of('echotide.activities')); g.quest.trophies.absorb(of('echotide.trophies')); if (Array.isArray(micro)) for (const id of micro) if (typeof id === 'string' && isMicro(id)) g.lens.log.find(id);
+      if (J && typeof J === 'object') { const r = J as Record<string, unknown>; /* the records, and this session as it stands */ g.journal.absorb({ ...g.journal.data, best: r.best, chain: r.chain, leap: r.leap, everForms: r.forms }); }
+    } finally { g.staging = staged; } g.dirty = 3; this.key = '';
+  }
   /** Save by hand. */
   save(s: SlotId): Result { if (this.g.survival.death) return { ok: false, error: 'That life is over. Load a save, or start again' }; if (!this.able) return { ok: false, error: 'Wait until you have arrived' }; return this.put(s, encode(this.capture())); }
   load(s: SlotId): Result { const p = this.read(s); return p ? this.enter(p) : { ok: false, error: 'There is nothing in that slot' }; }
