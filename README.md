@@ -1,45 +1,291 @@
+<div align="center">
+
+![ECHOTIDE: a dolphin leaping over a sunlit reef](docs/media/hero.webp)
+
 # ECHOTIDE
 
-Become anything, from a star to an atom. You open mid-swim as a dolphin over a sunlit reef; get close to a creature, press `E`, and you are it, while the body you left keeps living. Leap and flip, hunt with the orcas, crawl the reef as an octopus, light up the deep as a giant squid, fly over the island as a seabird, land in the meadow as a butterfly, and travel between five coasts. Then change the time: prowl the savanna as a lion, map a cave by echo as a bat, or be a T-Rex, a raptor, a pteranodon or a mosasaur 66 million years ago. Or design an animal of your own and see whether it survives. Vite, TypeScript, Three.js, GLSL and Web Audio. Every mesh, texture and sound is procedural.
+**Become anything, from a star to an atom, in a living sea that runs in your browser.**
 
-    npm install && npm run dev
-    npm run typecheck && npm run build && npm run test:e2e
+*Dive into a world that glows when you touch it, grow from a tadpole into a frog, and follow a single grain of coral all the way down to its atoms.*
 
-## Play
+## [▶ Play now](https://echotide-dolphin.vercel.app)
 
-Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the mouse only have to point it: `W` climbs, `S` dives, `A` and `D` turn, and they work together. A controller's left stick flies like a plane instead: pull it down to climb, push it up to dive. `Esc` is the menu, where everything else is.
+[![Play now](https://img.shields.io/badge/Play_now-echotide--dolphin-00b8d4?style=for-the-badge)](https://echotide-dolphin.vercel.app)
+
+![Three.js](https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![WebGL2](https://img.shields.io/badge/WebGL2-990000?logo=webgl&logoColor=white)
+![ONNX Runtime Web](https://img.shields.io/badge/ONNX_Runtime_Web-005CED?logo=onnx&logoColor=white)
+
+</div>
+
+You open mid-swim as a dolphin over a sunlit coral reef, with the light dancing on the sand below. Get close to a creature, press `E`, and you are it, while the body you left keeps living. Hunt with orcas, crawl the reef as an octopus, grow from a tadpole into a frog, zoom into a coral until you reach its calcium atoms, or change the era and be a lion or a T-Rex. Every mesh, texture and sound is procedural.
+
+## Feature tour
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+![Dolphin leaping and flipping](docs/media/leap.webp)
+
+**Leap and flip.** Break the surface into the open sky and string together backflips, barrel rolls and corkscrews.
+
+</td>
+<td width="50%" valign="top">
+
+![Swimming with an orca pod](docs/media/orca.webp)
+
+**Run with the pod.** Be a killer whale, call your family close, and hunt together through the blue.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+![Glowing water in Mosquito Bay](docs/media/biobay.webp)
+
+**Light the water.** In the bioluminescent bays, every flick of your tail leaves a trail of living blue light. One of ten World Wonders.
+
+</td>
+<td valign="top">
+
+![Zooming from a coral colony down to an atom](docs/media/microlens.webp)
+
+**Micro-Lens.** Fall gently into a coral: the whole colony, its tissue, its cells, its molecules, and at last the calcium atoms it is built from. Press `8`.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+![An octopus changing colour and pattern](docs/media/camo.webp)
+
+**Octopus camouflage.** Disappear into the sand, or paint yourself any colour and pattern you like. Press `7`.
+
+</td>
+<td valign="top">
+
+![Glowing jellyfish in the midnight zone](docs/media/lanterns.webp)
+
+**Lanterns of the deep.** Drift through the midnight zone among glowing jellyfish, where the dark is full of small lights.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+![A dolphin gliding through an Antarctic ice cave](docs/media/ice.webp)
+
+**Ice caves.** Slip beneath the Antarctic ice, where the light turns blue and quiet.
+
+</td>
+<td valign="top">
+
+![A megalodon attacking](docs/media/megalodon.webp)
+
+**Survive.** A megalodon circles in, and the sea holds its breath. Read its wind-up, dodge, counter, or become it.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/shot-vents.jpg" alt="Black smoker vents and tubeworms"></td>
+<td width="50%"><img src="docs/media/shot-icecave.jpg" alt="Inside an Antarctic ice cave"></td>
+</tr>
+<tr>
+<td><img src="docs/media/shot-atoms.jpg" alt="Micro-Lens at the atomic level"></td>
+<td><img src="docs/media/shot-animals.jpg" alt="The animal switcher"></td>
+</tr>
+<tr>
+<td><img src="docs/media/shot-kelp.jpg" alt="Giant kelp cathedral"></td>
+<td><img src="docs/media/shot-map.jpg" alt="The World Map"></td>
+</tr>
+</table>
+
+## 32 playable forms
+
+| Where | Forms |
+| --- | --- |
+| Open water | Dolphin, Humpback Whale, Killer Whale, Shark, Manta Ray, Giant Squid |
+| Reef and seabed | Blue Crab, Octopus, Squid, Sea Turtle, Sea Urchin, Reef Fish, Silver Sardine, Moon Jellyfish |
+| Shore, land and air | Free Diver, Sea Lion, Chicken, Frog, Seabird, Butterfly, Dragonfly |
+| Savanna | Lion, Bat |
+| Cretaceous | T-Rex, Velociraptor, Pteranodon, Mosasaurus |
+| Other scales | Star, Ocean Planet, Plankton Cell, Atom |
+| Your own | The Lab Creature you design in the Creature Lab |
+
+Each animal has three abilities, a passive and its own mastery ranks. The list comes from [`src/core/forms.ts`](src/core/forms.ts).
+
+## Controls
+
+Up is up: swimmers and fliers move on their own, so you only point them. `Esc` opens the menu.
+
+### Keyboard and mouse
+
+These are the defaults (the *Simple* scheme). The first eleven actions can be rebound in Settings.
 
 | Key | Does |
 | --- | --- |
 | `W` `S` / up, down | Swim or fly up and down. On land, forward and back |
-| `A` `D` / left, right | Turn, at the same time |
-| Mouse drag | Steer both ways by hand. With *Mouse aim* on, click once and just move the mouse; `Esc` lets go |
-| `Space` | Leap out of the water from near the surface, flip in the air, rise from deeper down. On land, jump |
-| `C` or `Ctrl` | Straight down. On land, crouch and stalk; as a crab, burrow |
-| `Shift` | Dash. Hold for speed. Tap twice to breach |
-| `Q` `R` `T` | The three abilities of the animal you are: signature, tactical, ultimate |
-| `F` | Bite, lash or pounce, for anything that hunts; the ultimate for the rest |
+| `A` `D` / left, right | Turn |
+| Mouse drag | Steer. With *Mouse aim* on, click once and move the mouse |
+| `Space` / `PageUp` | Leap, flip in the air, rise from deeper down, jump on land |
+| `C` or `Ctrl` | Dive. On land, crouch; as a crab, burrow |
+| `Shift` | Dash. Hold for speed, tap twice to breach |
+| `Q` `R` `T` | Signature, tactical and ultimate abilities |
+| `F` | Bite, lash or pounce for hunters; the ultimate for everyone else |
 | `E` / click the reticle | Become the highlighted creature |
-| `G` / compass button | Explorer's Log: collectibles, landmarks and activities |
-| `Esc` / Menu button | Close whatever is open, or open the menu |
-| `Z` / `X` / wheel | Dive to a smaller scale / rise to a larger one |
-| `1`-`7` / click the rail | Star, planet, whale, dolphin, crab, plankton, atom |
-| `N` / biome button | Tap to travel to another era, biome or country (`1`-`5` a country, `6` savanna, `7` Cretaceous). Hold `N` to whistle for your pod or pack |
-| `/` / paw button | Animals: be any of them, or start one of four lives young |
-| `8` / Camouflage button | The octopus's paintbox: match the ground, or choose colour, pattern and papillae |
-| `H` / animal button | The rail: every size and every animal, with a guide button each |
-| `V` / feed button | Wild feed: Whisper, Stream, Off |
-| `I` `L` `J` `K` `O` | Field guide, Creature Lab, journal, Trophy Reef, What's New |
-| `M` / region name | World Map: travel, Discovery Codex, graphics quality |
-| `0` `Backspace` | Sound on or off (remembered), reset |
-| `` ` `` | God mode. `,` and `.` choose on its bar, `Enter` uses |
-| `B` | Abyssal dark, on and off |
-| `P` / sonar button | Sonar ping towards the nearest thing not yet found. Right after a perfect dodge, become the animal that missed you |
+| `Z` `X` / wheel | Smaller scale / larger scale |
+| `1` to `6` | Star, planet, whale, dolphin, crab, plankton (the atom is on the rail, or `Z` from plankton) |
+| `7` | Octopus camouflage |
+| `8` | Micro-Lens |
+
+While you are signed in, `T` opens Online & Quick-Chat and the ultimate ability moves to `8`.
 | `9` | Photo Mode |
-| `8` / lens button | Micro-Lens, on whatever is in the frame or nearest. Inside: wheel, `[` `]`, `-` `+` or `Z` `X` zoom, `1`-`5` jump to a level, drag or `WASD` turn, `,` `.` change subject, `Esc`, `V` or `8` leave |
-| `;` `'` / wheel or a tap on its zoom label | Minimap out, in. A click on the minimap opens the World Map |
-| `Y` | Call a Leviathan. `U` aims at its weak points in turn |
-| Atom, planet, star | `Space` is the power of the place, `[` and `]` choose another, `F` or a click uses it, `E` forges in the atom, hold `Q` / `T` to haul the Moon in / out |
+| `0` | Sound on or off |
+| `M` | World Map |
+| `N` | Travel to another era, biome or country (`1` to `5` a country, `6` the savanna). Hold to whistle for your pod or pack |
+| `/` | Animals |
+| `H` | The rail |
+| `V` | Wild feed |
+| `G` | Explorer's Log |
+| `I` `L` `J` `K` `O` | Field guide, Creature Lab, journal, Trophy Reef, What's New |
+| `;` `'` | Minimap zoom |
+| `P` | Sonar ping to the nearest thing not yet found. After a perfect dodge, become your attacker |
+| `Y` / `U` | Call a Leviathan / aim at its weak points |
+| `B` | Abyssal dark |
+| `` ` `` , `,` `.`, `Enter` | God mode, choose a power, use it |
+| `Backspace` | Reset |
+
+Inside the Micro-Lens: wheel, `[` `]`, `-` `+` or `Z` `X` zoom, `1` to `5` jump to a level, drag or `WASD` turn, `,` `.` change subject, `Esc`, `V` or `8` leave. During an orca hunt, `J` `K` `L` attack, `V` dodges and `1` to `4` order the pod.
+
+### Xbox controller
+
+Plug in or pair it and press any button. The on-screen prompts switch to Xbox buttons, and *Menu → Controller Map* shows everything.
+
+| Control | Does |
+| --- | --- |
+| Left stick | Climb, dive and turn, for anything that swims or flies: down climbs and up dives, as in a plane, or the other way round with *Invert pitch* off. A lighter push is a gentler slope. On foot it moves you relative to the camera |
+| Right stick | Look round the body; it comes back when you let go. Press it (R3) to bring the camera behind you, or to aim at a Leviathan's next weak point |
+| `RT` | Speed, by how far it is pulled; all the way dashes. Pull twice quickly to breach |
+| `LT` | Slow and glide. With a Leviathan near, lock on. Among the cosmic scales, the power of the place |
+| `A` | Leap; in the air, the trick the left stick points at. On land, jump. Keep it held to rise |
+| `B` | Dive while held. On foot, stalk low. Closes whatever is open |
+| `X` | Signature ability, with a dash in the sea, and the bite, pounce or strike of a hunter. Hold to whistle for your pod or pack |
+| `LB`+`X` / `RB`+`X` | Tactical / ultimate ability |
+| `Y` | Become the highlighted creature. Right after a perfect dodge, the animal that missed you. In the atom, forge |
+| Tap `LB` / `RB` | Up / down the rail. A tap counts when you let go. Press ahead of the journey and it goes to the last one you picked |
+| `View` | Tap for the Explorer's Log. Hold for Photo Mode: sticks orbit, triggers zoom, `LB` `RB` choose the look, `X` or `A` saves, `Y` hides the controls, `B` leaves |
+| `Menu` | The menu, or close what is open |
+| D-pad | Up and down change scale, left is the wild feed, right is travel. In a menu, it moves |
+| `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right. `B` leaves |
+| Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
+| Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
+| Hold `RB`, then D-pad down | Micro-Lens. Inside: `RT` deeper, `LT` out (or the right stick), left stick turns, `A` / `X` a whole level down / up, `LB` `RB` change subject, `Y` codex, `B` leaves |
+| Hold `LB`, then D-pad left / right | Octopus camouflage / Animals |
+| Hold `LB`, then D-pad up / down | Minimap in / out (in the sea; in a hunt these buttons belong to the pod) |
+
+### Touch
+
+Put a thumb on the left half to move and drag on the right half to look. The big button bottom right is Bite for hunters and the ability for everyone else, with Dash beside it and Become above. Travel, the rail and the menu are along the top.
+
+## World Wonders
+
+Ten places inspired by real ones. Find them on the World Map, or swim there.
+
+| Wonder | Sea in the game |
+| --- | --- |
+| Mosquito Bay, Puerto Rico | Caribbean |
+| Sea of Stars, Maldives | Great Barrier Reef |
+| Lanterns of the Midnight Zone | Mariana Trench |
+| Yucatán cenote | Caribbean |
+| Great Blue Hole, Belize | Caribbean |
+| Mid-Atlantic Ridge and seamounts | Arctic |
+| Abyssal black smoker vents | Mariana Trench |
+| Giant kelp cathedral | Pacific |
+| Coral spawning night | Great Barrier Reef |
+| Antarctic glacial ice caves | Antarctica |
+
+## Survival and saves
+
+Switch between **Explore**, where nothing hunts you, and **Survival**, at three difficulties, from the menu or Settings. Progress is kept in your browser, with five save slots.
+
+## Accounts and cloud saves
+
+Accounts are optional, and a guest causes no network requests to the account server. Sign up with a username and password (no email address); you get a one-time recovery code, so keep it. The save slots and progress then follow you between machines. The server is a Cloudflare Worker with a D1 database, in [`worker/`](worker).
+
+## Playing together
+
+Sign in and the sea is no longer only yours. Each area, from the home reef to the far seas, the eras and every scale from star to atom, is shared with up to 15 other players, swimming beside you in real time. The pill at the top shows how many are here; tap it, or press `T`, to open Online & Quick-Chat, and go offline again with one button.
+
+- Chat is kind by design: there is no typing, only twelve friendly preset phrases.
+- Mute and Report hide another player's name and phrases on your device.
+- While you are signed in, `T` opens quick-chat, and the ultimate ability moves to `8`.
+
+## Learned creature AI (beta)
+
+Turn on **Learned creature AI (beta)** in Settings and small neural networks steer orca pods, predators and prey, and fish schools. They are PPO / MAPPO policies exported to ONNX and run in your browser with `onnxruntime-web` (WASM). If loading fails or a tick takes too long, the classic scripted AI takes back over.
+
+> **Honest status:** the policies shipped today in [`public/ai/policies`](public/ai/policies) are quick CPU smoke-trained placeholders (the manifest says `"trainedOn": "cpu-smoke"`, `"placeholder": true`). They show that the whole path works, not clever behaviour. The full GPU training run uses the Colab notebook in [`training/`](training/README.md), and its brains are not in the game yet.
+
+![The learned creature AI toggle in Settings](docs/media/shot-ai.jpg)
+
+## Built with AI
+
+ECHOTIDE was built by **Claude Opus 5.6 Medium**, and this showcase (footage and README) by **Claude Sonnet 5.6 Medium**. The creature brains have a training pipeline made for **Google Colab GPUs** (see the status above).
+
+## Tech stack
+
+- **Three.js** on WebGL2, with custom GLSL for water, caustics, light shafts and post-processing
+- **TypeScript** and **Vite**
+- **Web Audio** for procedural sound and animal voices
+- **ONNX Runtime Web** for the learned AI
+- **Cloudflare Workers + D1** for accounts
+- **Playwright** tests; **PyTorch** for training
+
+## Run it locally
+
+```sh
+npm install && npm run dev
+npm run typecheck && npm run build && npm run test:e2e
+```
+
+## Roadmap
+
+Live multiplayer arrived in #15. Still ahead:
+
+- Level 1 to 100 progression
+- Solid world objects, such as icebergs you cannot swim through
+- A bigger Creature Lab
+
+## Changelog
+
+| PR | What changed |
+| --- | --- |
+| [#15](https://github.com/donhowardpainting/echotide-dolphin/pull/15) | Real-time multiplayer, kid-safe quick-chat, and magical account moments |
+| [#14](https://github.com/donhowardpainting/echotide-dolphin/pull/14) | Accounts and cloud saves (multiplayer phase 1) |
+| [#13](https://github.com/donhowardpainting/echotide-dolphin/pull/13) | 10 World Wonders: bioluminescent bays, caves, vents and iconic spots |
+| [#12](https://github.com/donhowardpainting/echotide-dolphin/pull/12) | Learned creature AI: ONNX in the browser, Colab training suite |
+| [#11](https://github.com/donhowardpainting/echotide-dolphin/pull/11) | More animals, swimming crabs, octopus camouflage and life stages |
+| [#10](https://github.com/donhowardpainting/echotide-dolphin/pull/10) | Micro-Lens depth polish |
+| [#9](https://github.com/donhowardpainting/echotide-dolphin/pull/9) | Survival mode, predation odds and multi-slot saves |
+| [#8](https://github.com/donhowardpainting/echotide-dolphin/pull/8) | Seamless sea boundaries, no more barrier teleports |
+| [#7](https://github.com/donhowardpainting/echotide-dolphin/pull/7) | Micro-Lens: five-level zoom down to cells, molecules and atoms |
+
+## Credits
+
+Made with [Three.js](https://threejs.org), [Vite](https://vite.dev), [TypeScript](https://www.typescriptlang.org), [ONNX Runtime](https://onnxruntime.ai) and [Playwright](https://playwright.dev). Meshes, textures and sounds are generated by the game's own code. All footage above is captured from the game.
+
+---
+
+## Developer notes
+
+<details>
+<summary><b>Game reference</b>: settings, scales, fights, seas, biomes, abilities, mastery, growing up, controller, server</summary>
 
 **Controls & Settings** (`src/core/Settings.ts`, `src/ui/SettingsModal.ts`), from the menu: Simple or Classic, Invert pitch (flight style; the controller's left stick, on unless turned off), Invert Y (keys, mouse, touch and right stick), look sensitivity, camera distance, mouse aim, vibration, the minimap, and a new key for any of the first eleven actions. It is all kept in the browser. *Classic* is how version 11 played: `W` swims away from the camera, a drag turns the camera, `N` and `T` dive and rise, `Space` `Q` `R` are the abilities and `C` travels.
 
@@ -105,7 +351,7 @@ Touch: put a thumb anywhere on the left half to move, drag on the right to look 
 
 Use abilities at all seven scales, less than a minute apart, for the full resonance.
 
-## The whole Earth
+### The whole Earth
 
 **Seas** (`src/core/regions.ts`, `src/worlds/WorldRegions.ts`). Caribbean, Chesapeake Bay, Mediterranean, Pacific, Antarctica, Arctic, Great Barrier Reef and Mariana Trench. Swim over the edge of one to enter the next, or pick it on the World Map. Only the sea you are in is loaded; the last one's geometry and materials are given back first. The animals come with you. Biomes, activities, collectibles and Leviathans stay at the home reef in the Caribbean.
 
@@ -137,7 +383,7 @@ The sea is neither stepped nor drawn while the lens is up. Each level is a separ
 
 **Graphics**. High, Medium and Low set resolution, scenery density and drawing distance. Auto steps down when the frame rate stays under 45.
 
-## Biomes, Leviathans, trophies and photos
+### Biomes, Leviathans, trophies and photos
 
 **Biomes** (versions 9 and 10, `src/core/biomes.ts`, `src/worlds/Biomes.ts`). Four places in the one sea. Swim between them, or use the biome button under your name. Water, fog, sunbeams, caustics, drifting life and the sound of the place all blend as you cross.
 
@@ -168,7 +414,7 @@ In the shallows they take turns. Beating one is worth 140 mastery experience.
 
 Shake and stopped time are cut to a trace for anyone who has asked their system for reduced motion.
 
-## Abilities and mastery
+### Abilities and mastery
 
 Every animal has three abilities and a passive, shown in the bar at the foot of the screen. Click or tap a slot, or use `Q` `R` `T`, or `X`, `LB`+`X` and `RB`+`X`. The ring fills as an ability comes back, and the dot beside the passive is lit while it is at work.
 
@@ -208,50 +454,26 @@ A **Creature Lab** animal builds its kit from its parts: the chosen ability is t
 
 The numbers are in `src/core/abilities.ts`, what they do is in `src/game/Kits.ts`, and `src/core/mastery.ts` is the ranks.
 
-## Animals, camouflage and growing up
+### Animals, camouflage and growing up
 
 **The switcher** (`/`, the paw button, `LB`+D-pad right, or *Animals* in the menu) lists everyone you can be. The reticle never offers you your own kind.
 
 - **Blue crab**, *Callinectes sapidus*, the beautiful swimmer. `Rise` lifts it off the sand onto its paddle legs; it slides sideways through midwater, darts on boost, and walks again when `Dive` takes it to the bottom.
 - **Sea lion** and **frog** swim until the water is too shallow and then climb out. The **chicken** keeps to the island; a flutter carries it a few metres, and it paddles back if it lands in the sea.
 - **Free diver** has one breath, about 80 seconds, less when sprinting and more in a glide. When it is low they turn for the surface by themselves, and one moment there fills it.
-- **Octopus**: Camo Cloak or the Camouflage button samples what is beside it (sand, coral, kelp, dark rock, open water) and the skin follows in colour, pattern and relief. `8` opens the paintbox to choose by hand. How well it works is `camouflageMatch`, 0 to 1; above 0.62 hunters lose you.
+- **Octopus**: Camo Cloak or the Camouflage button samples what is beside it (sand, coral, kelp, dark rock, open water) and the skin follows in colour, pattern and relief. `7` opens the paintbox to choose by hand. How well it works is `camouflageMatch`, 0 to 1; above 0.62 hunters lose you.
 
 **Four lives** can be started young: tadpole, froglet, frog; caterpillar, chrysalis, butterfly; turtle hatchling, juvenile, adult; crab larva, juvenile, blue crab. Each age has its own body, way of moving, abilities and `predatorRiskMultiplier`. Time, distance and food all bring on the next.
 
 `src/animals` holds the new models, how they get about, the camouflage and the life stages; `src/core/foodChain.ts` says who eats whom.
 
-## Xbox controller
-
-Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and press any button; browsers hide a controller until you do. There is nothing to set up. The prompts on screen turn into Xbox buttons at the first press and back into keys at the first key. `Menu`, then *Controller Map*, shows them all.
-
-| Control | Does |
-| --- | --- |
-| Left stick | Climb, dive and turn, for anything that swims or flies: down climbs and up dives, as in a plane, or the other way round with *Invert pitch* off. A lighter push is a gentler slope. On foot it moves you relative to the camera |
-| Right stick | Look round the body; it comes back when you let go. Press it (R3) to bring the camera behind you, or to aim at a Leviathan's next weak point |
-| `RT` | Speed, by how far it is pulled; all the way dashes. Pull twice quickly to breach |
-| `LT` | Slow and glide. With a Leviathan near, lock on. Among the cosmic scales, the power of the place |
-| `A` | Leap; in the air, the trick the left stick points at. On land, jump. Keep it held to rise |
-| `B` | Dive while held. On foot, stalk low. Closes whatever is open |
-| `X` | Signature ability, with a dash in the sea, and the bite, pounce or strike of a hunter. Hold to whistle for your pod or pack |
-| `LB`+`X` / `RB`+`X` | Tactical / ultimate ability |
-| `Y` | Become the highlighted creature. Right after a perfect dodge, the animal that missed you. In the atom, forge |
-| Tap `LB` / `RB` | Up / down the rail. A tap counts when you let go. Press ahead of the journey and it goes to the last one you picked |
-| `View` | Tap for the Explorer's Log. Hold for Photo Mode: sticks orbit, triggers zoom, `LB` `RB` choose the look, `X` or `A` saves, `Y` hides the controls, `B` leaves |
-| `Menu` | The menu, or close what is open |
-| D-pad | Up and down change scale, left is the wild feed, right is travel. In a menu, it moves |
-| `L3` | God mode; once on, uses the power chosen on its bar with D-pad left / right. `B` leaves |
-| Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
-| Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
-| Hold `RB`, then D-pad down | Micro-Lens. Inside: `RT` deeper, `LT` out (or the right stick), left stick turns, `A` / `X` a whole level down / up, `LB` `RB` change subject, `Y` codex, `B` leaves |
-| Hold `LB`, then D-pad left / right | Octopus camouflage / Animals |
-| Hold `LB`, then D-pad up / down | Minimap in / out (in the sea; in a hunt these buttons belong to the pod) |
+### Controller notes
 
 In every menu: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
 
 Rumble is different for every kind of ability (stun, veil, shield, slam, grab and so on), sonar, breach, splashdown, dash, strike, being hit, scale changes and possession, and is silent where the browser has no motor to drive. Any controller the browser reports with the standard mapping works. `src/core/Pad.ts` reads it, `src/core/Haptics.ts` is the rumble, and `src/game/Controls.ts` says what each button means for each body.
 
-## Accounts and cloud saves
+### Accounts and cloud saves
 
 Playing never needs an account, and a guest causes no network requests. Signing in (Menu, Settings or Saves & Slots) keeps the five save slots and the progress below them the same on every machine. There is a username, a password and a one-time recovery code, and no email address.
 
@@ -267,7 +489,9 @@ npx wrangler deploy
 
 `VITE_MP_API_URL` at build time points the game at another server; `?mpApi=http://localhost:8787` does so for one visit, for a server on the same machine only.
 
-## Playing together
+</details>
+
+### Playing together
 
 Whoever is signed in shares each area with up to 15 others: the home sea off each country, the other seas, the eras, and every scale from star to atom. The pill at the top says how many are here; it, or `T`, opens Online & Quick-Chat. Going offline is one button there, and without a server the game carries on alone.
 
@@ -277,7 +501,7 @@ Whoever is signed in shares each area with up to 15 others: the home sea off eac
 - `src/net/MultiplayerClient.ts` keeps the line: rooms, reconnecting, 12 moves a second. `src/net/RemotePlayers.ts` draws the others, `src/ui/OnlineHud.ts` is the pill and the panel, `src/game/Online.ts` joins them to the game, and `src/net/protocol.ts` is what both ends agree on.
 - `worker/src/WorldRoom.ts` is one area: hibernating WebSockets, every number checked, one seat per player. The session token is in the address of the WebSocket, because a browser can send it no other way, so it can appear in the Worker's request logs.
 
-## Review mode
+### Review mode
 
 `/?review=1&seed=5612&checkpoint=dolphin|dolphin-flip|breach|orca|bird|insect|crab|whale|micro|atom|planet|star|octopus|squid|giant-squid|shark-pod|savanna-lion|savanna-bat|cretaceous-trex|cretaceous-raptor|cretaceous-pteranodon|cretaceous-mosasaurus`
 
@@ -312,7 +536,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `openNews()`, `closeNews()`, `setMuted(on)`; read `newsOpen`, `muted`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
-## Layout
+### Layout
 
 - `src/game` loop, possession, travel, journal, chronicle, animal voices, checkpoints, debug API
 - `src/core` countries, forms, scale director, chase camera, post and lens transitions, shared materials, input
