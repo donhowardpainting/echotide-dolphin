@@ -6,6 +6,7 @@ Three small networks (32 inputs, two hidden layers of 64, 4 outputs, about 27 KB
 |---|---|
 | `physics_config.py` | Speeds, turning, stamina and sizes, each citing the TypeScript it came from |
 | `envs.py` | `VectorizedOceanEnv`: thousands of worlds at once, all in tensors |
+| `next_physics.py`, `next_envs.py` | The same for the five newer policies, [below](#more-creatures) |
 | `ppo.py` | Actor, critic, PPO/MAPPO, checkpoints, evaluation |
 | `train.py` | Command line |
 | `export_onnx.py` | ONNX export, checks, `manifest.json` |
@@ -42,6 +43,46 @@ python training/export_onnx.py --scenario fish_schooling --checkpoint-dir path/t
 ```
 
 The exporter rejects wrong shapes, NaN or infinity, and actions more than 1e-6 outside [-1, 1]. That margin is there because ONNX Runtime's Tanh can round to just past 1; the game clamps actions as it reads them.
+
+## More creatures
+
+Five more policies with the same network and shapes, trained on their own. `--scenario all` and notebook cells 1 to 10 are still the first three; these are `--scenario next`, or one at a time.
+
+| Policy | Learns | Also there, hand-written | Steps |
+|---|---|---|---|
+| `raptor_dive` | 2 seabirds or Pteranodon | fish or sardines that rise to feed and sink again | 50 M |
+| `raptor_pack` | 3 to 6 Velociraptors | a hadrosaur, full-grown or young; a T-Rex in a third of the hunts | 50 M |
+| `shark_hunt` | 1 shark | 3 fish, a turtle, 2 squid or a sea lion | 40 M |
+| `sea_lion_hunt` | 2 sea lions | 4 fish, sardines or squid; a shark | 50 M |
+| `reef_stealth` | an octopus and a crab, one network | crabs, a second octopus, a shark or dolphin | 50 M |
+
+**In Colab:** run cells 1, 2 and 3, tick `TRAIN_NEW_CREATURES` in cell 11, and run cells 11 to 18. Until this is on `main`, set `BRANCH` in cell 3 to the branch that has it. The results go to `ECHOTIDE Training/new_creatures`: `checkpoints` (with `_metrics.json`, `_metrics.csv` with a row per update, and `_eval.json`), `policies` (ONNX and its own `manifest.json`) and `charts`.
+
+**On a CPU,** to see that it works (not a useful policy):
+
+```bash
+python training/train.py --scenario next --smoke --steps 8192 --num-envs 64 --checkpoint-dir /tmp/next --export-dir /tmp/next/policies
+```
+
+`survived` here is always the share of *learning* animals left. `captured` is: a fish carried up to 12 m, the hadrosaur down, anything caught, two catches, or, for the reef, the average of octopus fed and crab fed.
+
+### Connecting them to the game later
+
+The game loads exactly three names (`SCENARIOS` in `src/ai/types.ts`) and falls back to its scripts if one of those is missing, so nothing has been added to it or to `public/ai/policies`. Once a policy has trained well:
+
+1. Copy its `.onnx` to `public/ai/policies/` and its entry to that folder's `manifest.json`. **Do not overwrite that manifest with the new one:** it lists the first three.
+2. Add the name to `ScenarioName` and `SCENARIOS`, a `Lane` in `LearnedAIController`, and zeroes in the status it reports. Better, load the new ones separately, so that a missing file cannot switch off the first three.
+3. Describe the animals and apply the steering, as `LearnedCreatures` does. The policy's `integration` entry in the manifest (`NOTES` in `next_physics.py`) says what each slot has to hold:
+
+| Policy | Where | Who, and when | Differs from the first three |
+|---|---|---|---|
+| `raptor_dive` | `Ecosystem.stalk`, `hunt`; Pteranodon in `EraWorld` | `bird` stalking or hunting; now goes to `predator_prey`. Pteranodon has no hunt in the game yet | Target: nearest fish above -2 m, else nearest. With a catch: 40 m ahead at y = 18. `flies = true` for the rays |
+| `raptor_pack` | `EraEcology.hunt` | `velociraptor` with `wits.prey` | `Beast`, not `Creature`: `BUILDS.run` is the top speed. y and rays from the ground underfoot. `LearnedCreatures.step` stops outside the ocean, so it needs its own caller |
+| `shark_hunt` | `Ecosystem.hunt` | `shark` stalking or hunting; now goes to `predator_prey` | Threat is always absent |
+| `sea_lion_hunt` | new `sea-lion` row in `Ecosystem`'s `DIET` | `sea-lion` | obs[24] is breath left, obs[25] is 0. The game gives breath only to the diver, so the sea lion needs its own |
+| `reef_stealth` | `pickBodies`, which skips both today | `octopus` role 1, `crab` role -1 | obs[24] is how hidden, obs[25] is cover. Throttle at or below -0.8 means stop and hide. `hush` and `buried` work only for the player today |
+
+**What the game does not have,** and is marked `DERIVED`: breath for sea lions, a sea lion that dies of one bite, scraps for the crab, stopping by throttle, and a snatch that has to come within 3 m (the game allows 9 m and rolls a die).
 
 ## Things to know
 

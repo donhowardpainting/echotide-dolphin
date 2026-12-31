@@ -2,6 +2,7 @@
 
   python training/train.py --scenario all --smoke --export-dir public/ai/policies     a few minutes on a CPU
   python training/train.py --scenario orca_pod --steps 200000000 --resume             the real thing, on a GPU
+  python training/train.py --scenario next --resume                                   the five newer policies; `all` is the first three only
 """
 from __future__ import annotations
 
@@ -17,9 +18,10 @@ import torch  # noqa: E402
 
 from envs import SCENARIOS  # noqa: E402
 from export_onnx import export_all  # noqa: E402
-from ppo import PPOConfig, Trainer, checkpoint_path, evaluate  # noqa: E402
+from ppo import NEXT_SCENARIOS, PPOConfig, Trainer, checkpoint_path, evaluate  # noqa: E402
 
-STEPS = {"orca_pod": 150_000_000, "predator_prey": 150_000_000, "fish_schooling": 100_000_000}
+STEPS = {"orca_pod": 150_000_000, "predator_prey": 150_000_000, "fish_schooling": 100_000_000,
+         "raptor_dive": 50_000_000, "raptor_pack": 50_000_000, "shark_hunt": 40_000_000, "sea_lion_hunt": 50_000_000, "reef_stealth": 50_000_000}
 SMOKE = {"steps": 200_000, "num_envs": 128, "rollout": 32, "minibatches": 4}
 
 
@@ -33,8 +35,8 @@ def auto_envs(device: str) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--scenario", default="all", choices=("all", *SCENARIOS))
-    ap.add_argument("--steps", type=int, help="world steps per scenario (default: 100-150 million)")
+    ap.add_argument("--scenario", default="all", choices=("all", "next", *SCENARIOS, *NEXT_SCENARIOS), help="all: the first three; next: the five newer ones")
+    ap.add_argument("--steps", type=int, help="world steps per scenario (default: 100-150 million; 40-50 million for the newer ones)")
     ap.add_argument("--num-envs", type=int, help="parallel worlds (default: by GPU memory)")
     ap.add_argument("--checkpoint-dir", help="default: training/checkpoints, or training/checkpoints/smoke with --smoke")
     ap.add_argument("--export-dir", help="write ONNX policies and manifest.json here when done")
@@ -52,7 +54,7 @@ def main() -> int:
     if device == "cpu":
         torch.set_num_threads(max(1, a.threads))
     folder = a.checkpoint_dir or str(HERE / "checkpoints" / ("smoke" if a.smoke else ""))
-    names = SCENARIOS if a.scenario == "all" else (a.scenario,)
+    names = {"all": SCENARIOS, "next": NEXT_SCENARIOS}.get(a.scenario, (a.scenario,))
     envs = a.num_envs or (SMOKE["num_envs"] if a.smoke else auto_envs(device))
     print(f"device {device}, {envs} worlds, checkpoints in {folder}", flush=True)
 
