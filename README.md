@@ -489,8 +489,6 @@ npx wrangler deploy
 
 `VITE_MP_API_URL` at build time points the game at another server; `?mpApi=http://localhost:8787` does so for one visit, for a server on the same machine only.
 
-</details>
-
 ### Playing together
 
 Whoever is signed in shares each area with up to 15 others: the home sea off each country, the other seas, the eras, and every scale from star to atom. The pill at the top says how many are here; it, or `T`, opens Online & Quick-Chat. Going offline is one button there, and without a server the game carries on alone.
@@ -551,3 +549,5 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `src/shaders` sky, water optics, caustics, light shafts, lens, grade. `pow` of zero or less is undefined in GLSL and shows up as black streaks on some GPUs, so every `pow` is written `pow(max(x, 1e-5), y)`; a test checks it
 
 Tests look for `CHROMIUM_PATH`, then Playwright's browser, then any other installed Chromium. Screenshots land in `shots/`. `tools/shoot.mjs` captures checkpoints from a running preview.
+
+</details>
