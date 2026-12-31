@@ -7,7 +7,7 @@ import { TUNING } from '../survival/Difficulty';
 import { navHint } from './xbox';
 
 const NAMED: Record<SlotId, [name: string, empty: string]> = { auto: ['Autosave', 'Saved every half minute as you play'], last: ['Before last load', 'Where you were before a load, or last visit'], '1': ['Slot 1', 'Empty'], '2': ['Slot 2', 'Empty'], '3': ['Slot 3', 'Empty'] };
-const ago = (at: number) => { const s = Math.max(0, (Date.now() - at) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
+const ago = (at: number) => { const s = Math.max(0, (Date.now() - at) / 1000); return s < 60 ? 'Just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Five places to be, and a line of text for carrying one of them to another machine. */
