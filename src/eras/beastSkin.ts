@@ -60,7 +60,7 @@ const FRAG = `vec3 o = vO / uFrame.x, base = vCol.rgb; float kind = vCol.a, fr =
       #elif PAINT == 2
       float m = sin(o.z * 38. + o.y * 7. + (n1.r - .5) * 5.), w = fwidth(o.z * 38.) + .12; alb = mix(alb, ink, smoothstep(.12 - w, .12 + w, m) * .92 * top);
       #elif PAINT == 3
-      float q = texture(uNoise, o.zy * .42 + o.x * .28 + .13).g + (n2.r - .5) * .05, m = smoothstep(.49, .51, q); alb = mix(alb, ink, m); alb = mix(alb, vec3(.86, .82, .74), smoothstep(.030, .012, abs(q - .50)) * .75);
+      float q = texture(uNoise, o.zy * .95 + o.x * .6 + .13).g + (n2.r - .5) * .05, m = smoothstep(.53, .55, q); alb = mix(alb, ink, m); alb = mix(alb, vec3(.86, .82, .74), smoothstep(.030, .012, abs(q - .54)) * .75);
       #else
       float vein = pow(max(1. - abs(texture(uNoise, o.zy * .9 + o.x * .5).g - .5) * 9., 1e-5), 3.), run = .35 + .65 * pow(max(.5 + .5 * sin(o.z * 7. - uTime * 1.6), 1e-5), 3.); alb = mix(alb, ink, .25 * n1.r); emis += uGlowC * vein * run * .85;
       #endif

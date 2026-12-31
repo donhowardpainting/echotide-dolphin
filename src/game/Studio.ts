@@ -51,7 +51,7 @@ export class Studio {
   }
   render(r: WebGLRenderer, rt: WebGLRenderTarget, W: number, H: number) {
     if (!this.g || !this.skin) return; if (G.host !== this) { G.host = this; setClimate(LIGHTS); G.uDusk.value = 0; G.uEchoK.value = 0; for (const b of G.uBlob.value) b.w = -1; for (const p of G.uPulse.value) p.w = -1; }
-    const c = this.cam, R = this.rect, grow = 0.43 + 0.786 * this.size, /* bigger designs fill more of the frame, but never spill out of it */ th = Math.tan((c.fov * Math.PI) / 360), need = Math.max((this.half * grow * 1.06) / ((th * R.w) / H), (this.tall * grow * 1.6) / ((th * R.h) / H)); this.far = (need + this.half * grow * 0.45) * this.zoomed; const at = new Vector3(0, FLOOR_Y + (this.skin.mesh.position.y - FLOOR_Y) * 0.92, 0), k = Math.cos(this.lift); this.px.value = rt.height * 0.022;
+    const c = this.cam, R = this.rect, grow = 0.43 + 0.786 * this.size, /* bigger designs fill more of the frame, but never spill out of it */ th = Math.tan((c.fov * Math.PI) / 360), need = Math.max((this.half * grow * 1.06) / ((th * R.w) / H), (this.tall * grow * 1.4) / ((th * R.h) / H)); this.far = (need + this.half * grow * 0.45) * this.zoomed; const at = new Vector3(0, FLOOR_Y + (this.skin.mesh.position.y - FLOOR_Y) * 0.92, 0), k = Math.cos(this.lift); this.px.value = rt.height * 0.022;
     c.position.set(at.x + Math.sin(this.yaw) * k * this.far, Math.max(0.6, at.y + Math.sin(this.lift) * this.far), at.z + Math.cos(this.yaw) * k * this.far); c.lookAt(at); c.aspect = W / H; c.setViewOffset(W, H, W / 2 - (R.x + R.w / 2), H / 2 - (R.y + R.h / 2), W, H); c.updateProjectionMatrix(); c.updateMatrixWorld(); r.setRenderTarget(rt); r.render(this.scene, c);
   }
 }

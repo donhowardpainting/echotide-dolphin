@@ -114,7 +114,7 @@ export function traits(g: Genome): { modes: Mode[]; breath: Breath; water: numbe
   const water = breath !== 'lungs' ? Infinity : Math.round(((g.plan === 'swimmer' ? 150 : flyer ? (swim ? 40 : 8) : 45) + (oars ? 30 : 0)) * (swim ? 0.7 + 0.3 * g.size : 1)), land = breath === 'gills' ? 30 : Infinity;
   const modes: Mode[] = []; if (fly) modes.push('fly'); if (swim) modes.push('swim'); if (owns(g, 'legs')) modes.push('walk'); if (fly || water >= 60) modes.push('dive'); if (wings) modes.push('glide'); return { modes, breath, water, land };
 }
-const TIERS: readonly [Tier, number][] = [['S', 8.2], ['A', 7.2], ['B', 6.2], ['C', 5.2], ['D', 0]];
+const TIERS: readonly [Tier, number][] = [['S', 8.5], ['A', 7.9], ['B', 6.7], ['C', 5.5], ['D', 0]];
 
 /** The whole trade-off model: every gain is paid for somewhere. */
 export function profile(g: Genome): Profile {
@@ -176,7 +176,7 @@ const ALIAS: Record<string, string> = {
   'armor-plates': 'armor', armour: 'armor', camouflage: 'stripes', camo: 'stripes', 'camouflage-stripes': 'stripes', bioluminescence: 'glow', bioluminescent: 'glow', 'bioluminescent-glow': 'glow', fur: 'scales', 'scales-fur': 'scales',
   echo: 'echolocation', sonar: 'echolocation', 'echolocation-pulse': 'echolocation', electro: 'electroreception', 'ink-cloud': 'ink', 'pack-roar': 'roar', venomous: 'venom', 'venomous-strike': 'venom', hyperdash: 'dash', 'hyper-dash': 'dash',
 };
-function pick<T extends string>(v: unknown, from: Choice<T>[]): T | null { const k = String(v ?? '').trim().toLowerCase().replace(/[\s/&_]+/g, '-'), id = ALIAS[k] ?? k; return from.find((c) => c.id === id)?.id ?? null; }
+function pick<T extends string>(v: unknown, from: Choice<T>[]): T | null { const k = String(v ?? '').trim().toLowerCase().replace(/[\s/&_]+/g, '-'), is = (id: string | undefined) => from.find((c) => c.id === id)?.id; /* `legs` is a part in its own right, and an old word for claws */ return is(k) ?? is(ALIAS[k]) ?? null; }
 export interface GenomeInput { name?: unknown; plan?: unknown; bodyPlan?: unknown; body?: unknown; limbs?: unknown; limb?: unknown; coat?: unknown; defense?: unknown; ability?: unknown; sense?: unknown; color?: unknown; palette?: unknown; size?: unknown; parts?: unknown; breath?: unknown; paint?: unknown; species?: unknown }
 /** Lay whatever was asked for over an existing design, ignoring anything that makes no sense. */
 const HEX = /^#[0-9a-f]{6}$/i, tint = (v: unknown, was: string) => (v === '' || (typeof v === 'string' && HEX.test(v)) ? v : typeof v === 'string' ? COLOURS.find((k) => k.id === v)?.chip ?? was : was);

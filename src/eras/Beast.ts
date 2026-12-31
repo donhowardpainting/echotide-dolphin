@@ -16,7 +16,7 @@ export type Wild = 'lioness' | 'gazelle' | 'hyena' | 'hadrosaur' | 'triceratops'
 export type Species = EraForm | Wild | 'custom';
 export type Gait = 'ground' | 'air' | 'swim';
 /** How a kind of body moves. Speeds are m/s; `stand` is hip height; `hop` is the launch speed of a pounce. */
-export interface Build { gait: Gait; size: number; stand: number; walk: number; run: number; burst: number; hold: number; cool: number; accel: number; turn: number; radius: number; mass: number; hop: number; beat: number; rig: Rig; /** Other ways it can go, for a body from the Lab that has more than one. */ ways?: Partial<Record<Gait, Way>>; glides?: boolean }
+export interface Build { gait: Gait; size: number; stand: number; walk: number; run: number; burst: number; hold: number; cool: number; accel: number; turn: number; radius: number; mass: number; hop: number; beat: number; rig: Rig; /** Other ways it can go, for a body from the Lab that has more than one. */ ways?: Partial<Record<Gait, Way>>; /** The one it starts out in. */ home?: Gait; glides?: boolean }
 /** The part of a build that changes with what the body is moving through. */
 export type Way = Pick<Build, 'gait' | 'walk' | 'run' | 'burst' | 'turn' | 'hop' | 'beat'>;
 const rig = (back: number, up: number, tilt = -0.1, fov = 62, near = 0.08): Rig => ({ back, up, tilt, fov, follow: clamp(9 / Math.sqrt(back + 4), 1.8, 4), near, cine: 0.62 });
@@ -45,7 +45,7 @@ export function customBuild(g: Genome, p: Profile): Build {
   const s = g.size, v = 0.4 + p.stats.speed / 100, a = 0.4 + p.stats.agility / 100, /* even the heaviest design should feel alive underfoot */ can = (m: Mode) => p.modes.includes(m), home: Gait = g.plan === 'swimmer' ? 'swim' : g.plan === 'flyer' ? 'air' : 'ground', L = p.metres, k = { swimmer: 1.45, quadruped: 1.75, flyer: 1.05, biped: 1.55 }[g.plan], hyper = g.ability === 'dash' ? 1.25 : 1;
   /* it is never quite as good at anything as at what its body plan is for */ const way = (gait: Gait): Way => { const v2 = v * (gait === home ? 1 : gait === 'ground' ? 0.62 : 0.85); return { gait, walk: { swim: 4, ground: 2.8 * Math.max(1, Math.sqrt(L / 3)), air: 9 }[gait] * v2, run: { swim: 11, ground: 9.5, air: 16 }[gait] * v2, burst: { swim: 17, ground: 15, air: 22 }[gait] * v2 * hyper, turn: { swim: 1.7, ground: 3.2, air: 1.6 }[gait] * a, hop: gait === 'ground' ? 3.8 : 0, beat: gait === 'air' ? 6 / s : 1.4 }; };
   const ways: Build['ways'] = { [home]: way(home) }; if (can('fly')) ways.air = way('air'); if (can('swim')) ways.swim = way('swim'); if (can('walk')) ways.ground = way('ground');
-  return { ...way(home), ways, glides: can('glide'), size: L, stand: stanceOf(g) * s, hold: 0.42 * hyper, cool: 1.5 / hyper, accel: 3.6 * a, radius: 0.16 * L, mass: clamp((s - 0.8) * 0.4, 0, 0.6), rig: rig(L * k + 0.6, L * k * 0.27, -0.1, 62, 0.06) };
+  return { ...way(home), ways, home, glides: can('glide'), size: L, stand: stanceOf(g) * s, hold: 0.42 * hyper, cool: 1.5 / hyper, accel: 3.6 * a, radius: 0.16 * L, mass: clamp((s - 0.8) * 0.4, 0, 0.6), rig: rig(L * k + 0.6, L * k * 0.27, -0.1, 62, 0.06) };
 }
 
 /** What a body needs to know about where it is. */
@@ -75,7 +75,7 @@ export class Beast {
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   mouth(o: Vector3) { this.forward(o); return o.multiplyScalar(this.size * (this.flyer ? 0.2 : 0.40)).add(this.pos); }
   facing(q: Vector3) { this.forward(D); S.copy(q).sub(this.pos); return S.dot(D) / Math.max(0.01, S.length()); }
-  place(x: number, y: number, z: number, yaw: number, e: Place) { this.pos.set(x, this.m.gait === 'ground' ? e.ground(x, z) + this.m.stand : y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = this.vy = this.stretch = this.gallop = this.crouch = this.swoop = this.stun = this.bite = this.biting = this.aloft = this.dash = this.carry = this.stoop = this.pull = this.leaping = this.alert = this.soar = this.wasV = this.wasY = 0; this.lag.set(0, 0, 0); this.lagV.set(0, 0, 0); this.low = this.rising = false; this.o2 = 1; this.changed = 0; this.grounded = true; this.jolt.set(0, 0, 0); this.burst.clear(); this.speed = this.m.gait === 'ground' ? 0 : this.m.walk; this.forward(this.vel).multiplyScalar(this.speed); return this; }
+  place(x: number, y: number, z: number, yaw: number, e: Place) { if (this.m.home) this.take(this.m.home); this.pos.set(x, this.m.gait === 'ground' ? e.ground(x, z) + this.m.stand : y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = this.vy = this.stretch = this.gallop = this.crouch = this.swoop = this.stun = this.bite = this.biting = this.aloft = this.dash = this.carry = this.stoop = this.pull = this.leaping = this.alert = this.soar = this.wasV = this.wasY = 0; this.lag.set(0, 0, 0); this.lagV.set(0, 0, 0); this.low = this.rising = false; this.o2 = 1; this.changed = 0; this.grounded = true; this.jolt.set(0, 0, 0); this.burst.clear(); this.speed = this.m.gait === 'ground' ? 0 : this.m.walk; this.forward(this.vel).multiplyScalar(this.speed); return this; }
 
   get stealth() { return this.crouch > 0.5 && this.leaping <= 0; } get soaring() { return this.soar > 0.5; } get diving() { return this.stoop > 0.5; }
   get reach() { return this.burst.active ? Math.max(this.m.burst, this.m.run) : this.m.run; }
