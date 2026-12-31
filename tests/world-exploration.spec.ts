@@ -46,7 +46,7 @@ test('swimming over the edge of a sea leads out into the open ocean, bound for t
     await api(page, 'travelRegion', from); await step(page, 200); await api(page, 'moveTo', 14 - (from === 'caribbean' ? 118 : 104), -6, -22, Math.PI / 2); const west = await page.evaluate(() => (window as any).__echotide.snapshot().position[0]); expect(west).toBeLessThan(-80);
     await page.keyboard.down('Shift'); /* four seconds of sea without one picture drawn: the current must not turn round whoever is on the way out */ expect(await page.evaluate(() => { const e = (window as any).__echotide; e.step(240); return e.snapshot().position[0]; }), 'still on the way out').toBeLessThan(west - 20);
     await expect.poll(async () => { await step(page, 20); return (await stats(page)).region; }, { timeout: 90_000 }).not.toBe(from); await page.keyboard.up('Shift');
-    const s = await stats(page); expect(s.region).toBe('open-ocean'); expect(s.loadedRegions).toEqual([s.region]); expect(s.voyage.from).toBe(from); expect(s.voyage.way).toBe('W'); await expect(page.locator('#region-banner')).toHaveClass(/on/); console.log(`  west of ${from}: ${s.voyage.water}, bound for ${s.voyage.to}`);
+    const s = await stats(page); expect(s.region).toBe('open-ocean'); expect(s.loadedRegions).toEqual([s.region]); expect(s.voyage.from).toBe(from); expect(s.voyage.way).toBe('W'); /* out in the open sea the heading keeps saying where the lane goes, which takes the banner's place */ await expect(page.locator('#region-pill')).toContainText(s.voyage.water); await expect(page.locator('#heading-hint')).toContainText('Heading to'); console.log(`  west of ${from}: ${s.voyage.water}, bound for ${s.voyage.to}`);
   }
 });
 
