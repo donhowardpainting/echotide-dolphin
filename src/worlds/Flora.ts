@@ -9,7 +9,7 @@ import { wonderDug } from '../wonders/ground';
 import { channelX, edgeX, REEF_C, REEF_R, type Terrain } from './Terrain';
 
 export interface Dome { x: number; y: number; z: number; r: number }
-export interface Arch { pts: Vector3[]; r: number; mid: Vector3; dir: Vector3; done: number }
+export interface Arch { pts: Vector3[]; r: number; mid: Vector3; dir: Vector3; done: number; /** Middle to the furthest of it. */ span?: number }
 
 const M = new Matrix4(), hide = (x: number, z: number) => nearShore(x, z) || dug(x, z) || wonderDug(x, z);
 
@@ -127,5 +127,6 @@ export class Flora {
   private addDome(d: Dome, grid: Map<number, Dome[]>) { for (let i = Math.floor((d.x - d.r) / 6); i <= Math.floor((d.x + d.r) / 6); i++) for (let j = Math.floor((d.z - d.r) / 6); j <= Math.floor((d.z + d.r) / 6); j++) { const k = i * 1000 + j; (grid.get(k) ?? grid.set(k, []).get(k)!).push(d); } }
   /** The coast's boulders share the same climbable-dome physics as the coral, and swap with the country. */
   setShore(domes: Dome[]) { this.shore.clear(); for (const d of domes) this.addDome(d, this.shore); }
+  /** Every lump of coral, and every boulder of this coast. */ get domes() { return { coral: new Set([...this.grid.values()].flat()), rock: new Set([...this.shore.values()].flat()) }; }
   near(x: number, z: number) { const k = Math.floor(x / 6) * 1000 + Math.floor(z / 6); return this.grid.get(k) ?? this.shore.get(k); }
 }

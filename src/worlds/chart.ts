@@ -52,6 +52,7 @@ export function* drawChart(id: RegionId, reef: Reef): Generator<void, Chart> {
     const out = beyond(id, x, z); if (out > 0) mix(VOID, 0.66 + 0.3 * smooth(0, 40, out)); const q = (j * n + i) * 4; px[q] = r; px[q + 1] = e; px[q + 2] = b; px[q + 3] = 255;
   } }
   g.putImageData(img, 0, 0);
+  if (R?.stacks.length) { g.save(); g.fillStyle = `rgb(${crag.map((c) => Math.round(c * 0.8)).join(',')})`; g.strokeStyle = 'rgba(255,250,232,.9)'; g.lineWidth = 0.9; for (const p of R.stacks) { g.beginPath(); g.ellipse((p.x - x0) / m, (p.z - z0) / m, (p.s[0] * 1.05) / m, (p.s[2] * 1.05) / m, -(p.yaw ?? 0), 0, TAU); g.fill(); g.stroke(); } g.restore(); }
   if (R?.ice.length) { g.save(); g.fillStyle = 'rgba(228,243,250,.7)'; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 0.9; for (const p of R.ice) { if (beyond(id, p.x, p.z) > 0) continue; g.beginPath(); g.ellipse((p.x - x0) / m, (p.z - z0) / m, (p.s[0] * 0.95) / m, (p.s[2] * 0.95) / m, -(p.yaw ?? 0), 0, TAU); g.fill(); g.stroke(); } g.restore(); }
   rest(); return { region: id, canvas, x: x0, z: z0, m, edges: edgesOf(id), shallow, deep, step, took };
 }

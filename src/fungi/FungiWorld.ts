@@ -12,6 +12,7 @@ import type { Game } from '../game/Game';
 import { world } from '../core/WorldState';
 import { Doorway, RING } from './Doorway';
 import { HOLLOW, IN_HOLLOW } from './fungi';
+import { Solids } from '../worlds/Solids';
 import { HOLLOW_LIGHT } from './glow';
 import { HollowHUD } from './HollowHUD';
 import { EXIT, GROTTO, HollowScene, LANDING, REACH, ROOF } from './HollowScene';
@@ -22,6 +23,7 @@ export type Verb = 'become' | 'ability' | 'strike' | 'jump' | 'dash' | 'sink' | 
 export interface FungiStats { inside: boolean; species: { id: string; name: string; near: number; far: number; all: number }[]; kinds: number; instances: number; calls: number; triangles: number; fps: number; found: number; total: number; network: { nodes: number; edges: number; pulses: number; running: boolean; reached: number; awake: number; revealed: string[] }; slime: { cups: number; linked: number; flakes: number; cover: number; ticks: number; solved: boolean; gate: boolean; msPerTick: number }; clouds: number; bounces: number; touched: number; puffs: number }
 /** A night sky for the bodies down there to be lit by. */
 const CAVE: Climate = { ...COUNTRIES.bahamas, sky: { ...COUNTRIES.bahamas.sky, zenith: [0.10, 0.09, 0.20], horizon: [0.05, 0.16, 0.15], haze: [0.03, 0.09, 0.09], light: [0.62, 0.72, 0.62], sun: [0.24, 0.93, 0.28], cloud: 0 } };
+/** Nothing in the Hollow but its own walls, which it sees to itself. */ const BARE = new Solids(); BARE.paved = true;
 const HOLD: Ctl = { x: 0, y: 0, boost: false }, V = new Vector3(), GOLD = new Color('#ffd27a'), TEAL = new Color('#7ff3e0'), RAY = new Vector3();
 
 /**
@@ -56,7 +58,7 @@ export class FungiWorld {
 
   // ------------------------------------------------------------ coming and going
   private build() {
-    const g = this.g, s = new HollowScene(g.seed, clamp(g.detail, 0.4, 1)), R = rng(g.seed ^ 9), none = () => {}; this.env = { view: { yaw: 0, pitch: 0 }, t: 0, ter: g.reef.ter, flora: g.reef.flora, rnd: R, surf: () => -90, ground: (x, z) => s.ground(x, z), perches: () => [], splash: none, trick: none, landed: none, thread: none, dashed: (c) => { g.audio.dash(c.form); g.feel('dash', 0.6); }, lift: () => 0, wake: () => 0, moment: none };
+    const g = this.g, s = new HollowScene(g.seed, clamp(g.detail, 0.4, 1)), R = rng(g.seed ^ 9), none = () => {}; this.env = { view: { yaw: 0, pitch: 0 }, t: 0, ter: g.reef.ter, flora: g.reef.flora, rnd: R, surf: () => -90, ground: (x, z) => s.ground(x, z), solids: () => BARE, perches: () => [], splash: none, trick: none, landed: none, thread: none, dashed: (c) => { g.audio.dash(c.form); g.feel('dash', 0.6); }, lift: () => 0, wake: () => 0, moment: none };
     this.chase.floor = (x, z) => s.ground(x, z); this.chase.gap = 0.06; s.web.onReach = (n) => { const i = s.web.nodes.indexOf(n); s.spark(i, n.hidden ? GOLD : TEAL, n.hidden ? 1.8 : 1.1); const d = Math.hypot(n.x - this.now!.pos.x, n.z - this.now!.pos.z); if (d < 9 || n.hidden) this.ring(this.rung++ % 9); s.spores.puff(n.x, n.y + 0.1, n.z, 8, 0.7, n.hidden ? GOLD : TEAL); if (n.hidden && s.wake(n.hidden)) { g.audio.orb(); g.hud.toast('Something has woken', 'The message reached a fungus asleep in the ground'); } };
     s.web.onAll = () => { if (!g.earth.log.has('wood-wide-web')) this.find('wood-wide-web'); }; s.dish.sim.onLink = (f) => { this.ring(f.cup ? 4 + s.dish.sim.linked : 2); if (f.cup) { s.spores.puff(s.dish.x + f.x * 1.5, s.dish.y + 0.1, s.dish.z + f.y * 1.5, 14, 0.8, GOLD); g.feel('trick', 0.5); } };
     s.dish.sim.onSolve = () => { s.unlock(); s.spores.puff(s.dish.x, s.dish.y + 0.2, s.dish.z, 60, 1.7, GOLD); s.spores.puff(GROTTO.x, s.ground(GROTTO.x, GROTTO.z) + 0.6, GROTTO.z, 40, 1.3, GOLD); g.audio.fanfare(1); if (!this.find('slime-mold')) g.hud.toast('Every cup joined', 'Another short, strong network'); }; return s;
