@@ -38,6 +38,7 @@ export const G = {
   /** Feet pressing grass aside: xyz, radius. */ uTread: { value: new Vector4(0, -999, 0, 1) }, /** 0 golden hour .. 1 dusk. */ uDusk: { value: 0 },
   /** What the other scales are doing to this world, all 0..1 (see WorldState): [bio, night, abyss, storm], [ember, ice, tropic, aurora], [moon, quake, flash, -]. */ uWild: { value: [new Vector4(), new Vector4(), new Vector4()] },
   /** A sound in the dark: origin and radius (-1 = off), and how bright what it has touched still is. */ uSonar: { value: new Vector4(0, 0, 0, -1) }, uSonarK: { value: 0 }, /** Height of the swell as a multiple of an ordinary day, and how sharp its crests are. */ uSwell: { value: new Vector4(1, 1, 0, 0) },
+  /** How rich the picture is: x = 0 plain (phones), 1 full, 2 everything; y = how much things may sway (little, for anybody who asked for less motion). */ uFx: { value: new Vector4(0, 1, 0, 0) },
   /** Seabed and island height in metres; lets the water know where the shore is. */
   uHeight: { value: null as Texture | null },
   /** Whichever living world last wrote its light, ground and shadows here. */ host: null as object | null,

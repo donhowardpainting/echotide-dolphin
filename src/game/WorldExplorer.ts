@@ -6,6 +6,7 @@ import { HOLLOW } from '../fungi/fungi';
 import { LOCAL } from '../worlds/Reef';
 import { G, setClimate, turnSun } from '../core/globals';
 import { clamp, damp, lerp, rng, smooth, wrapPi } from '../core/math';
+import { still } from '../core/motion';
 import { bearing, CENTRE, HOME_REGION, REGION_IDS, REGIONS, RegionStreamer, WorldSave, type Compass, type Quality, type RegionId } from '../core/regions';
 import { settings } from '../core/Settings';
 import { world } from '../core/WorldState';
@@ -23,10 +24,10 @@ import type { Solid, Touch } from '../worlds/Solids';
 import { Crossing, RISE } from './Crossing';
 import type { Game } from './Game';
 
-/** What each setting asks for: most pixels per point, share of the scenery, and how far it is drawn. Auto walks down STEPS. */
-interface Detail { cap: number; density: number; reach: number }
+/** What each setting asks for: most pixels per point, share of the scenery, how far it is drawn, and how rich the light is (0 plain, 1 full, 2 everything). Auto walks down STEPS. */
+interface Detail { cap: number; density: number; reach: number; fx: number }
 const INTO: Touch = { d: 0, n: new Vector3(), solid: null as unknown as Solid };
-const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1 }, { cap: 1.25, density: 0.62, reach: 0.9 }, { cap: 1, density: 0.42, reach: 0.75 }, { cap: 0.85, density: 0.28, reach: 0.62 }], FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: STEPS[0], medium: STEPS[1], low: STEPS[3] };
+const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1, fx: 2 }, { cap: 1.25, density: 0.62, reach: 0.9, fx: 1 }, { cap: 1, density: 0.42, reach: 0.75, fx: 0 }, { cap: 0.85, density: 0.28, reach: 0.62, fx: 0 }], FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: STEPS[0], medium: STEPS[1], low: STEPS[3] };
 /** How far from an edge the sea beyond it is begun on, metres. */ const AHEAD = 58;
 /** The living-light sheen a body can wear, by its number in the skins. */ const GLOW = 3;
 /** Metres past the edge before it counts as crossed, and seconds after a crossing before there can be another. */ const PAST = 6, COOL = 3; /** How long the way ahead has to have been on the screen before it is taken, seconds. */ const TOLD = 0.7; /** Seconds without a hand on anything after which nobody is steering, and after which the body picks its own way. */ const LET_GO = 0.6, ROAM = 5;
@@ -224,9 +225,12 @@ export class WorldExplorer {
   private auto = 0; private get detail() { return this.save.quality === 'auto' ? STEPS[this.auto] : FIXED[this.save.quality]; } /** Most pixels to a point. */ get cap() { return this.detail.cap; }
   private get note() { return this.save.quality === 'auto' ? (this.auto ? `Eased down to keep ${Math.round(this.g.fps)} fps smooth` : 'Adjusts itself to stay smooth') : ''; }
   setQuality(q: Quality) { this.save.quality = q; this.save.write(); this.auto = this.slow = this.fine = this.rises = 0; this.apply(); this.g.resize(); this.map.state(this.here, q, this.note); return q; }
-  private apply() { const d = this.detail; this.seas.scene?.tune(d.density, d.reach); this.wonders.tune(d.density, d.reach); this.g.dirty = 3; }
+  /** A phone on Auto begins with the plain light it has always had, and is given the rest only after it has kept up its pace for a while; if that proves too much, it is not tried again. Asked for by name, it gets it. */
+  private gift = 0; private get rich() { const T = this.g.tier, most = T === 'high' ? 2 : T === 'medium' || T === 'mobile' ? 1 : 0, d = this.detail.fx; return Math.min(most, T === 'mobile' && this.save.quality === 'auto' ? (this.gift === 1 ? d : 0) : d); }
+  private apply() { const d = this.detail; G.uFx.value.x = this.rich; G.uFx.value.y = still() ? 0.15 : 1; this.seas.scene?.tune(d.density, d.reach); this.wonders.tune(d.density, d.reach); this.g.dirty = 3; }
   private pace(dt: number) {
     this.dt += dt; const g = this.g; if (this.save.quality !== 'auto' || g.review || g.sheet || g.busy || this.crossing.active || this.crossing.busy || document.hidden || g.frames < 90 || dt > 0.24) return; const f = g.fps; this.slow = f < SLOW ? this.slow + dt : Math.max(0, this.slow - dt); this.fine = f > FINE ? this.fine + dt : 0;
+    if (g.tier === 'mobile') { if (this.gift === 0 && this.auto === 0 && this.fine > 15) { this.gift = 1; this.fine = 0; this.apply(); return; } if (this.gift === 1 && this.slow > 1.5) { this.gift = 2; this.slow = this.fine = 0; this.apply(); return; } }
     if (this.slow > 2.5 && this.auto < STEPS.length - 1) { this.auto++; this.slow = this.fine = 0; this.apply(); g.resize(); } else if (this.fine > 20 && this.auto > 0 && this.rises < 2) { this.auto--; this.rises++; this.fine = 0; this.apply(); g.resize(); }
   }
 
