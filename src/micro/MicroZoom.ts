@@ -71,7 +71,7 @@ export class MicroZoom {
 
   // ------------------------------------------------------------ time
   frame(real: number) {
-    const g = this.g, s = this.scene; if (!s) return; const begun = performance.now(), dt = Math.min(real, 0.1), quick = this.slow.matches; if (!g.sheet) this.held(dt); if (this.w !== innerWidth || this.h !== innerHeight) { this.w = innerWidth; this.h = innerHeight; this.stale = true; if (s.quality !== this.quality) { this.rebuild(); return; } }
+    const g = this.g, s = this.scene; if (!s) return; const begun = performance.now(), dt = Math.min(real, 0.25), quick = this.slow.matches; if (!g.sheet) this.held(dt); if (this.w !== innerWidth || this.h !== innerHeight) { this.w = innerWidth; this.h = innerHeight; this.stale = true; if (s.quality !== this.quality) { this.rebuild(); return; } }
     this.p = clamp(this.p + (this.phase === 'out' ? -1 : 1) * (quick ? 1 : dt / DOOR), 0, 1); if (this.phase === 'in' && this.p >= 1) this.phase = 'on'; if (this.phase === 'out' && this.p <= 0) { this.quit(); return; }
     this.t = Math.abs(this.goal - this.t) < 0.002 ? this.goal : damp(this.t, this.goal, quick ? 14 : 4.2, dt); this.idle += dt; if (this.idle > 0.02) { s.yaw += this.spinX * dt * 2; s.pitch += this.spinY * dt * 2; this.spinX = damp(this.spinX, 0, 5, dt); this.spinY = damp(this.spinY, 0, 5, dt); } if (this.idle > 2.5 && !quick) s.yaw += dt * 0.07 * smooth(2.5, 5, this.idle);
     s.fit(this.hud.frame); s.step(this.t, dt); this.draw(); if (this.warm.n++ % 3 === 2) s.prepare(this.t, this.goal, g.post.rtA); if (!g.sheet) this.notice(dt);
