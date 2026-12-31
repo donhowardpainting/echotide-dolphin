@@ -63,3 +63,9 @@
   .lab-stats { grid-template-columns: 1fr 1fr; gap: 3px 12px; padding: 6px 10px; } .lab-bar { font-size: 12px; gap: 2px 6px; } .lab-bar i { height: 4px; } .lab-drop { padding: 6px; display: grid; grid-template-columns: 1fr 140px; gap: 6px; } .lab-where { gap: 4px; } .lab-where button { min-height: 42px; font-size: 10.5px; padding: 4px; } .lab-where b { display: block; top: 2px; right: 4px; font-size: 10.5px; } .lab-go { height: 40px; margin: 0; font-size: 13.5px; gap: 5px; } .lab-go svg { width: 16px; height: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .lab.on { animation: none; } .lab-bar u, .lab-pick { transition: none; } }
+/* The smallest phones: the choices get the room. A lower stage, places one line shorter, and the list fades out where it goes on, so half a button reads as "there is more". */
+@media (max-width: 380px) and (min-height: 481px) and (max-height: 700px) {
+  .lab { grid-template-rows: auto minmax(112px, 19vh) auto auto minmax(0, 1fr) auto; } .lab-stage p { font-size: 16px; } .lab-tabs button { height: 34px; } .lab-stats { padding-block: 5px; }
+  .lab-where { gap: 6px; } .lab-where button { min-height: 44px; padding: 4px 5px; font-size: 11px; line-height: 1.08; } .lab-where b { top: 3px; right: 5px; font-size: 11px; }
+  .lab-scroll { padding-bottom: 16px; -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent); mask-image: linear-gradient(#000 calc(100% - 20px), transparent); } .lab-opts { padding: 8px 10px; gap: 11px; } .lab h3 { margin-bottom: 6px; }
+}
