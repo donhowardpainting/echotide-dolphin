@@ -67,9 +67,9 @@ You open mid-swim as a dolphin over a sunlit coral reef, with the light dancing 
 </td>
 <td valign="top">
 
-![Glowing jellyfish in the midnight zone](docs/media/lanterns.webp)
+![A tadpole growing into a frog](docs/media/metamorphosis.webp)
 
-**Lanterns of the deep.** Drift through the midnight zone among glowing jellyfish, where the dark is full of small lights.
+**Grow up.** Watch a tadpole shimmer inside its bubble of light and hop out as a frog. Four lives can be started young: frog, butterfly, sea turtle and blue crab.
 
 </td>
 </tr>
