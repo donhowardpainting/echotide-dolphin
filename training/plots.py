@@ -1,4 +1,4 @@
-"""The two pictures the Colab notebook saves: how training went, and how fast the game runs."""
+"""The pictures the Colab notebook saves: how training went, how each matchup came out, and how fast the game runs."""
 from __future__ import annotations
 
 import json
@@ -12,11 +12,20 @@ import matplotlib.pyplot as plt  # noqa: E402
 INK, SOFT, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 BLUE, ORANGE = "#257de0", "#f47230"
 RAMP = ("#84b9f3", "#257de0", "#0f4a96")
-TITLES = {"orca_pod": "Orca pod", "predator_prey": "Predator and prey", "fish_schooling": "Fish school"}
-RATE = {"orca_pod": ("captured", "Hunts won"), "predator_prey": ("captured", "Hunts with a catch"), "fish_schooling": ("survived", "Fish surviving")}
+TITLES = {"orca_pod": "Orca pod", "predator_prey": "Predator and prey", "fish_schooling": "Fish school",
+          "raptor_dive": "Seabird and Pteranodon dive", "raptor_pack": "Raptor pack", "shark_hunt": "Shark hunt", "sea_lion_hunt": "Sea lion hunt", "reef_stealth": "Octopus and crab"}
+RATE = {"orca_pod": ("captured", "Hunts won"), "predator_prey": ("captured", "Hunts with a catch"), "fish_schooling": ("survived", "Fish surviving"),
+        "raptor_dive": ("captured", "Fish carried off"), "raptor_pack": ("captured", "Hunts won"), "shark_hunt": ("captured", "Hunts with a catch"),
+        "sea_lion_hunt": ("captured", "Hunts with two catches"), "reef_stealth": ("captured", "Well fed")}
+# Those with something to be afraid of get a second line for how many live through it.
+RISKY = ("raptor_pack", "sea_lion_hunt", "reef_stealth")
 # (key in the eval file, label): which outcome each learned side is trying for
 EVAL = {"orca_pod": [("team", "captured", "Hunts won")], "predator_prey": [("hunter", "captured", "Hunter: catches"), ("prey", "survived", "Prey: survival")],
-        "fish_schooling": [("team", "survived", "Fish surviving")]}
+        "fish_schooling": [("team", "survived", "Fish surviving")],
+        "raptor_dive": [("team", "grabbed", "Grabbed a fish"), ("team", "captured", "Carried it off")],
+        "raptor_pack": [("team", "captured", "Hunts won"), ("team", "survived", "Raptors surviving")], "shark_hunt": [("team", "captured", "Hunts with a catch")],
+        "sea_lion_hunt": [("team", "captured", "Two catches"), ("team", "survived", "Sea lions surviving")],
+        "reef_stealth": [("team", "octopus_fed", "Octopus\nfed"), ("team", "octopus_survived", "Octopus\nsurviving"), ("team", "crab_fed", "Crab\nfed"), ("team", "crab_survived", "Crab\nsurviving")]}
 
 
 def _dress(ax, title: str) -> None:
@@ -61,7 +70,10 @@ def plot_training(checkpoint_dir: str | Path, out: str | Path) -> Path:
             a.legend(frameon=False, fontsize=8, labelcolor=SOFT)
         key, what = RATE[n]
         _dress(b, f"{TITLES[n]}: {what.lower()}")
-        _line(b, rows, key, BLUE)
+        _line(b, rows, key, BLUE, what if n in RISKY else None)
+        if n in RISKY:
+            _line(b, rows, "survived", ORANGE, "Surviving")
+            b.legend(frameon=False, fontsize=8, labelcolor=SOFT)
         b.set_ylim(0, 1.02)
         b.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1, decimals=0))
         for ax in (a, b):
@@ -84,6 +96,36 @@ def plot_training(checkpoint_dir: str | Path, out: str | Path) -> Path:
         c.set_ylim(0, 1.3)
         c.set_yticks([0, 0.5, 1], ["0%", "50%", "100%"])
     fig.tight_layout(h_pad=2.5, w_pad=2.5)
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return out
+
+
+def plot_matchups(checkpoint_dir: str | Path, out: str | Path) -> Path:
+    """The newer policies, expert against each kind of prey or danger: an average can hide one that was never learned."""
+    folder = Path(checkpoint_dir)
+    rows = []
+    for n in list(TITLES)[3:]:
+        ev = folder / f"{n}_eval.json"
+        if ev.exists():
+            got = json.loads(ev.read_text())["team@0.95"]
+            rows += [(f"{TITLES[n]}: {k.split('/')[1].replace('_', ' ')}", v or 0) for k, v in got.items() if k.startswith("captured/")]
+    if not rows:
+        raise FileNotFoundError(f"no evaluation of a newer policy in {folder}: train one first")
+    fig, ax = plt.subplots(figsize=(9, 0.8 + 0.34 * len(rows)), facecolor="white")
+    _dress(ax, "Success at skill 0.95, by matchup")
+    at = range(len(rows))
+    ax.barh(at, [v for _, v in rows], 0.6, color=BLUE)
+    for i, (_, v) in enumerate(rows):
+        ax.text(v + 0.01, i, f"{v:.0%}", va="center", fontsize=8, color=INK)
+    ax.set_yticks(at, [k for k, _ in rows])
+    ax.invert_yaxis()
+    ax.grid(False)
+    ax.set_xlim(0, 1.1)
+    ax.set_xticks([0, 0.5, 1], ["0%", "50%", "100%"])
+    fig.tight_layout()
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=150)

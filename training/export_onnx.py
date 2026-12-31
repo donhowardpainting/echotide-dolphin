@@ -20,8 +20,9 @@ import torch
 from onnx import TensorProto, helper, numpy_helper
 
 from envs import SCENARIOS
+from next_physics import NOTES
 from physics_config import ACTION_DIM, CONTRACT_VERSION, CONVENTIONS, OBS_DIM
-from ppo import ActorMLP, load_checkpoint
+from ppo import ALL_SCENARIOS, INDEPENDENT, NEXT_SCENARIOS, ActorMLP, load_checkpoint
 
 MAX_BYTES = 200_000
 OPSET, IR_VERSION = 17, 8
@@ -31,6 +32,11 @@ ABOUT = {
     "orca_pod": "Orca pod cooperative hunting: 4-12 orcas against a seal, a tuna school or a whale calf",
     "predator_prey": "Chase and escape for both sides: shark/fish, seabird/fish, fish/insect. obs[7] picks the side",
     "fish_schooling": "Fish schooling with predator evasion",
+    "raptor_dive": "Seabirds and Pteranodon circle, dive on fish near the surface and climb away with them",
+    "raptor_pack": "A pack of 3-6 Raptors surrounds and brings down a hadrosaur, and gives way to a T-Rex",
+    "shark_hunt": "A shark intercepts fish, turtles, squid and sea lions",
+    "sea_lion_hunt": "Sea lions chase fish and squid, come up for air and keep clear of a shark",
+    "reef_stealth": "Octopus and crab find food on the reef and hide from what eats them. obs[7] picks which",
 }
 
 
@@ -114,9 +120,10 @@ def export_policy(scenario: str, checkpoint_dir: str | Path, export_dir: str | P
     evals = Path(checkpoint_dir) / f"{scenario}_eval.json"
     return {
         "file": path.name, "description": ABOUT[scenario], "sizeBytes": checks["sizeBytes"], "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        "algorithm": "PPO" if scenario == "predator_prey" else "MAPPO", "trainSteps": ck["steps"], "updates": ck["updates"],
+        "algorithm": "PPO" if scenario in INDEPENDENT else "MAPPO", "trainSteps": ck["steps"], "updates": ck["updates"],
         "trainedOn": "colab-gpu" if cfg["device"].startswith("cuda") and not cfg["smoke"] else "cpu-smoke",
         "placeholder": bool(cfg["smoke"]), "eval": json.loads(evals.read_text()) if evals.exists() else None, "checks": checks,
+        **({"integration": NOTES[scenario]} if scenario in NOTES else {}),
     }
 
 
@@ -129,7 +136,7 @@ def write_manifest(export_dir: str | Path, fresh: dict[str, dict]) -> dict:
         if old.get("version") == CONTRACT_VERSION:
             policies = {k: v for k, v in old["policies"].items() if (Path(export_dir) / v["file"]).exists()}
     policies.update({k: {x: y for x, y in v.items() if x != "checks"} for k, v in fresh.items()})
-    policies = {k: policies[k] for k in SCENARIOS if k in policies}
+    policies = {k: policies[k] for k in ALL_SCENARIOS if k in policies}
     manifest = {
         "version": CONTRACT_VERSION, "obsDim": OBS_DIM, "actionDim": ACTION_DIM,
         "trainedOn": "colab-gpu" if all(p["trainedOn"] == "colab-gpu" for p in policies.values()) else "cpu-smoke",   # as good as its weakest member
@@ -143,19 +150,29 @@ def write_manifest(export_dir: str | Path, fresh: dict[str, dict]) -> dict:
 
 
 def export_all(scenarios, checkpoint_dir, export_dir) -> dict:
-    fresh = {}
+    """Each stands alone: one that fails is reported at the end, after all the others are written and listed."""
+    fresh, failed = {}, {}
     for s in scenarios:
-        fresh[s] = export_policy(s, checkpoint_dir, export_dir)
+        try:
+            fresh[s] = export_policy(s, checkpoint_dir, export_dir)
+        except Exception as e:
+            failed[s] = e
+            print(f"[export] {s} FAILED: {e}", flush=True)
+            continue
         c = fresh[s]["checks"]
         print(f"[export] {s}.onnx  {c['sizeBytes']:,} bytes  max |torch - onnx| {c['maxAbsDiff']:.1e}  median latency "
               + "  ".join(f"batch {b}: {u} us" for b, u in c["latencyUs"].items()), flush=True)
-    return write_manifest(export_dir, fresh)
+    manifest = write_manifest(export_dir, fresh) if fresh else {}
+    if failed:
+        raise RuntimeError("not exported: " + "; ".join(f"{k}: {e}" for k, e in failed.items())) from next(iter(failed.values()))
+    return manifest
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--scenario", default="all", choices=("all", *SCENARIOS))
+    ap.add_argument("--scenario", default="all", choices=("all", "next", *SCENARIOS, *NEXT_SCENARIOS), help="all: the first three; next: the five newer ones")
     ap.add_argument("--checkpoint-dir", required=True)
-    ap.add_argument("--export-dir", default="public/ai/policies")
+    ap.add_argument("--export-dir", help="default: public/ai/policies; for the newer ones, next_policies inside the checkpoint folder, as the game does not use them yet")
     a = ap.parse_args()
-    export_all(SCENARIOS if a.scenario == "all" else (a.scenario,), a.checkpoint_dir, a.export_dir)
+    names = {"all": SCENARIOS, "next": NEXT_SCENARIOS}.get(a.scenario, (a.scenario,))
+    export_all(names, a.checkpoint_dir, a.export_dir or (Path(a.checkpoint_dir) / "next_policies" if names[0] in NEXT_SCENARIOS else "public/ai/policies"))
