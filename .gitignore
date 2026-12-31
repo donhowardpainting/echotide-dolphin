@@ -5,3 +5,5 @@ playwright-report
 shots
 .vercel
 *.log
+.wrangler
+.dev.vars

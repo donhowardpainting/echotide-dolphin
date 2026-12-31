@@ -7,6 +7,8 @@ import { SaveManager } from '../save/SaveManager';
 import { RunSummary } from '../survival/RunSummary';
 import { Survival } from '../survival/Survival';
 import { SurvivalHud } from '../survival/SurvivalHud';
+import { AccountClient } from '../net/AccountClient';
+import { AccountModal } from '../ui/AccountModal';
 import { SaveModal } from '../ui/SaveModal';
 import type { Game } from './Game';
 
@@ -16,14 +18,14 @@ const V = new Vector3();
 
 /** Survival mode and the saves, joined to the rest of the game: what is drawn, what opens when, and what each button leads to. */
 export class Life {
-  readonly survival: Survival; readonly saves: SaveManager; readonly hud: SurvivalHud; readonly summary: RunSummary; readonly modal: SaveModal;
+  readonly survival: Survival; readonly saves: SaveManager; readonly hud: SurvivalHud; readonly summary: RunSummary; readonly modal: SaveModal; readonly account: AccountClient; readonly signIn: AccountModal;
   constructor(private readonly g: Game) {
-    const root = g.hud.root, S = (this.survival = new Survival(g)), wake = () => g.input.onGesture(); this.saves = new SaveManager(g); this.hud = new SurvivalHud(root); this.summary = new RunSummary(root); this.modal = new SaveModal(root, this.saves); this.summary.onGesture = this.modal.onGesture = wake; this.hud.onMode = () => { wake(); g.openHub(); };
-    const sheet = (on: boolean) => { g.sheeted(); if (!on) g.focus(); }; this.summary.onToggle = this.modal.onToggle = sheet; S.onHit = () => this.hud.hit(); S.onDeath = () => { g.audio.rumble(0.8); g.hud.clearToast(); g.hud.clearTrick(); g.dirty = 3; };
+    const root = g.hud.root, S = (this.survival = new Survival(g)), wake = () => g.input.onGesture(); this.saves = new SaveManager(g); this.account = new AccountClient(this.saves); this.hud = new SurvivalHud(root); this.summary = new RunSummary(root); this.modal = new SaveModal(root, this.saves, this.account); this.signIn = new AccountModal(root, this.account); this.signIn.onGesture = this.summary.onGesture = this.modal.onGesture = wake; this.hud.onMode = () => { wake(); g.openHub(); };
+    const sheet = (on: boolean) => { g.sheeted(); if (!on) g.focus(); }; this.signIn.onToggle = this.summary.onToggle = this.modal.onToggle = sheet; S.onHit = () => this.hud.hit(); S.onDeath = () => { g.audio.rumble(0.8); g.hud.clearToast(); g.hud.clearTrick(); g.dirty = 3; };
     this.summary.onPick = (k) => { if (k === 'load') { this.summary.toggle(false); this.modal.toggle(true); } else if (k === 'again') this.again(); else { this.summary.toggle(false); settings.set({ gameMode: 'explore' }); this.safe(); } }; this.saves.onLoad = () => this.summary.toggle(false);
     let was = settings.gameMode; settings.onChange(() => { const m = settings.gameMode; if (m === was) return; was = m; this.summary.toggle(false); if (!g.staging) g.hud.toast(m === 'survival' ? 'Survival' : 'Explore', m === 'survival' ? 'Eat, hide and escape. You have a few seconds before anything notices you' : 'Nothing hunts you here. Take your time'); });
   }
-  get open() { return this.summary.open || this.modal.open; } get sheet() { return this.modal.open ? this.modal.el : this.summary.open ? this.summary.el : null; }
+  get open() { return this.summary.open || this.modal.open || this.signIn.open; } get sheet() { return this.signIn.open ? this.signIn.el : this.modal.open ? this.modal.el : this.summary.open ? this.summary.el : null; }
   /** Another life, in the same body, from a good place to begin. */
   again() { this.summary.toggle(false); this.survival.begin(); this.safe(); this.g.hud.toast('A new life', 'You have a few seconds before anything notices you'); }
   /** Back to where this animal belongs, out of reach of whatever had it. */

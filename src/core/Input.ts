@@ -14,6 +14,9 @@ export const boostOf = (c: Ctl) => (c.boost ? c.thrust ?? 1 : 0);
 /** What the body moves through, which decides what a held A or B means on a controller. */
 export type Medium = 'swim' | 'walk' | 'air' | 'cosmos';
 
+/** Words are being typed there, so no key means anything to the game. */
+export const typing = (t: EventTarget | null) => (t instanceof HTMLInputElement && t.type !== 'range') || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable);
+
 const DEAD = 0.08, RADIUS = 52, /** Radians of view per pixel dragged. */ TURN = { mouse: 0.0042, touch: 0.0072 }; /** Seconds a captured mouse can rest before the body levels out. */ const REST = 1.4;
 /** Round dead zone, then a soft curve: fine aim near the centre, full authority at the rim. */
 function shape(dx: number, dy: number): [number, number] { const l = Math.hypot(dx, dy); if (l < DEAD) return [0, 0]; const k = Math.pow(Math.min(1, (l - DEAD) / (1 - DEAD) * 1.06), 1.2) / l; return [dx * k, -dy * k]; }
@@ -94,7 +97,7 @@ export class Input {
   private action(code: string) { const a = settings.action(code); return settings.simple || (a !== 'rise' && a !== 'dive' && a !== 'ability') ? a : undefined; }
   private on(...a: ActionId[]) { for (const k of this.keys) { const is = this.action(k); if (is && a.includes(is)) return 1; } return 0; }
   private key(e: KeyboardEvent) {
-    if (e.metaKey || e.altKey) return; const c = e.code, t = e.target, a = this.action(c); if (t instanceof HTMLInputElement && t.type !== 'range') { if (c === 'Escape') this.onEscape(); return; }
+    if (e.metaKey || e.altKey) return; const c = e.code, t = e.target, a = this.action(c); if (typing(t)) { if (c === 'Escape') this.onEscape(); return; }
     /* Ctrl is a dive as well, so steering goes on working under it; everything else with Ctrl is the browser's. */ if (e.ctrlKey && !(settings.simple && a && MOVES.includes(a) && !this.blocked())) return;
     this.onGesture(); if (this.onMenuKey(c, e.shiftKey)) { e.preventDefault(); return; }
     if (this.blocked()) { if (a === 'menu') { if (!e.repeat) this.onEscape(); } else if (c === 'KeyL' && !e.repeat) this.onLab(); else if (this.onSheetKey(c)) e.preventDefault(); return; }
