@@ -1,20 +1,14 @@
 import { Vector3, type Vector4 } from 'three';
 import { presence, BIOMES } from '../core/biomes';
 import { clamp, damp, lerp, smooth } from '../core/math';
+import { COLOURS, PATTERNS, type CamoPattern } from '../core/camoPalette';
+import { CUSTOM } from '../core/forms';
 import type { Creature } from '../creatures/Creature';
 import type { Game } from '../game/Game';
 
-export type CamoPattern = 'solid' | 'mottled' | 'striped' | 'disruptive' | 'bioluminescent';
+export { COLOURS, PATTERNS, type CamoPattern };
 export type Substrate = 'sand' | 'coral' | 'kelp' | 'rock' | 'open';
 type RGB = [number, number, number];
-export const PATTERNS: readonly [CamoPattern, string][] = [['solid', 'Solid'], ['mottled', 'Mottled'], ['striped', 'Striped'], ['disruptive', 'Disruptive'], ['bioluminescent', 'Bio flash']];
-/** Colours to choose from by hand: a name, how it looks on the button, and the pair of skins it stands for. */
-export const COLOURS: readonly { id: string; name: string; chip: string; a: RGB; b: RGB }[] = [
-  { id: 'sand', name: 'Sand', chip: '#D9BE8C', a: [0.66, 0.52, 0.32], b: [0.40, 0.29, 0.17] }, { id: 'coral', name: 'Coral', chip: '#E0796B', a: [0.60, 0.20, 0.17], b: [0.78, 0.50, 0.30] },
-  { id: 'kelp', name: 'Kelp', chip: '#7C8A3A', a: [0.20, 0.23, 0.06], b: [0.40, 0.33, 0.08] }, { id: 'rock', name: 'Dark rock', chip: '#6B655C', a: [0.20, 0.18, 0.15], b: [0.36, 0.30, 0.25] },
-  { id: 'blue', name: 'Open water', chip: '#3E9FC0', a: [0.05, 0.28, 0.42], b: [0.12, 0.46, 0.58] }, { id: 'violet', name: 'Violet', chip: '#8B62D6', a: [0.24, 0.10, 0.46], b: [0.55, 0.26, 0.62] },
-  { id: 'ember', name: 'Ember red', chip: '#C23A2B', a: [0.46, 0.05, 0.03], b: [0.72, 0.24, 0.08] }, { id: 'pearl', name: 'Pearl', chip: '#EDE8DD', a: [0.78, 0.74, 0.68], b: [0.52, 0.50, 0.50] },
-];
 /** What each ground asks for: a pattern, how rough the skin should stand, and how well the other patterns would do there. */
 const GROUND: Record<Substrate, { name: string; pattern: CamoPattern; rough: number; suits: Partial<Record<CamoPattern, number>> }> = {
   sand:  { name: 'Sand', pattern: 'mottled', rough: 0.22, suits: { mottled: 1, solid: 0.8, disruptive: 0.6, striped: 0.35 } }, coral: { name: 'Coral', pattern: 'disruptive', rough: 1, suits: { disruptive: 1, mottled: 0.85, striped: 0.5, solid: 0.3 } },
@@ -78,6 +72,6 @@ export class OctopusCamo {
   }
   reset() { this.on = false; this.auto = true; this.match = 0; for (const c of [...this.old, ...(this.who ? [this.who] : [])]) { c.match = 0; c.dressed = false; for (const v of c.skin.camo) v.w = 0; } this.old.clear(); this.who = null; }
   /** 0..1 for whoever the player is: painted skin, a body gone still on the reef, a crab under the sand, or a cloak. */
-  get factor() { const g = this.g, m = g.me; if (!('hush' in m)) return g.sandbox.combat.hidden ? 0.85 : 0; const b = m as Creature; return clamp(Math.max(b.form === 'octopus' ? this.match : 0, b.dressed ? 0 : b.hush * 0.8, b.buried * 0.9, g.sandbox.combat.veiled ? 0.85 : 0), 0, 1); }
+  get factor() { const g = this.g, m = g.me; if (!('hush' in m)) return Math.max(g.sandbox.combat.hidden ? 0.85 : 0, m.form === 'custom' && CUSTOM.camo ? 0.8 * (1 - clamp(m.speed / Math.max(1, m.m.walk * 1.3), 0, 1)) : 0); const b = m as Creature; return clamp(Math.max(b.form === 'octopus' ? this.match : 0, b.dressed ? 0 : b.hush * 0.8, b.buried * 0.9, g.sandbox.combat.veiled ? 0.85 : 0), 0, 1); }
   get state(): CamoState | null { const b = this.body; if (!b) return null; const K = b.skin.camo; return { active: this.on, auto: this.on && this.auto, substrate: this.ground.kind, ground: GROUND[this.ground.kind].name, color: this.colour, color1: hex(this.a), color2: hex(this.b), pattern: this.pattern, papillae: this.rough, bumpy: this.rough > 0.5, shown: { color: [K[0].x, K[0].y, K[0].z], color2: [K[1].x, K[1].y, K[1].z], papillae: K[1].w, mix: K[0].w }, match: this.match, camouflageMatch: this.match }; }
 }

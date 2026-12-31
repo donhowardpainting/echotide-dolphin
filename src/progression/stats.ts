@@ -19,7 +19,7 @@ export const growth = (level: number) => (1 + PER_LEVEL * cleanLevel(level)) / (
 export const levelCost = (level: number) => 15 + 3 * level;
 
 const S = (power: number, attack: number, defense: number, speed: number, stealth: number, health: number, edge: Edge, name: string, does: string): Species => ({ power, attack, defense, speed, stealth, health, signature: { name, does, edge } });
-const ROWS: Record<FormId | 'tuna' | 'lioness' | 'hyena', Species> = {
+export const ROWS: Record<FormId | 'tuna' | 'lioness' | 'hyena', Species> = {
   shark: S(10, 10, 7, 8, 5, 9, 'bite', 'Bite & Blood-Sense', 'Counter-strikes and bites hit harder'), orca: S(12, 11, 9, 8, 4, 12, 'bite', 'Pod Tactics', 'The pod taught you where to hit'),
   octopus: S(5, 4, 3, 4, 10, 4, 'hide', 'Camo, Ink & Escape', 'Hiding fools hunters more often'), tuna: S(4, 3, 3, 10, 4, 4, 'stamina', 'Speed & Stamina', 'Boosting costs less breath'), sardine: S(4, 1, 2, 9, 5, 2, 'stamina', 'Speed & Stamina', 'Boosting costs less breath'),
   bird: S(5, 6, 3, 9, 5, 4, 'bite', 'Dive Strike', 'A stoop from above hits harder'), butterfly: S(2, 1, 1, 7, 8, 1, 'escape', 'Evasion', 'Strikes miss you more when you dash'), dragonfly: S(3, 3, 1, 10, 6, 1, 'escape', 'Evasion', 'Strikes miss you more when you dash'),

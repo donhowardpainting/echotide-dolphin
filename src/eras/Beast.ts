@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { Rig } from '../core/ChaseCamera';
-import type { EraForm, EraWorldId } from '../core/forms';
-import type { Profile, Genome } from '../core/genome';
+import { CUSTOM, type EraForm, type EraWorldId } from '../core/forms';
+import type { Mode, Profile, Genome } from '../core/genome';
 import { Helm, STEEP } from '../core/Helm';
 import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
@@ -10,13 +10,15 @@ import type { Verb } from '../creatures/Feel';
 import type { AIState } from '../creatures/Mind';
 import { modelOf, type Model, type ModelId } from './beasts';
 import { beastSkin, type BeastSkin } from './beastSkin';
-import { STANCE } from './chimera';
+import { stanceOf } from './chimera';
 
 export type Wild = 'lioness' | 'gazelle' | 'hyena' | 'hadrosaur' | 'triceratops' | 'xiphactinus';
 export type Species = EraForm | Wild | 'custom';
 export type Gait = 'ground' | 'air' | 'swim';
 /** How a kind of body moves. Speeds are m/s; `stand` is hip height; `hop` is the launch speed of a pounce. */
-export interface Build { gait: Gait; size: number; stand: number; walk: number; run: number; burst: number; hold: number; cool: number; accel: number; turn: number; radius: number; mass: number; hop: number; beat: number; rig: Rig }
+export interface Build { gait: Gait; size: number; stand: number; walk: number; run: number; burst: number; hold: number; cool: number; accel: number; turn: number; radius: number; mass: number; hop: number; beat: number; rig: Rig; /** Other ways it can go, for a body from the Lab that has more than one. */ ways?: Partial<Record<Gait, Way>>; glides?: boolean }
+/** The part of a build that changes with what the body is moving through. */
+export type Way = Pick<Build, 'gait' | 'walk' | 'run' | 'burst' | 'turn' | 'hop' | 'beat'>;
 const rig = (back: number, up: number, tilt = -0.1, fov = 62, near = 0.08): Rig => ({ back, up, tilt, fov, follow: clamp(9 / Math.sqrt(back + 4), 1.8, 4), near, cine: 0.62 });
 export const BUILDS: Record<Exclude<Species, 'custom'>, Build> = {
   lion:         { gait: 'ground', size: 2.5,  stand: 0.80, walk: 2.5, run: 9.5,  burst: 16, hold: 0.42, cool: 1.4, accel: 5,   turn: 3.4, radius: 0.45, mass: 0.1, hop: 4.4, beat: 0, rig: rig(4.5, 1.15, -0.10, 62) },
@@ -40,8 +42,10 @@ const STYLE: Partial<Record<Species, Style>> & { custom: Style } = {
 };
 /** What the Lab's stat bars mean once the animal is out in the world. */
 export function customBuild(g: Genome, p: Profile): Build {
-  const s = g.size, v = 0.4 + p.stats.speed / 100, a = 0.4 + p.stats.agility / 100, /* even the heaviest design should feel alive underfoot */ gait: Gait = g.plan === 'swimmer' ? 'swim' : g.plan === 'flyer' ? 'air' : 'ground', L = p.metres, k = { swimmer: 1.45, quadruped: 1.75, flyer: 1.05, biped: 1.55 }[g.plan], hyper = g.ability === 'dash' ? 1.25 : 1;
-  return { gait, size: L, stand: STANCE[g.plan] * s, walk: { swim: 4, ground: 2.8 * Math.max(1, Math.sqrt(L / 3)), air: 9 }[gait] * v, run: { swim: 11, ground: 9.5, air: 16 }[gait] * v, burst: { swim: 17, ground: 15, air: 22 }[gait] * v * hyper, hold: 0.42 * hyper, cool: 1.5 / hyper, accel: 3.6 * a, turn: { swim: 1.7, ground: 3.2, air: 1.6 }[gait] * a, radius: 0.16 * L, mass: clamp((s - 0.8) * 0.4, 0, 0.6), hop: gait === 'ground' ? 3.8 : 0, beat: gait === 'air' ? 6 / s : 1.4, rig: rig(L * k + 0.6, L * k * 0.27, -0.1, 62, 0.06) };
+  const s = g.size, v = 0.4 + p.stats.speed / 100, a = 0.4 + p.stats.agility / 100, /* even the heaviest design should feel alive underfoot */ can = (m: Mode) => p.modes.includes(m), home: Gait = g.plan === 'swimmer' ? 'swim' : g.plan === 'flyer' ? 'air' : 'ground', L = p.metres, k = { swimmer: 1.45, quadruped: 1.75, flyer: 1.05, biped: 1.55 }[g.plan], hyper = g.ability === 'dash' ? 1.25 : 1;
+  /* it is never quite as good at anything as at what its body plan is for */ const way = (gait: Gait): Way => { const v2 = v * (gait === home ? 1 : gait === 'ground' ? 0.62 : 0.85); return { gait, walk: { swim: 4, ground: 2.8 * Math.max(1, Math.sqrt(L / 3)), air: 9 }[gait] * v2, run: { swim: 11, ground: 9.5, air: 16 }[gait] * v2, burst: { swim: 17, ground: 15, air: 22 }[gait] * v2 * hyper, turn: { swim: 1.7, ground: 3.2, air: 1.6 }[gait] * a, hop: gait === 'ground' ? 3.8 : 0, beat: gait === 'air' ? 6 / s : 1.4 }; };
+  const ways: Build['ways'] = { [home]: way(home) }; if (can('fly')) ways.air = way('air'); if (can('swim')) ways.swim = way('swim'); if (can('walk')) ways.ground = way('ground');
+  return { ...way(home), ways, glides: can('glide'), size: L, stand: stanceOf(g) * s, hold: 0.42 * hyper, cool: 1.5 / hyper, accel: 3.6 * a, radius: 0.16 * L, mass: clamp((s - 0.8) * 0.4, 0, 0.6), rig: rig(L * k + 0.6, L * k * 0.27, -0.1, 62, 0.06) };
 }
 
 /** What a body needs to know about where it is. */
@@ -61,7 +65,7 @@ export class Beast {
   crouch = 0; /** Asked to stay low. */ low = false; gallop = 0; stretch = 0; beat = 0.4; tuck = 0; act = 0; bite = 0; biting = 0; glow = 0; boostK = 0; dash = 0; carry = 0; aloft = 0; private step2 = 0; private under = 0;
   player = false; yours = false; away = 0; stun = 0; vigor = 1; readonly jolt = new Vector3(); readonly wits = new Wits(); readonly home = new Vector3(); orbit = 8; depth = 4; readonly slot = new Vector3(); scale = 1; quarry: Beast | null = null;
   /** 0..1 folded into a dive; seconds of the climb out of one; seconds of a pounce still in the air; seconds of standing stock still, because something is out there. */ stoop = 0; pull = 0; leaping = 0; alert = 0; /** 0..1 carried by warm air. */ soar = 0; private readonly style: Style; private readonly lag = new Vector3(); private readonly lagV = new Vector3(); private wasV = 0; private wasY = 0;
-  readonly burst: Dash; readonly skin: BeastSkin; private whim = 0; private wx = 0;
+  readonly burst: Dash; /** Its one breath, 0..1, if it is a kind that has to hold it, and whether it has turned for the surface. */ o2 = 1; rising = false; private changed = 0; readonly skin: BeastSkin; private whim = 0; private wx = 0;
 
   constructor(readonly species: Species, readonly m: Build, readonly id: number, rnd: Rng, model?: Model, scale = 1) {
     const M = model ?? modelOf(species as ModelId); this.skin = beastSkin(M.geo, M.bones, M.unit, M.look, 'era'); this.scale = scale; this.style = STYLE[species] ?? { ...STYLE.custom, hold: 0.72 }; this.skin.mesh.scale.setScalar(scale); this.burst = new Dash({ burst: m.burst, time: m.hold, cool: m.cool, tint: '#FFE2B0' }); this.phase = rnd() * TAU; this.whim = rnd() * 3;
@@ -71,7 +75,7 @@ export class Beast {
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   mouth(o: Vector3) { this.forward(o); return o.multiplyScalar(this.size * (this.flyer ? 0.2 : 0.40)).add(this.pos); }
   facing(q: Vector3) { this.forward(D); S.copy(q).sub(this.pos); return S.dot(D) / Math.max(0.01, S.length()); }
-  place(x: number, y: number, z: number, yaw: number, e: Place) { this.pos.set(x, this.m.gait === 'ground' ? e.ground(x, z) + this.m.stand : y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = this.vy = this.stretch = this.gallop = this.crouch = this.swoop = this.stun = this.bite = this.biting = this.aloft = this.dash = this.carry = this.stoop = this.pull = this.leaping = this.alert = this.soar = this.wasV = this.wasY = 0; this.lag.set(0, 0, 0); this.lagV.set(0, 0, 0); this.low = false; this.grounded = true; this.jolt.set(0, 0, 0); this.burst.clear(); this.speed = this.m.gait === 'ground' ? 0 : this.m.walk; this.forward(this.vel).multiplyScalar(this.speed); return this; }
+  place(x: number, y: number, z: number, yaw: number, e: Place) { this.pos.set(x, this.m.gait === 'ground' ? e.ground(x, z) + this.m.stand : y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = this.vy = this.stretch = this.gallop = this.crouch = this.swoop = this.stun = this.bite = this.biting = this.aloft = this.dash = this.carry = this.stoop = this.pull = this.leaping = this.alert = this.soar = this.wasV = this.wasY = 0; this.lag.set(0, 0, 0); this.lagV.set(0, 0, 0); this.low = this.rising = false; this.o2 = 1; this.changed = 0; this.grounded = true; this.jolt.set(0, 0, 0); this.burst.clear(); this.speed = this.m.gait === 'ground' ? 0 : this.m.walk; this.forward(this.vel).multiplyScalar(this.speed); return this; }
 
   get stealth() { return this.crouch > 0.5 && this.leaping <= 0; } get soaring() { return this.soar > 0.5; } get diving() { return this.stoop > 0.5; }
   get reach() { return this.burst.active ? Math.max(this.m.burst, this.m.run) : this.m.run; }
@@ -85,14 +89,29 @@ export class Beast {
   }
 
   /** Straight up and on, if the feet are on the ground and built for it. */
-  jump() { if (!this.m.hop || !this.grounded || this.stun > 0) return false; this.grounded = false; this.aloft = 0; this.vy = this.m.hop * 0.85; this.low = false; return true; }
+  jump() { if (this.m.ways?.air && this.m.gait === 'ground' && this.grounded && this.stun <= 0) { this.take('air'); this.pos.y += 0.3; this.pitch = 0.5; this.pull = 0.5; this.speed = Math.max(this.speed, this.m.walk * 0.8); return true; } if (!this.m.hop || !this.grounded || this.stun > 0) return false; this.grounded = false; this.aloft = 0; this.vy = this.m.hop * 0.85; this.low = false; return true; }
+  /** Change how it goes: out of the air into the water, or up on its feet. */
+  private take(g: Gait) { const w = this.m.ways?.[g]; if (!w || this.m.gait === g) return false; Object.assign(this.m, w); Object.assign(this.burst.def, { burst: w.burst }); this.changed = 0.7; this.pitV = this.turnV = this.vy = this.stoop = this.swoop = this.leaping = 0; this.low = false; this.grounded = true; this.aloft = 0; this.stretch = this.gallop = 0; return true; }
+  /** Where one way of going gives out and another takes over. Only bodies from the Lab have more than one. */
+  private shift(dt: number, c: Ctl | null, e: Place) {
+    const m = this.m, W = m.ways; if (!W) return; this.changed = Math.max(0, this.changed - dt); const p = this.pos, sea = e.surf(p.x, p.z), land = e.land(p.x, p.z), deep = sea - land, r = m.radius, shore = Math.max(m.stand * 0.9, r * 2.45 + 0.05), down = !!c && (c.y < -0.2 || (c.lift ?? 0) < -0.2 || (this.helm.on && this.helm.pitch < -0.15)), up = !!c && ((c.lift ?? 0) > 0.3 || c.boost);
+    if (m.gait === 'swim') {
+      if (c && CUSTOM.water !== Infinity) { const air = p.y > sea - r * 0.55 - 0.3; if (air) { this.o2 = 1; this.rising = false; } else { this.o2 = Math.max(0, this.o2 - (dt / CUSTOM.water) * (1 + 0.8 * this.boostK)); if (this.o2 < 0.16 + (sea - p.y) / Math.max(2, m.walk) / CUSTOM.water) this.rising = true; } } else { this.o2 = 1; this.rising = false; }
+      if (this.changed > 0) return; if (W.air && c && up && this.pitch > 0.3 && p.y > sea - r * 0.9 - 0.2) { this.take('air'); p.y = sea + 0.9 * Math.sqrt(Math.max(1, this.size) / 3) + 0.1; this.pitch = 0.5; this.pull = 0.6; this.speed = Math.max(this.speed, m.walk); e.splashed(this, 5); } else if (W.ground && deep < shore) { this.take('ground'); this.pitch = 0; }
+      return;
+    }
+    this.o2 = 1; this.rising = false; if (this.changed > 0) return;
+    if (m.gait === 'ground') { if (W.swim && deep > shore * 1.25 && p.y < sea + m.stand) { this.take('swim'); p.y = Math.min(p.y, sea - r * 0.6); this.speed = Math.max(this.speed, m.walk * 0.6); e.splashed(this, 3); } else if (W.air && c && this.grounded && (c.lift ?? 0) > 0.3) this.jump(); return; }
+    const gap = this.size < 1 ? 0.3 : 0.9 * Math.sqrt(this.size / 3), room = p.y - Math.max(land, sea); if (W.swim && c && deep > shore * 1.6 && this.pitch < -0.35 && down && room < gap * 1.7) { const v = this.speed; this.take('swim'); p.y = sea - r * 0.7; this.speed = Math.min(v, m.burst); e.splashed(this, clamp(v * 0.5, 3, 12)); }
+    else if (W.ground && c && down && !c.boost && deep < 0.1 && p.y - e.ground(p.x, p.z) < gap * 1.5 + m.stand * 0.6) { this.take('ground'); this.grounded = false; this.speed *= 0.4; this.vel.multiplyScalar(0.4); }
+  }
   /** Spring at something, claws or jaws first. */
   pounce(at: Beast | null) { this.quarry = at; this.biting = 0.55; this.bite = 1; if (this.m.hop && this.grounded) { const d = at ? at.pos.distanceTo(this.pos) : 5; this.grounded = false; this.aloft = 0; this.vy = this.m.hop * clamp(0.62 + d * 0.045, 0.65, 1); this.speed = Math.max(this.speed, clamp(d * 1.5 + (at ? at.speed * 0.9 : 0), 6, this.m.burst * 1.05)); this.biting = 0.8; const h = at ? Math.atan2(this.pos.x - at.pos.x, this.pos.z - at.pos.z) : this.yaw; this.vel.x = -Math.sin(h) * this.speed; this.vel.z = -Math.cos(h) * this.speed; /* all the push happens before the feet leave the ground */ } else { this.dash = Math.max(this.dash, 0.8); this.speed = Math.max(this.speed, this.m.run * 0.9); } this.low = false; }
 
   step(dt: number, ctl: Ctl | null, e: Place) {
     this.leaping = this.grounded && this.leaping < 0.8 ? 0 : Math.max(0, this.leaping - dt); this.alert = Math.max(0, this.alert - dt); this.pull = Math.max(0, this.pull - dt); const k = ctl && this.stun <= 0 ? ctl : ctl ? { ...ctl, x: ctl.x * 0.2, y: ctl.y * 0.2, boost: false } : null; this.act = damp(this.act, 0, this.size > 6 ? 0.9 : 1.5, dt); this.bite = damp(this.bite, 0, this.size > 6 ? 2.6 : 4.5, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.glow = Math.max(0, this.glow - dt / 9); this.stun = Math.max(0, this.stun - dt); this.biting = Math.max(0, this.biting - dt); this.vigor = Math.min(1, this.vigor + dt * 0.05); this.carry = this.burst.active ? 0.4 : Math.max(0, this.carry - dt);
     if (!ctl && this.wits.burst && this.burst.ready) this.burst.ask(); if (this.burst.step(dt, this.grounded || this.m.gait !== 'ground')) e.dashed(this);
-    if (this.m.gait === 'ground') this.walk(dt, k, e); else if (this.m.gait === 'air') this.fly(dt, k, e); else this.swim(dt, k, e);
+    this.shift(dt, k, e); if (this.m.gait === 'ground') this.walk(dt, k, e); else if (this.m.gait === 'air') this.fly(dt, k, e); else this.swim(dt, k, e);
     const q = this.quarry; if (this.biting > 0 && q && q.away <= 0 && this.facing(q.pos) > 0) { const u = 1 - Math.exp(-7 * dt); this.yaw = wrapPi(this.yaw + wrapPi(Math.atan2(this.pos.x - q.pos.x, this.pos.z - q.pos.z) - this.yaw) * u); } else if (this.biting <= 0) this.quarry = null;
     if (this.jolt.lengthSq() > 1e-3) { this.pos.addScaledVector(this.jolt, dt); this.jolt.multiplyScalar(Math.exp(-3.6 * dt)); }
     const hx = this.pos.x - HOME.x, hz = this.pos.z - HOME.z, far = Math.hypot(hx, hz); if (far > HOME.r + 12) { this.pos.x -= (hx / far) * (far - HOME.r - 12); this.pos.z -= (hz / far) * (far - HOME.r - 12); } this.pose(dt);
@@ -113,10 +132,10 @@ export class Beast {
     const top = D2.active ? m.burst : lerp(m.walk * soft * (sneaking ? 0.55 : 1), m.run, w.run * Math.min(1, w.go * 2)) * ease + this.dash * m.run * 0.6; if (this.grounded) this.speed = damp(this.speed, top, D2.active ? 14 : top > this.speed ? m.accel * 0.7 * (c ? lerp(K.kick, 1, clamp(this.speed / Math.max(top, 0.1), 0, 1)) : 1) : c ? K.drag : lerp(5, 2.4, m.mass), dt);
     D.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(this.speed); this.vel.x = damp(this.vel.x, D.x, this.grounded ? 12 : 1.5, dt); this.vel.z = damp(this.vel.z, D.z, this.grounded ? 12 : 1.5, dt);
     // Steep walls and deep water turn feet back; everything else is walked over.
-    const look = Math.max(0.35, this.size * 0.16), len = Math.max(0.01, Math.hypot(this.vel.x, this.vel.z)), ux = this.vel.x / len, uz = this.vel.z / len, g0 = e.ground(p.x, p.z), ga = e.ground(p.x + ux * look, p.z + uz * look), wade = -m.stand * 0.42;
+    const look = Math.max(0.35, this.size * 0.16), len = Math.max(0.01, Math.hypot(this.vel.x, this.vel.z)), ux = this.vel.x / len, uz = this.vel.z / len, g0 = e.ground(p.x, p.z), ga = e.ground(p.x + ux * look, p.z + uz * look), wade = m.ways?.swim ? -1e9 : -m.stand * 0.42;
     if (this.grounded && ((ga - g0) / look > 1.5 || ga < wade)) { e.slope(p.x + ux * look, p.z + uz * look, S); const l = S.length(); if (l > 0.01) { S.multiplyScalar((ga < wade ? -1 : 1) / l); const v = this.vel.x * S.x + this.vel.z * S.z; if (v > 0) { this.vel.x -= S.x * v; this.vel.z -= S.z * v; } if (ga < wade) { this.vel.x -= S.x * 1.2; this.vel.z -= S.z * 1.2; } } this.speed = Math.min(this.speed, Math.max(1, Math.hypot(this.vel.x, this.vel.z))); if (!c) this.wx = 0; }
     p.x += this.vel.x * dt; p.z += this.vel.z * dt; e.clear(p, m.radius * 0.8); const hx = p.x - HOME.x, hz = p.z - HOME.z, far = Math.hypot(hx, hz); if (far > HOME.r) { p.x -= (hx / far) * (far - HOME.r); p.z -= (hz / far) * (far - HOME.r); }
-    const g = e.ground(p.x, p.z) + m.stand; if (this.grounded) { if (p.y - g > 0.5 + this.speed * 0.03) { this.grounded = false; this.vy = 0; this.aloft = 0; } else p.y = damp(p.y, g, lerp(18, 9, m.mass), dt); } else { this.aloft += dt; this.vy -= 13 * dt; p.y += this.vy * dt; if (p.y <= g) { p.y = g; this.grounded = true; e.landed(this, -this.vy); this.vy = 0; } } this.vel.y = this.grounded ? 0 : this.vy;
+    const g = e.ground(p.x, p.z) + m.stand; if (this.grounded) { if (p.y - g > 0.5 + this.speed * 0.03) { this.grounded = false; this.vy = 0; this.aloft = 0; } else p.y = damp(p.y, g, lerp(18, 9, m.mass), dt); } else { this.aloft += dt; this.vy -= 13 * dt; if (m.glides && this.vy < -1.4) { this.vy = damp(this.vy, -1.4, 9, dt); this.speed = Math.max(this.speed, m.walk * 1.6); this.tuck = damp(this.tuck, 0, 8, dt); } else this.tuck = damp(this.tuck, 1.15, 8, dt); p.y += this.vy * dt; if (p.y <= g) { p.y = g; this.grounded = true; e.landed(this, -this.vy); this.vy = 0; } } this.vel.y = this.grounded ? 0 : this.vy;
     const h = this.size * 0.3, tilt = Math.atan2(e.ground(p.x - Math.sin(this.yaw) * h, p.z - Math.cos(this.yaw) * h) - e.ground(p.x + Math.sin(this.yaw) * h, p.z + Math.cos(this.yaw) * h), h * 2); this.pitch = damp(this.pitch, this.grounded ? clamp(tilt, -0.6, 0.6) * 0.8 : clamp(this.vy * 0.07, -0.5, 0.5), 7, dt); this.roll = damp(this.roll, clamp(this.turnV * this.speed * 0.012 * (c ? K.lean : 1), c ? -0.3 : -0.22, c ? 0.3 : 0.22), c ? K.roll : 6, dt);
     this.gallop = damp(this.gallop, smooth(m.walk * 1.5, m.run * 0.8, this.speed), 5, dt); this.stretch = damp(this.stretch, this.grounded ? 0 : clamp(this.vy * 0.25 + 0.35, -0.3, 1), 9, dt); const stride = m.stand * lerp(2.3, 5.4, this.gallop), before = Math.floor(this.phase / Math.PI); if (this.grounded) this.phase += (TAU * Math.min(this.speed, m.burst)) / stride * dt; if (this.grounded && Math.floor(this.phase / Math.PI) !== before && this.speed > 0.5) e.stepped(this);
   }
@@ -136,7 +155,7 @@ export class Beast {
 
   /** Fins, under the surface of an old sea. */
   private swim(dt: number, c: Ctl | null, e: Place) {
-    const m = this.m, K = this.style, fast = clamp((this.speed - m.walk) / (m.run - m.walk), 0, 1), p = this.pos, w = this.intent(dt, c, e), D2 = this.burst, maxP = c?.direct ? STEEP : 1.0; this.boostK = damp(this.boostK, w.run, 4, dt); if (this.under > 0) w.pitch = Math.max(w.pitch, 0.08);
+    const m = this.m, K = this.style, fast = clamp((this.speed - m.walk) / (m.run - m.walk), 0, 1), p = this.pos, w = this.intent(dt, c, e), D2 = this.burst, maxP = c?.direct ? STEEP : 1.0; this.boostK = damp(this.boostK, w.run, 4, dt); if (this.under > 0) w.pitch = Math.max(w.pitch, 0.08); if (this.rising) { w.pitch = 1; w.go = 1; }
     this.turn(dt, w.yaw, m.turn * (c ? 1.25 * lerp(1, K.hold, fast) : 1) * (D2.active ? 1.4 : 1) * (0.4 + 0.6 * Math.min(1, w.go)), lerp(4, 2, m.mass)); this.pitV = damp(this.pitV, clamp((clamp(w.pitch, -maxP, maxP) - this.pitch) * 3, -1, 1) * 1.1, lerp(9, 3, m.mass), dt); this.pitch = clamp(this.pitch + this.pitV * dt, -maxP, maxP);
     const top = lerp(m.walk * (c ? lerp(0.6, 1, w.go) : 1), m.run, w.run * w.go) + this.dash * m.run * 0.9; this.speed = D2.active ? damp(this.speed, Math.max(top, m.burst), 13, dt) : damp(this.speed, top, this.speed > top ? (c ? Math.min(K.drag, 1.4) : 1.1) : m.accel * (c ? lerp(K.kick, 1, clamp(this.speed / top, 0, 1)) : 1), dt); this.forward(D).multiplyScalar(this.speed); this.vel.lerp(D, 1 - Math.exp(-lerp(7, 2.4, m.mass) * dt)); p.addScaledVector(this.vel, dt);
     const surf = e.surf(p.x, p.z), high = surf - m.radius * 0.55; if (p.y > high) { p.y = damp(p.y, high, 6, dt); this.pitch = Math.min(this.pitch, 0.06); } if (p.y > surf - m.radius * 1.3 && this.speed > m.run * 0.8 && e.rnd() < dt * 6) e.splashed(this, this.speed * 0.4);
@@ -157,7 +176,7 @@ export class Beast {
     this.sway(dt);
     const o = this.skin.mesh, s = this.skin, m = this.m, water = m.gait === 'swim'; o.visible = this.away <= 0; o.position.copy(this.pos); o.position.y -= this.crouch * m.stand * 0.20; if (this.grown !== 1 || o.scale.x !== this.scale) { o.scale.setScalar(this.scale * this.grown); if (m.gait === 'ground') o.position.y += m.stand * this.scale * (this.grown - 1); } o.rotation.set(this.pitch, this.yaw, this.roll); this.step2 = damp(this.step2, clamp(this.turnV / m.turn, -1.3, 1.3), 5, dt); const k = clamp((this.speed - m.walk) / (m.run - m.walk), 0, 1.4);
     s.swim.set(this.phase, water ? 0.048 + 0.045 * k + 0.02 * this.bite : 0, this.step2 + Math.sin(this.phase * 2.3) * this.bite * 0.35 * Number(water), m.gait === 'air' ? this.beat : water ? 0.16 : this.flyer ? 0.3 : 0.05); const breath = 0.05 + 0.04 * Math.sin(this.phase * 0.3 + this.id); s.act.set(this.act, clamp(Math.max(this.act * 1.15, this.biting > 0 ? 0.45 + 0.75 * Math.abs(Math.sin(this.biting * 9)) : 0, this.bite * 0.9) + breath, 0, 1.2), this.glow, this.crouch);
-    const gait = m.gait === 'ground' ? clamp(this.speed / Math.max(0.6, m.walk), 0, 1) : water ? 0.35 : 0; s.dir.set(damp(s.dir.x, this.grounded ? gait : gait * 0.3, 8, dt), this.stretch, this.gallop, m.gait === 'air' ? this.tuck : m.gait === 'ground' ? 1.15 : water ? 0.35 : 0);
+    const gait = m.gait === 'ground' ? clamp(this.speed / Math.max(0.6, m.walk), 0, 1) : water ? 0.35 : 0; s.dir.set(damp(s.dir.x, this.grounded ? gait : gait * 0.3, 8, dt), this.stretch, this.gallop, m.gait === 'air' ? this.tuck : m.gait === 'ground' ? (m.glides ? this.tuck : 1.15) : water ? 0.35 : 0);
   }
 }
 const PLAYABLE: Record<EraForm, 1> = { lion: 1, bat: 1, trex: 1, velociraptor: 1, pteranodon: 1, mosasaurus: 1 };

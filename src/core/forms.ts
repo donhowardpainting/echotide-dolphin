@@ -59,6 +59,11 @@ export const isInsect = (f: FormId) => f === 'butterfly' || f === 'dragonfly';
 export const isFlyer = (f: FormId) => f === 'bird' || isInsect(f) || (f === 'custom' && CUSTOM.flies);
 export const isEraWorld = (w: WorldId): w is EraWorldId => w === 'savanna' || w === 'cretaceous';
 /** What the rest of the game needs to know about the creature the player engineered. Written by the Lab when it is dropped. */
-export const CUSTOM = { flies: false, predator: false, /** 0..100: how dangerous it looks to everything else. */ threat: 0 };
+export const CUSTOM = {
+  flies: false, predator: false, /** 0..100: how dangerous it looks to everything else. */ threat: 0,
+  /** Ways of getting about besides the one its body plan is best at. */ swims: true, walks: false, glides: false, /** Skin that takes the colour of whatever is behind it while it is slow. */ camo: false,
+  /** Seconds it can go without the surface, and without water. Endless for gills in the one and lungs in the other. */ water: Infinity, land: Infinity, /** Under water on wings, m/s: easy and flat out. */ stroke: [3.4, 5.6] as [number, number],
+  /** Times the odds of a strike landing, what one costs, the breath a boost takes, and how fast it gets hungry. 1 for an average body. */ guard: 1, harm: 1, effort: 1, hunger: 1,
+};
 /** Jet-propelled bodies with arms: they swim mantle first and trail everything else. */
 export const isCephalopod = (f: FormId) => f === 'octopus' || f === 'squid' || f === 'giant-squid';

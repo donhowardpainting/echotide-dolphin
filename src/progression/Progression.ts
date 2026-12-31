@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { COLLECTIBLES } from '../core/collectibles';
-import { ALL_FORMS, FORMS, isEraWorld, type FormId } from '../core/forms';
+import { ALL_FORMS, CUSTOM, FORMS, isEraWorld, type FormId } from '../core/forms';
 import { settings } from '../core/Settings';
 import type { Creature } from '../creatures/Creature';
 import type { Beast } from '../eras/Beast';
@@ -47,10 +47,10 @@ export class Progression {
   // ------------------------------------------------------------ what levels are worth
   level(f: FormId = this.g.form) { return this.levels.of(f).level; }
   /** The level of somebody wild, as things stand. */ wild(id: number) { return wildLevel(this.level(), PACE[settings.difficulty], id); }
-  /** Times what a blow lands for: yours, and theirs on you. */ get might() { return might(this.g.form, this.level()); }
+  /** Times what a blow lands for: yours, and theirs on you. */ get might() { return might(this.g.form, this.level()) * (this.g.form === 'custom' ? CUSTOM.harm : 1); }
   harm(kind: string, id: number) { return harm(kind, this.wild(id), this.g.form, this.level()); }
   /** Times how long a dodge stays good. */ get reflex() { return 1 + 0.5 * training(this.level()) + signature(this.g.form, this.level(), 'escape'); }
-  /** Times the breath a boost costs. */ get effort() { return (1 - 0.25 * training(this.level())) * (1 - signature(this.g.form, this.level(), 'stamina')); }
+  /** Times the breath a boost costs. */ get effort() { return (1 - 0.25 * training(this.level())) * (1 - signature(this.g.form, this.level(), 'stamina')) * (this.g.form === 'custom' ? CUSTOM.effort : 1); }
   /** Hook the wildlife's own fights to all this. Called again when another era has been built. */
   arm() { const might = (a: { player: boolean }) => (a.player ? this.might : 1), tough = (by: Creature | Beast) => this.harm('species' in by ? by.species : by.form, by.id); this.g.reef.eco.edge = { might, tough }; for (const e of this.g.eras.all) e.eco.edge = { might, tough }; }
 

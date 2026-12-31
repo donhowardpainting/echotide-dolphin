@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { BIOMES, presence } from '../core/biomes';
 import { ERAS, eraOfWorld } from '../core/eras';
-import { isInsect, type FormId, type OceanForm } from '../core/forms';
+import { CUSTOM, isInsect, type FormId, type OceanForm } from '../core/forms';
 import type { Ctl } from '../core/Input';
 import { clamp, rng, smooth, type Rng } from '../core/math';
 import { settings } from '../core/Settings';
@@ -76,7 +76,7 @@ export class Survival {
     this.grace = Math.max(0, this.grace - dt); this.mercy = Math.max(0, this.mercy - dt); this.calm -= dt; this.dashed += dt;
     const step = me.pos.distanceTo(this.was); if (step < 40 * dt + 0.5) R.distance += step; this.was.copy(me.pos); R.time += dt; R.discoveries = Math.max(0, this.found - this.base);
     const dashes = Math.max(0, me.burst.count - this.counts.dash), leaps = me.air && !this.counts.air ? 1 : 0; this.counts.dash = me.burst.count; this.counts.air = me.air; if (dashes) this.dashed = 0;
-    const eats = this.graze(me); this.eating = v.hunger < 99.5 ? eats.what : ''; const starving = v.starving, before = v.health; v.step(dt, { boost: ctl.boost ? clamp(ctl.thrust ?? 1, 0, 1) * g.progress.effort : 0, dashes, leaps, resting: me.speed < 0.35 * this.easy(me), forage: eats.rate, drain: this.tuning.drain });
+    const eats = this.graze(me); this.eating = v.hunger < 99.5 ? eats.what : ''; const starving = v.starving, before = v.health; v.step(dt, { boost: ctl.boost ? clamp(ctl.thrust ?? 1, 0, 1) * g.progress.effort : 0, dashes, leaps, resting: me.speed < 0.35 * this.easy(me), forage: eats.rate, drain: this.tuning.drain * (g.form === 'custom' ? CUSTOM.hunger : 1) });
     if (starving && v.health <= 0 && before > 0) { this.die('Starved, too long without a meal'); return; }
     /* something small thrashing at the surface is soon noticed from below */ const wet = wild(me) && me.sub && isInsect(me.form); if (wet && !this.soaked) this.prowl = Math.min(this.prowl, 1); this.soaked = wet;
     if ((this.glance -= dt) <= 0) { this.glance = GLANCE; this.look(); } this.hunt(dt); if (!this.death) this.roam(dt);
@@ -100,7 +100,7 @@ export class Survival {
   }
   private context(who: Animal, kind: string): PredationContext {
     const g = this.g, me = g.me, s = this.self, rest = this.fed.get(who), hunger = rest !== undefined && this.clock - rest < 60 ? clamp(0.2 + (this.clock - rest) / 60, 0.2, 1) : wild(who) ? clamp(1.05 - who.mind.hunger / 90, 0.55, 1) : 0.8;
-    return { predator: kind, prey: g.form, distance: who.pos.distanceTo(me.pos), altitude: s.altitude, hunger, predatorSize: who.size, preySize: me.size, speed: s.speed, cover: s.cover, schooling: s.schooling, schoolNear: s.schoolNear, camouflageFactor: s.camouflage, canCamouflage: g.form === 'octopus' || g.form === 'crab' || this.hooks.camouflage() > 0, lifeStageMultiplier: lifeStages.multiplier(lifeStages.current), evading: me.burst.active || this.dashed < WAKE, predatorLevel: g.progress.wild(who.id), preyLevel: g.progress.level(), grace: this.grace, difficulty: settings.difficulty };
+    return { predator: kind, prey: g.form, distance: who.pos.distanceTo(me.pos), altitude: s.altitude, hunger, predatorSize: who.size, preySize: me.size, speed: s.speed, cover: s.cover, schooling: s.schooling, schoolNear: s.schoolNear, camouflageFactor: s.camouflage, canCamouflage: g.form === 'octopus' || g.form === 'crab' || this.hooks.camouflage() > 0, lifeStageMultiplier: lifeStages.multiplier(lifeStages.current), evading: me.burst.active || this.dashed < WAKE, predatorLevel: g.progress.wild(who.id), preyLevel: g.progress.level(), guard: g.form === 'custom' ? CUSTOM.guard : 1, grace: this.grace, difficulty: settings.difficulty };
   }
   /** Free to take an interest: grown, at home, and not in the middle of a hunt or a fight of its own. */
   private free(c: Animal) {
@@ -116,7 +116,7 @@ export class Survival {
     }
     if (!best || (best.r.state === 'unnoticed' && best.who !== now?.who)) { if (!now) { this.threat = null; return; } if (!best) { this.release(); this.threat = null; return; } }
     const b = best, rested = this.fed.get(b.who), idle = rested !== undefined && this.clock - rested < SATED * this.hooks.respite(); if (b.who !== now?.who) { this.release(); this.stalk = idle ? null : { who: b.who, spec: b.spec, kind: b.kind, phase: 'watch', notice: 0, t: 0, odds: 100 }; }
-    const s = this.stalk, phase = s?.phase ?? 'watch'; this.threat = { ...b.r, chance: phase === 'strike' ? Math.min(s!.odds, b.r.chance) : b.r.chance, state: phase === 'watch' || b.r.state === 'unnoticed' ? b.r.state : 'striking', escapeTip: wild(me) && me.sub ? (isInsect(me.form) ? 'Struggle free of the water' : 'Break the surface') : phase !== 'watch' && b.spec.tips.includes('dash') && b.kind !== 'bird' && b.kind !== 'fish' && !me.burst.active && this.dashed >= WAKE ? TIPS.dash : b.r.escapeTip, distance: b.who.pos.distanceTo(me.pos), at: b.who.pos, phase, level: g.progress.wild(b.who.id) };
+    const s = this.stalk, phase = s?.phase ?? 'watch'; this.threat = { ...b.r, chance: phase === 'strike' ? Math.min(s!.odds, b.r.chance) : b.r.chance, state: phase === 'watch' || b.r.state === 'unnoticed' ? b.r.state : 'striking', escapeTip: wild(me) && me.sub && !(me.form === 'custom' && CUSTOM.swims) ? (isInsect(me.form) ? 'Struggle free of the water' : 'Break the surface') : phase !== 'watch' && b.spec.tips.includes('dash') && b.kind !== 'bird' && b.kind !== 'fish' && !me.burst.active && this.dashed >= WAKE ? TIPS.dash : b.r.escapeTip, distance: b.who.pos.distanceTo(me.pos), at: b.who.pos, phase, level: g.progress.wild(b.who.id) };
     if (s?.phase === 'watch' && b.r.state === 'unnoticed' && s.notice <= 0) { this.release(); this.threat = null; }
   }
 
