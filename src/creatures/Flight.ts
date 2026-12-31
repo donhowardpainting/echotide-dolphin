@@ -3,15 +3,15 @@ import { isInsect } from '../core/forms';
 import { STEEP } from '../core/Helm';
 import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
-import { range, REEF_C, TIDE } from '../worlds/Terrain';
+import { afar, LEE, range, REEF_C, REEF_R, TIDE } from '../worlds/Terrain';
 import type { Creature, Env } from './Creature';
 import { FEEL } from './Feel';
 
 const D = new Vector3(), HUB = { x: 0, z: 0 }, SKY_R = 175;
 /** Steering shared by everything with wings: smoothed turn and pitch rates, and a wind that leans you home. */
 function steer(c: Creature, dt: number, ctl: Ctl, boost: number, level: number) {
-  const m = c.m, p = c.pos; let x = ctl.x, y = ctl.y; if (ctl.direct && c.helm.take(ctl.aim, c.yaw, c.pitch, Math.hypot(x, y) > 0.05)) { x = clamp(wrapPi(c.helm.yaw - c.yaw) * -4 / m.turn, -1, 1); y = clamp(((c.helm.pitch - c.pitch) * 5) / m.pitch, -1, 1); } const dx = p.x - (REEF_C.x - 60), dz = p.z - REEF_C.z, far = Math.hypot(dx, dz);
-  if (c.player && c.roam !== null) x = clamp(wrapPi(c.roam - c.yaw) * -1.4, -1, 1); else if (far > SKY_R) x = lerp(x, clamp(wrapPi(Math.atan2(dx, dz) - c.yaw) * -1.4, -1, 1), smooth(SKY_R, SKY_R + 30, far));
+  const m = c.m, p = c.pos; let x = ctl.x, y = ctl.y; if (ctl.direct && c.helm.take(ctl.aim, c.yaw, c.pitch, Math.hypot(x, y) > 0.05)) { x = clamp(wrapPi(c.helm.yaw - c.yaw) * -4 / m.turn, -1, 1); y = clamp(((c.helm.pitch - c.pitch) * 5) / m.pitch, -1, 1); } /* the player goes by the same edges as a swimmer, and is let through them; the smallest wings cannot make the crossing, so a breeze brings them round */ const mine = c.player, dx = p.x - (mine ? REEF_C.x : REEF_C.x - 60), dz = p.z - REEF_C.z, from = mine ? REEF_R : SKY_R, far = !mine ? Math.hypot(dx, dz) : TIDE.open ? 0 : afar(p.x, p.z) - (isInsect(c.form) ? 0 : LEE);
+  if (c.player && c.roam !== null) x = clamp(wrapPi(c.roam - c.yaw) * -1.4, -1, 1); else if (far > from) x = lerp(x, clamp(wrapPi(Math.atan2(dx, dz) - c.yaw) * -1.4, -1, 1), smooth(from, from + 30, far));
   const K = FEEL[c.form], fast = clamp((c.speed - m.cruise) / (m.boost - m.cruise), 0, 1); c.turnV = damp(c.turnV, -x * m.turn * (1 + boost * 0.12) * (c.player ? lerp(1.08, K.hold, fast) : 1), 5, dt); c.yaw += c.turnV * dt;
   const against = y * c.pitch < 0 ? 1 + Math.min(1.2, Math.abs(c.pitch) * 1.8) : 1; // pushing over from a climb, or pulling out of a dive, bites harder
   c.pitV = damp(c.pitV, y * m.pitch * against, 11, dt); c.pitch = clamp(c.pitch + c.pitV * dt, ctl.direct ? -STEEP : -1.2, ctl.direct ? STEEP : 1.0); if (Math.abs(y) < 0.05) c.pitch = damp(c.pitch, level, 1.3, dt);
@@ -21,7 +21,7 @@ function steer(c: Creature, dt: number, ctl: Ctl, boost: number, level: number) 
 function cushion(c: Creature, dt: number, e: Env, gap: number, look: number) {
   const p = c.pos, v = c.vel, floor = (x: number, z: number) => Math.max(e.ground(x, z), e.surf(x, z)) + gap, here = floor(p.x, p.z), ahead = floor(p.x + v.x * look, p.z + v.z * look), soft = Math.max(here, ahead);
   const room = p.y - soft; if (room < gap * 3 && c.pitch < 0.5) { const k = 1 - smooth(0, gap * 3, room); c.pitch = damp(c.pitch, ahead > p.y ? 0.85 : 0.12, 7 * k, dt); }
-  if (p.y < here) { p.y = Math.max(damp(p.y, here, 16, dt), here - gap * 0.7); if (v.y < 0) v.y = 0; } return room;
+  if (p.y < here) { /* over a cliff's edge the ground leaps up; the bird climbs to it */ p.y = Math.min(Math.max(damp(p.y, here, 16, dt), here - gap * 0.7), p.y + (8 + 2 * c.speed) * dt); if (v.y < 0) v.y = 0; } return room;
 }
 
 /** Warm air under the wings, and the fold and fall. Only the player is lifted, so the wild flocks keep to their own heights. @returns extra speed from a stoop, 0..1. */

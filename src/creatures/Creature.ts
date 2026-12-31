@@ -7,7 +7,7 @@ import { Helm, STEEP } from '../core/Helm';
 import { isCephalopod, isFlyer, isInsect, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi, type Rng } from '../core/math';
 import type { Arch, Flora } from '../worlds/Flora';
-import { afar, range, REEF_C, REEF_R, TIDE, type Terrain } from '../worlds/Terrain';
+import { afar, LEE, range, REEF_C, REEF_R, TIDE, type Terrain } from '../worlds/Terrain';
 import { Dash, DASHES } from './Dash';
 import { FEEL, type Moment, type Verb } from './Feel';
 import { flyBird, flyerInstinct, flyInsect, flyTo } from './Flight';
@@ -187,7 +187,7 @@ export class Creature {
     if (this.air) { this.fly(dt, c, e, surf); return; }
     const w = mine ? this.wish(c, e) : null, D2 = this.burst;
     if (this.form === 'octopus') { const o = w ?? { yaw: this.yaw - c.x, pitch: c.y, go: Math.min(1, Math.hypot(c.x, c.y)) }; if (grips(this, dt, o, boost > 0.6, e)) { creep(this, dt, o, boost, e); this.stance = damp(this.stance, 1, 7, dt); return; } this.stance = damp(this.stance, 0, 6, dt); }
-    this.wet = damp(this.wet, 0, 6, dt); const K = FEEL[this.form], fast = clamp((this.speed - m.cruise) / (m.boost - m.cruise), 0, 1), kick = D2.active || boost > 0.5; let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = !mine ? afar(p.x, p.z) : TIDE.open || this.roam !== null ? 0 : afar(p.x, p.z) - 14; /* whoever means to leave gets as far as the border first */ if (w && this.roam !== null) w.yaw = this.roam;
+    this.wet = damp(this.wet, 0, 6, dt); const K = FEEL[this.form], fast = clamp((this.speed - m.cruise) / (m.boost - m.cruise), 0, 1), kick = D2.active || boost > 0.5; let x = c.x; const dx = p.x - REEF_C.x, dz = p.z - REEF_C.z, far = !mine ? afar(p.x, p.z) : TIDE.open || this.roam !== null ? 0 : afar(p.x, p.z) - LEE; /* whoever means to leave is never turned round at the border: the next sea opens there */ if (w && this.roam !== null) w.yaw = this.roam;
     if (far > REEF_R) { const home = wrapPi(Math.atan2(dx, dz) - this.yaw); x = lerp(x, clamp(-home * 1.4, -1, 1), smooth(REEF_R, REEF_R + 22, far)); } // the current leans you home
     if (kick) this.coast = K.coast; else if (this.coast > 0) { const was = this.coast; this.coast = this.speed > m.cruise * 1.08 ? was - dt : 0; if (mine && was === K.coast && this.speed > m.cruise * 1.8) e.moment(this, 'coast', this.speed / m.boost); } const gliding = mine && !kick && this.coast > 0;
     const own = !!w && !!c.direct, maxP = own ? STEEP : lerp(1.32, 0.98, m.mass), level = own && !c.y && !c.lift && !this.helm.on && !this.breachT;
@@ -247,7 +247,7 @@ export class Creature {
     const turn = -c.x * 0.7 * dt, s = Math.sin(turn), k = Math.cos(turn), vx = v.x * k + v.z * s; v.z = v.z * k - v.x * s; v.x = vx; this.yaw += turn; // a little drift, so you can aim the landing
     this.peak = Math.max(this.peak, p.y - surf); this.speed = v.length(); this.pitch = damp(this.pitch, Math.atan2(v.y, Math.hypot(v.x, v.z)), 4.5, dt); this.roll = damp(this.roll, 0, 2, dt); p.addScaledVector(v, dt); this.phase += dt * 5; this.wet = damp(this.wet, 0.75, 0.3, dt);
     const g = e.ter.height(p.x, p.z); if (g > -m.clear - 0.8) { // over the beach: the leap bends back out to sea
-      const up = e.ter.slope(p.x, p.z, G1, 3), l = Math.max(0.01, up.length()); v.addScaledVector(up, (-34 * dt) / l); if (p.y < g + m.radius) { p.y = g + m.radius; v.set((-up.x / l) * 7, 3.4, (-up.z / l) * 7); this.yaw = Math.atan2(-v.x, -v.z); }
+      const up = e.ter.slope(p.x, p.z, G1, 3), l = Math.max(0.01, up.length()); v.addScaledVector(up, (-34 * dt) / l); if (p.y < g + m.radius) { /* eased, not thrown: the lens is right behind */ const k = 1 - Math.exp(-9 * dt); p.y = Math.min(g + m.radius, p.y + 20 * dt); v.x += ((-up.x / l) * 7 - v.x) * k; v.z += ((-up.z / l) * 7 - v.z) * k; v.y = Math.max(v.y, damp(v.y, 3.4, 26, dt)); this.yaw = wrapPi(this.yaw + wrapPi(Math.atan2(up.x, up.z) - this.yaw) * (1 - Math.exp(-5 * dt))); }
     }
     if (p.y < surf - m.radius * this.scale * 0.3 && v.y < 0) { this.air = false; e.splash(this, v.length(), false); if (this.airT > 0.35) e.landed(this, this.tricks.log, this.peak); this.speed = Math.min(this.speed, m.boost * 1.05); if (this.player && this.airT > 0.3) { this.porps = this.dryT < 4 ? Math.min(5, this.porps + 1) : 1; this.dryT = 0; this.dash = Math.max(this.dash, FEEL[this.form].surge * (1 + 0.15 * (this.porps - 1))); e.moment(this, 'splashdown', this.peak); } }
   }
@@ -291,13 +291,17 @@ export class Creature {
   }
   /** Legs, ground and gravity, shared by every crab whoever is driving. Blocked one way, it slides along the other. */
   private tread(dt: number, e: Env) {
-    const m = this.m, p = this.pos, v = this.vel, s = Math.sin(this.yaw), k = Math.cos(this.yaw), nx = p.x + v.x * dt, nz = p.z + v.z * dt, g0 = Math.max(e.ground(p.x, p.z), p.y), rise = 0.10 + Math.hypot(v.x, v.z) * dt * 3.5;
+    const m = this.m, p = this.pos, v = this.vel, s = Math.sin(this.yaw), k = Math.cos(this.yaw), ease = this.player ? this.brink(e) * dt : dt, nx = p.x + v.x * ease, nz = p.z + v.z * ease, g0 = Math.max(e.ground(p.x, p.z), p.y), rise = 0.10 + Math.hypot(v.x, v.z) * dt * 3.5;
     const open = (x: number, z: number) => e.ground(x, z) - g0 <= rise && Math.hypot(x - REEF_C.x, z - REEF_C.z) < REEF_R && e.ter.height(x, z) > -24;
     if (open(nx, nz)) { p.x = nx; p.z = nz; } else if (open(nx, p.z)) { p.x = nx; v.z *= 0.5; } else if (open(p.x, nz)) { p.z = nz; v.x *= 0.5; } else { v.x *= 0.5; v.z *= 0.5; }
     this.speed = Math.hypot(this.vel.x, this.vel.z); const h = 0.034, gy = e.ground(p.x, p.z) + h;
     if (this.grounded) { p.y = gy > p.y ? damp(p.y, gy, 22, dt) : p.y - gy > 0.12 ? p.y : damp(p.y, gy, 22, dt); if (p.y - gy > 0.12) { this.grounded = false; this.vy = 0; } } else { this.vy -= (p.y > 0 ? 6 : 2.6) * dt; p.y += this.vy * dt; if (p.y <= gy) { p.y = gy; this.grounded = true; e.splash(this, 0.5, false); } }
     const q = 0.05; G1.set(e.ground(p.x - q, p.z) - e.ground(p.x + q, p.z), q * 2, e.ground(p.x, p.z - q) - e.ground(p.x, p.z + q)).normalize(); this.normal.lerp(this.grounded ? G1 : UP, 1 - Math.exp(-9 * dt)).normalize();
     this.phase += dt * m.beat * Math.min(1.4, this.speed * 1.35); const inv = 1 / Math.max(this.speed, 0.05), lx = (this.vel.x * k - this.vel.z * s) * inv, lz = (-this.vel.x * s - this.vel.z * k) * inv; this.skin.dir.x = damp(this.skin.dir.x, lx, 10, dt); this.skin.dir.y = damp(this.skin.dir.y, lz, 10, dt);
+  }
+  /** The water pushes back harder and harder on a crab bound for the open sea or the deep, rather than stopping it dead. @returns the share of its pace it keeps. */
+  private brink(e: Env) {
+    const p = this.pos, v = this.vel, x = p.x - REEF_C.x, z = p.z - REEF_C.z, h = e.ter.height(p.x, p.z), out = v.x * x + v.z * z > 0 ? smooth(REEF_R - 8, REEF_R - 0.5, Math.hypot(x, z)) : 0, down = e.ter.height(p.x + v.x * 0.2, p.z + v.z * 0.2) < h ? smooth(-19, -23.8, h) : 0; return 1 - Math.max(out, down);
   }
   hop(v = 0.95) { if (this.grounded) { this.grounded = false; this.vy = v; return true; } return false; }
 
