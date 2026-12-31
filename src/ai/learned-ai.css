@@ -1,0 +1,5 @@
+/* The learned AI's row in the settings. The badge sits in the title's own line and wraps under it when there is no room. */
+.lai small { overflow-wrap: anywhere; }
+.lai-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 9px; background: rgba(191, 246, 255, .14); color: var(--sand); font-style: normal; font-size: 12px; font-weight: 700; line-height: 1.3; vertical-align: 1px; white-space: nowrap; }
+.lai-badge[data-state=loading] { background: rgba(108, 246, 255, .18); color: var(--bio); } .lai-badge[data-state=active] { background: #7be0a8; color: var(--deep); } .lai-badge[data-state=fallback] { background: rgba(255, 184, 77, .24); color: var(--sol); }
+@media (max-width: 359px) { .lai-badge { margin-left: 6px; padding-inline: 7px; } }

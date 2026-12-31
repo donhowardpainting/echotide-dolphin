@@ -1,0 +1,140 @@
+{
+  "version": "echotide-ai-v1",
+  "obsDim": 32,
+  "actionDim": 4,
+  "trainedOn": "cpu-smoke",
+  "updatedAt": "2026-12-31T04:48:56Z",
+  "opset": 17,
+  "input": "obs",
+  "output": "action",
+  "conventions": {
+    "headingFrame": "yaw only; [x, y, z] = [right, up, forward]; forward = (-sin yaw, 0, -cos yaw)",
+    "absentTargetOrThreat": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "absentAlly": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "closingSpeed": "positive while the gap is shrinking, over own maxSpeed",
+    "rayRangeMetres": 20.0,
+    "senseRangeMetres": 60.0,
+    "yawAction": "positive increases yaw (turns left): Ctl.x = -action[0]",
+    "pitchAction": "positive is nose up, a pitch rate: Ctl.y = action[1]",
+    "throttle": "target speed = lerp(0.25, 1, (a + 1) / 2) * maxSpeed; a is capped at 0.7 when stamina <= 0.2",
+    "special": "action[3] > 0.5 starts the species dash (DASHES) if off cooldown",
+    "maxSpeed": "MOTION[form].boost",
+    "decisionHz": 10
+  },
+  "policies": {
+    "orca_pod": {
+      "file": "orca_pod.onnx",
+      "description": "Orca pod cooperative hunting: 4-12 orcas against a seal, a tuna school or a whale calf",
+      "sizeBytes": 26608,
+      "sha256": "ed1778a2cc95e13c99d2d678574114c1532e665e2dc5cdf46e17262c1c5afc97",
+      "algorithm": "MAPPO",
+      "trainSteps": 200704,
+      "updates": 49,
+      "trainedOn": "cpu-smoke",
+      "placeholder": true,
+      "eval": {
+        "team@0.2": {
+          "episodes": 128.0,
+          "captured": 0.0,
+          "survived": 1.0,
+          "length": 34.0001,
+          "captured/seal": 0.0,
+          "captured/tuna": 0.0,
+          "captured/whale_calf": 0.0,
+          "return": -6.994,
+          "mean_speed": 0.2749
+        },
+        "team@0.95": {
+          "episodes": 128.0,
+          "captured": 0.0,
+          "survived": 0.999,
+          "length": 34.0001,
+          "captured/seal": 0.0,
+          "captured/tuna": 0.0,
+          "captured/whale_calf": 0.0,
+          "return": -6.247,
+          "mean_speed": 0.2782
+        }
+      }
+    },
+    "predator_prey": {
+      "file": "predator_prey.onnx",
+      "description": "Chase and escape for both sides: shark/fish, seabird/fish, fish/insect. obs[7] picks the side",
+      "sizeBytes": 26613,
+      "sha256": "09cdf26ff19cfec4d113e01e925c728b933809d8fd80a9ad477ac11b4baf29ae",
+      "algorithm": "PPO",
+      "trainSteps": 200704,
+      "updates": 49,
+      "trainedOn": "cpu-smoke",
+      "placeholder": true,
+      "eval": {
+        "hunter@0.2": {
+          "episodes": 128.0,
+          "captured": 0.1016,
+          "survived": 0.9453,
+          "length": 26.5626,
+          "captured/shark_fish": 0.2791,
+          "captured/bird_fish": 0.0,
+          "captured/fish_insect": 0.0227,
+          "return": -2.7821,
+          "mean_speed": 0.2914
+        },
+        "hunter@0.95": {
+          "episodes": 128.0,
+          "captured": 0.0781,
+          "survived": 0.9687,
+          "length": 26.5626,
+          "captured/shark_fish": 0.2093,
+          "captured/bird_fish": 0.0,
+          "captured/fish_insect": 0.0227,
+          "return": -2.4813,
+          "mean_speed": 0.2889
+        },
+        "prey@0.2": {
+          "episodes": 128.0,
+          "captured": 0.0781,
+          "survived": 0.9635,
+          "length": 26.5626,
+          "captured/shark_fish": 0.2093,
+          "captured/bird_fish": 0.0,
+          "captured/fish_insect": 0.0227,
+          "return": 4.9017,
+          "mean_speed": 0.2871
+        },
+        "prey@0.95": {
+          "episodes": 128.0,
+          "captured": 0.0859,
+          "survived": 0.9531,
+          "length": 26.5173,
+          "captured/shark_fish": 0.2326,
+          "captured/bird_fish": 0.0,
+          "captured/fish_insect": 0.0227,
+          "return": 3.7946,
+          "mean_speed": 0.2846
+        }
+      }
+    },
+    "fish_schooling": {
+      "file": "fish_schooling.onnx",
+      "description": "Fish schooling with predator evasion",
+      "sizeBytes": 26614,
+      "sha256": "e432a6cc2866b8d9fc79a82829b0dee8c9db43af96dd1e2b1bb81f8928b02f05",
+      "algorithm": "MAPPO",
+      "trainSteps": 81920,
+      "updates": 20,
+      "trainedOn": "cpu-smoke",
+      "placeholder": true,
+      "eval": null
+    }
+  }
+}

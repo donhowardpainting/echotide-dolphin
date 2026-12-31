@@ -10,9 +10,12 @@ const M = new Matrix4(), Q = new Quaternion(), S = new Vector3(), P = new Vector
 /** Seconds before an eaten fish is replaced, of which the first few tenths are spent disappearing. */
 const GONE = 16, SUCK = 0.22;
 
+/** A second opinion on where some fish should be going: a velocity for each, and how much it counts, 0..1. */
+export interface SchoolGuide { readonly want: Float32Array; readonly say: Float32Array }
+
 /** Bait ball. Each fish watches a rotating handful of neighbours, the ball's swirl, and anything big enough to eat it. */
 export class School {
-  readonly n: number; readonly pos: Float32Array; private vel: Float32Array; private mesh: InstancedMesh; private ph: InstancedBufferAttribute; private tick = 0;
+  readonly n: number; readonly pos: Float32Array; readonly vel: Float32Array; /** Set by the learned AI while it is on. */ guide: SchoolGuide | null = null; private mesh: InstancedMesh; private ph: InstancedBufferAttribute; private tick = 0;
   centre = new Vector3(6, -5, -7); private home = new Vector3(6, -5, -7); herd: { c: Vector3; t: number; r: number; dir: Vector3 } | null = null; burst = 0; leader: Vector3 | null = null; private t = 0; /** Which way the two halves part when something comes through, and seconds until each eaten fish is replaced. */ private readonly cut = new Vector3(); private readonly gone: Float32Array; private readonly jaws = new Vector3();
   constructor(scene: Scene, n: number, seed: number) {
     this.n = n; this.gone = new Float32Array(n); const R = rng(seed ^ 0xf15); this.pos = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); const g = fishGeo(false).clone(); this.ph = new InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('aPh', this.ph);
@@ -34,6 +37,7 @@ export class School {
       for (let k = 1; k <= 7; k++) { const o = ((i + k * 17 + this.tick * 3) % n) * 3, ex = x - p[o], ey = y - p[o + 1], ez = z - p[o + 2], d2 = ex * ex + ey * ey + ez * ez + 1e-4; if (d2 < 0.32) { const f = (0.32 - d2) * 22 / Math.sqrt(d2) * 0.4; ax += ex * f; ay += ey * f; az += ez * f; } else if (d2 < 2.2) { ax += (v[o] - v[j]) * 0.35; ay += (v[o + 1] - v[j + 1]) * 0.35; az += (v[o + 2] - v[j + 2]) * 0.35; } }
       let scare = 0; for (const h of threats) { const ex = x - h.p.x, ey = y - h.p.y, ez = z - h.p.z, d = Math.hypot(ex, ey, ez), q = 1 - d / h.r; if (q > 0) { const f = (q * q * 44 + q * 9) / (d + 0.05); ax += ex * f; ay += ey * f; az += ez * f; scare = Math.max(scare, q); } }
       if (this.burst > 0.3) { const f = (this.burst - 0.3) * 34 / (Math.hypot(dx, dy, dz) + 0.4); ax += dx * f; ay += dy * f; az += dz * f; const h = this.cut, s = Math.sign(dx * h.x + dz * h.z) * (this.burst - 0.3) * 40; ax += h.x * s; az += h.z * s; scare = 1; }
+      if (this.guide) { const g = this.guide.want, w = this.guide.say[i] * 1.8; ax += (g[j] - v[j]) * w; ay += (g[j + 1] - v[j + 1]) * w; az += (g[j + 2] - v[j + 2]) * w; }
       v[j] += ax * dt; v[j + 1] += ay * dt; v[j + 2] += az * dt; const s = Math.hypot(v[j], v[j + 1], v[j + 2]), top = (this.leader || this.herd ? 4.2 : 2.5) + scare * 5, lo = 1.1, k = s > top ? 1 + (top / s - 1) * Math.min(1, dt * 7) : s < lo ? lo / Math.max(s, 0.01) : 1; v[j] *= k; v[j + 1] *= k * 0.995; v[j + 2] *= k;
       x += v[j] * dt; y += v[j + 1] * dt; z += v[j + 2] * dt; const fl = ter.height(x, z) + 0.35; if (y < fl) { y = fl; v[j + 1] = Math.abs(v[j + 1]) * 0.5; } if (y > -0.7) { y = -0.7; v[j + 1] = -Math.abs(v[j + 1]) * 0.5; } p[j] = x; p[j + 1] = y; p[j + 2] = z; this.ph.setX(i, this.ph.getX(i) + dt * (6 + s * 5));
     }
@@ -43,6 +47,7 @@ export class School {
   scatter(along?: Vector3) { this.burst = Math.max(this.burst, 1); const l = along ? Math.hypot(along.x, along.z) : 0; if (along && l > 0.5) this.cut.set(-along.z / l, 0, along.x / l); else this.cut.set(0, 0, 0); }
   /** Take up to `most` fish within r of a mouth. @returns how many were eaten. */
   eat(q: Vector3, r: number, most: number) { let k = 0; for (let i = 0; i < this.n && k < most; i++) { const j = i * 3; if (this.gone[i] > 0 || (this.pos[j] - q.x) ** 2 + (this.pos[j + 1] - q.y) ** 2 + (this.pos[j + 2] - q.z) ** 2 > r * r) continue; this.gone[i] = GONE + i % 5; k++; } if (k) this.jaws.copy(q); return k; }
+  alive(i: number) { return this.gone[i] <= 0; }
   /** Fish alive in the ball right now. */ get count() { let k = 0; for (const g of this.gone) if (g <= 0) k++; return k; }
   get scattering() { return this.burst > 0.1; }
   /** Share of the school within r of a point. */
