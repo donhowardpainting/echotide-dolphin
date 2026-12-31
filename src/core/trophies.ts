@@ -45,6 +45,12 @@ export class Trophies {
     } catch { /* private mode, or somebody else's data */ }
   }
   private save() { this.version++; try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private mode */ } }
+  /** For a save file. Taking one in keeps whatever is higher, opens whatever it had open, and wears what it wore. */ get data(): Saved { return structuredClone(this.s); }
+  absorb(raw: unknown) {
+    if (!raw || typeof raw !== 'object') return; const o = raw as Partial<Saved>, s = this.s; if (Array.isArray(o.biomes)) for (const b of BIOME_IDS) if (o.biomes.includes(b) && !s.biomes.includes(b)) s.biomes.push(b); for (const k of ['leviathans', 'abilities', 'photos', 'collectibles', 'landmarks', 'activities'] as const) s[k] = Math.max(s[k], count(o[k])); s.rank = Math.min(5, Math.max(s.rank, count(o.rank)));
+    if (o.kills && typeof o.kills === 'object') for (const [k, v] of Object.entries(o.kills)) if (/^[a-z-]{1,24}$/.test(k)) s.kills[k] = Math.max(s.kills[k] ?? 0, count(v)); if (Array.isArray(o.granted)) for (const g of o.granted) if (typeof g === 'string' && !s.granted.includes(g) && SLOTS.some((k) => COSMETICS[k].some((c) => `${k}:${c.id}` === g))) s.granted.push(g);
+    for (const k of SLOTS) { const w = o.worn?.[k]; if (typeof w === 'string' && this.has(k, w)) s.worn[k] = w; } this.save(); this.onWear();
+  }
   value(k: Stat) { return k === 'biomes' ? this.s.biomes.length : this.s[k]; }
   done(m: Milestone) { return this.value(m.stat) >= m.goal; }
   get earned() { return MILESTONES.filter((m) => this.done(m)).length; } get kills() { return { ...this.s.kills }; } get biomes(): readonly BiomeId[] { return this.s.biomes; } get worn(): Readonly<Record<Slot, string>> { return this.s.worn; }

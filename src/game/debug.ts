@@ -1,6 +1,6 @@
 import { isBiome } from '../core/biomes';
 import { COLLECTIBLES, LANDMARKS } from '../core/collectibles';
-import { COSMETICS, SLOTS } from '../core/trophies';
+import { COSMETICS, SLOTS as WORN } from '../core/trophies';
 import { isCountry, type CountryId } from '../core/countries';
 import { ALL_FORMS, FORMS, isEraWorld, type FormId, type OceanForm } from '../core/forms';
 import { G } from '../core/globals';
@@ -25,6 +25,12 @@ import { FILTERS } from './Photo';
 import { seek } from './checkpoints';
 import { EXPOSURE, type Game } from './Game';
 import { GOD, type GodAct } from './Sandbox';
+import { isScene, type PredatorScene } from './Life';
+import { SLOTS } from '../save/SaveManager';
+import { isDifficulty, isMode } from '../survival/Difficulty';
+import { lifeStages, type LifeStage } from '../survival/lifeStage';
+import { evaluatePredationRisk, type PredationContext } from '../survival/Predation';
+import type { VitalSigns } from '../survival/Vitals';
 
 /** Friendly aliases so a reviewer can ask for what they see. */
 const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', giantSquid: 'giant-squid', giantsquid: 'giant-squid', kraken: 'giant-squid', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro', tyrannosaurus: 'trex', 't-rex': 'trex', tRex: 'trex', raptor: 'velociraptor', pterodactyl: 'pteranodon', mosasaur: 'mosasaurus', lab: 'custom' };
@@ -110,7 +116,7 @@ export function expose(g: Game) {
     /** Where you are in the sea, how strongly each biome is felt, and what can be broken. */ get biome() { return g.reef.biomes.state; },
     /** Call up a Leviathan now: kraken, megalodon or leviathan, or whichever belongs here. */ spawnBoss(kind?: string) { return g.quest.summon(isTitan(kind) ? kind : undefined); }, dismissBoss() { g.quest.hunt.dismiss(); g.dirty = 3; },
     /** The Leviathan: health, phase, and where its weak points are on the screen. */ get boss() { return g.quest.hunt.state; }, /** Move it on to a moment: windup, stagger, circle. */ bossPhase(p: 'windup' | 'stagger' | 'circle') { return g.quest.hunt.pause(p); }, /** Strike it as an ability slot (1 to 3) or a bite (4) would. */ hitBoss(n = 1) { g.dirty = 3; return g.quest.hunt.hit(n - 1); }, setBossHealth(k: number) { const h = g.quest.hunt; h.hp = Math.max(1, h.max * k); if (h.tactile) { h.tactile.hp = h.hp; h.tactile.wear(0); } g.dirty = 3; }, aimBoss() { return g.quest.hunt.aim(); },
-    /** What has been earned, opened and worn. */ get trophies() { return g.quest.state; }, openTrophies() { g.quest.panel.toggle(true); }, closeTrophies() { g.quest.panel.toggle(false); }, /** Open one cosmetic, or all of them with no arguments. */ unlockCosmetic(slot?: string, id?: string) { const T = g.quest.trophies; for (const s of SLOTS) for (const c of COSMETICS[s]) if ((!slot || s === slot) && (!id || c.id === id)) T.grant(s, c.id); g.quest.panel.refresh(); return g.quest.state.unlocked; }, equipCosmetic(slot: string, id: string) { const s = SLOTS.find((k) => k === slot), ok = !!s && g.quest.trophies.wear(s, id); g.quest.panel.refresh(); g.dirty = 3; return ok; },
+    /** What has been earned, opened and worn. */ get trophies() { return g.quest.state; }, openTrophies() { g.quest.panel.toggle(true); }, closeTrophies() { g.quest.panel.toggle(false); }, /** Open one cosmetic, or all of them with no arguments. */ unlockCosmetic(slot?: string, id?: string) { const T = g.quest.trophies; for (const s of WORN) for (const c of COSMETICS[s]) if ((!slot || s === slot) && (!id || c.id === id)) T.grant(s, c.id); g.quest.panel.refresh(); return g.quest.state.unlocked; }, equipCosmetic(slot: string, id: string) { const s = WORN.find((k) => k === slot), ok = !!s && g.quest.trophies.wear(s, id); g.quest.panel.refresh(); g.dirty = 3; return ok; },
     // ---- version 11: things to do, things to find, and the log of both
     /** How much has been found and done: in all, by biome and era, and by animal. */ get collection() { return g.quest.wild.summary; }, /** Every hidden thing, and where it is. */ collectibleList() { return g.quest.wild.items; }, landmarkList() { return g.quest.wild.places; },
     /** What an animal has to do, and how far along each one is; the one you are, if none is named. */ activityList(form?: string) { return g.quest.wild.deeds(form ? ALIAS[form] ?? (form as FormId) : g.form); }, /** Rings and prey set out here now, and the next ring. */ get activityMarks() { return g.quest.wild.marks; },
@@ -161,6 +167,16 @@ export function expose(g: Game) {
     triggerFlip(kind?: TrickId): TrickId | null {
       if (!sea() || !g.body.m.leap) d.becomeForm('dolphin'); g.settle(); if (!g.body.air) g.body.launch(g.reef.env); const s: Record<string, [number, number]> = { backflip: [0, 1], frontflip: [0, -1], barrel: [1, 0], spin: [0, 0], corkscrew: [1, 1] }, [x, y] = (kind && s[kind]) || [0, 0]; g.flip({ x, y, boost: false }); g.dirty = 3; return g.body.tricks.cur;
     },
+    // ---- survival mode, and the saves
+    /** Explore or Survival, exactly as the switch would. */ setGameMode(m: string) { if (!isMode(m)) return false; settings.set({ gameMode: m }); g.dirty = 3; return true; }, setDifficulty(v: string) { if (!isDifficulty(v)) return false; settings.set({ difficulty: v }); g.dirty = 3; return true; },
+    /** The mode, the body's needs, the run so far, and whoever is taking an interest. */
+    getSurvivalState() { const S = g.survival, t = S.threat, { at: _, ...rest } = t ?? { at: null }; return { mode: settings.gameMode, difficulty: settings.difficulty, active: S.on && !S.death, suspended: S.suspended, dead: !!S.death, cause: S.death?.cause ?? null, health: S.vitals.health, hunger: S.vitals.hunger, stamina: S.vitals.stamina, winded: S.vitals.winded, grace: S.grace, invulnerable: S.mercy, eating: S.eating, run: S.state.run, threat: t ? (rest as Omit<typeof t, 'at'>) : null, lifeStage: lifeStages.current }; },
+    /** The odds alone, for any circumstances: no state is read or changed. */ evaluatePredation(c: PredationContext) { return evaluatePredationRisk(c); },
+    /** Stage a meeting, with no grace left: an insect low over the water, a fish under the birds, or a dolphin with a shark behind it. @returns the first look it takes at you. */ triggerPredatorTest(s: PredatorScene) { if (!isScene(s)) return null; g.life.stage(s); return d.getSurvivalState().threat; },
+    /** Take health away, whatever is protecting it. @returns what is left. */ damagePlayer(amount: number, cause = 'Lost to the sea') { g.survival.wound(amount, cause, true); g.dirty = 3; return g.survival.vitals.health; }, setVitals(v: Partial<VitalSigns>) { g.survival.vitals.reset({ ...g.survival.vitals.signs, ...v }); g.dirty = 3; return g.survival.vitals.signs; }, endGrace() { g.survival.expose(); return d.getSurvivalState().threat; },
+    /** Say how well the body is blended in, 0..1, or null to go by what it is doing. */ setCamouflage(k: number | null) { g.survival.hooks.camouflage = () => k ?? 0; }, setLifeStage(s: LifeStage | null) { return lifeStages.set(s); },
+    saveToSlot(n: number | string) { const s = SLOTS.find((k) => k === String(n)); return s ? g.saves.save(s) : { ok: false, error: 'There is no such slot' }; }, loadFromSlot(n: number | string) { const s = SLOTS.find((k) => k === String(n)), r = s ? g.saves.load(s) : { ok: false as const, error: 'There is no such slot' }; g.dirty = 3; return r; }, readSlot(n: number | string) { const s = SLOTS.find((k) => k === String(n)), p = s ? g.saves.read(s) : null; return p?.ok ? p.data : null; },
+    exportSaveCode() { return g.saves.export(); }, importSaveCode(code: string) { const r = g.saves.import(code); g.dirty = 3; return r; }, autosave() { return g.saves.auto(); }, openSaveModal() { g.life.modal.toggle(true); }, closeSaveModal() { g.life.modal.toggle(false); },
     snapshot() { return Object.fromEntries(Object.entries(d as Record<string, unknown>).filter(([, v]) => typeof v !== 'function')); },
   };
   window.__GAME_DEBUG__ = window.__ECHOTIDE__ = window.__echotide = d;

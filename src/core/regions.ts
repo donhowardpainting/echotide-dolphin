@@ -89,6 +89,9 @@ export class WorldSave {
     let raw: { regions?: unknown; found?: unknown; quality?: unknown } | null = null; try { raw = JSON.parse(localStorage.getItem(WORLD_KEY) ?? 'null'); } catch { /* private mode, or a damaged save */ }
     if (!raw || typeof raw !== 'object') return; if (Array.isArray(raw.regions)) for (const r of raw.regions) if (isRegion(r)) this.regions.add(r); if (Array.isArray(raw.found)) for (const f of raw.found) if (typeof f === 'string') this.found.add(f); if (QUALITIES.includes(raw.quality as Quality)) this.quality = raw.quality as Quality;
   }
+  /** For a save file, and back again: what a save knows is added to what is here, so loading an old one never loses anything. */
+  get data() { return { regions: [...this.regions], found: [...this.found] }; }
+  absorb(raw: unknown) { const o = (raw && typeof raw === 'object' ? raw : {}) as { regions?: unknown; found?: unknown }; if (Array.isArray(o.regions)) for (const r of o.regions) if (isRegion(r)) this.regions.add(r); if (Array.isArray(o.found)) for (const f of o.found) if (typeof f === 'string') this.found.add(f); this.write(); }
   write() { try { localStorage.setItem(WORLD_KEY, JSON.stringify({ regions: [...this.regions], found: [...this.found], quality: this.quality })); } catch { /* private mode */ } }
   /** @returns true the first time. */ visit(r: RegionId) { if (this.regions.has(r)) return false; this.regions.add(r); this.write(); return true; }
   find(id: string) { if (this.found.has(id)) return false; this.found.add(id); this.write(); return true; }

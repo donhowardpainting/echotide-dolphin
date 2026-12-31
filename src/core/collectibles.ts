@@ -84,7 +84,9 @@ export const LANDMARKS: readonly Landmark[] = [
 /** What has been found, kept between visits. */
 export class Collection {
   private readonly got = new Set<string>(); private readonly been = new Set<string>(); /** Rises with every find, so the log knows when to redraw. */ version = 0;
-  constructor() { try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { items?: unknown; places?: unknown } | null, take = (v: unknown, all: readonly { id: string }[], into: Set<string>) => { if (Array.isArray(v)) for (const k of all) if (v.includes(k.id)) into.add(k.id); }; take(o?.items, COLLECTIBLES, this.got); take(o?.places, LANDMARKS, this.been); } catch { /* private mode, or somebody else's data */ } }
+  constructor() { try { this.take(JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* private mode, or somebody else's data */ } }
+  /** For a save file. Taking one in only ever adds finds. */ get data() { return { items: [...this.got], places: [...this.been] }; } absorb(raw: unknown) { this.take(raw); this.save(); }
+  private take(raw: unknown) { const o = raw as { items?: unknown; places?: unknown } | null, take = (v: unknown, all: readonly { id: string }[], into: Set<string>) => { if (Array.isArray(v)) for (const k of all) if (v.includes(k.id)) into.add(k.id); }; take(o?.items, COLLECTIBLES, this.got); take(o?.places, LANDMARKS, this.been); }
   private save() { this.version++; try { localStorage.setItem(KEY, JSON.stringify({ items: [...this.got], places: [...this.been] })); } catch { /* private mode */ } }
   has(id: string) { return this.got.has(id) || this.been.has(id); }
   /** @returns true the first time. */ find(id: string) { if (this.got.has(id) || !COLLECTIBLES.some((c) => c.id === id)) return false; this.got.add(id); this.save(); return true; }
