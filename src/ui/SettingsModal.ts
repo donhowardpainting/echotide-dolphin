@@ -4,6 +4,7 @@ import { ACTIONS, keyFor, keyName, SENSITIVITY, settings, type ActionId, type Ca
 import { GEAR } from './PauseHub';
 import { glyph, navHint, type Glyph } from './xbox';
 import { ModeSwitch } from '../survival/ModeSwitch';
+import { LearnedAISwitch } from '../ai/LearnedAISwitch';
 
 /** What each action is called, and where it lives on a controller. */
 const NAMED: Record<ActionId, [name: string, pad: Glyph[]]> = {
@@ -29,6 +30,7 @@ export class SettingsModal {
     const r = e.querySelector<HTMLInputElement>('input')!; r.addEventListener('input', () => settings.set({ mouseSensitivity: Number(r.value) }));
     addEventListener('keydown', (v) => { const a = this.waiting; if (!a || !this.open) return; v.preventDefault(); v.stopImmediatePropagation(); if (v.repeat) return; if (v.code === 'Escape' && a !== 'menu') { this.wait(null, 'Nothing changed'); return; } if (settings.bind(a, v.code)) this.wait(null, `${NAMED[a][0]} is now ${keyName(v.code)}`); else this.note.textContent = `${keyName(v.code)} is kept for menus. Try another`; }, true);
     settings.onChange(() => { this.sync(); this.onChange(); }); this.sync(); root.append(e);
+    const ai = new LearnedAISwitch(); ai.onGesture = () => this.onGesture(); mode.el.before(ai.el);
   }
   /** A key is being chosen, which has the keyboard to itself. */ get capturing() { return !!this.waiting; }
   /** Stop waiting for a key. @returns true if it was. */ cancel() { if (!this.waiting) return false; this.wait(null, 'Nothing changed'); return true; }
