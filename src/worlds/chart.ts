@@ -48,7 +48,7 @@ export function* drawChart(id: RegionId, reef: Reef): Generator<void, Chart> {
     const lit = 1 + clamp((sx + sz) * 0.42, -0.34, 0.34); r *= lit; e *= lit; b *= lit;
     /* contours, faded where the ground is too flat for one to mean anything, and the waterline */
     if (steep > 0.03) { const f = -y / step, off = (Math.abs(f - Math.round(f)) * step) / steep / m, line = clamp(1.15 - off, 0, 1) * smooth(0.03, 0.12, steep); if (y > 0.4 || Math.round(f) < 1) { const shore = clamp(1.6 - Math.abs(y) / steep / m, 0, 1); mix([255, 250, 232], shore * 0.9); } else mix(-y > 45 ? [150, 190, 235] : [6, 44, 78], line * (-y > 45 ? 0.3 : 0.34)); }
-    if (R && R.roof(x, z) < 100) { const rim = R.roof(x + 1.6, z) > 100 || R.roof(x - 1.6, z) > 100 || R.roof(x, z + 1.6) > 100 || R.roof(x, z - 1.6) > 100; mix(ICE, rim ? 0.95 : 0.6); }
+    if (R && !home && R.roof(x, z) < 100) { const rim = R.roof(x + 1.6, z) > 100 || R.roof(x - 1.6, z) > 100 || R.roof(x, z + 1.6) > 100 || R.roof(x, z - 1.6) > 100; mix(ICE, rim ? 0.95 : 0.6); }
     const out = beyond(id, x, z); if (out > 0) mix(VOID, 0.66 + 0.3 * smooth(0, 40, out)); const q = (j * n + i) * 4; px[q] = r; px[q + 1] = e; px[q + 2] = b; px[q + 3] = 255;
   } }
   g.putImageData(img, 0, 0);

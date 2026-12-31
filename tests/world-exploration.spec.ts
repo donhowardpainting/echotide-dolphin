@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-/** Whole-Earth exploration: eight seas loaded one at a time, four depth zones, twenty-eight discoveries, sonar and the World Map. */
+/** Whole-Earth exploration: eight seas loaded one at a time, four depth zones, thirty-six discoveries, sonar and the World Map. */
 type Snap = Record<string, any>;
 const SHOTS = process.env.SHOTS_WORLD ?? '/workspace/shots/echotide-world';
 const DESKTOP = { width: 1280, height: 720 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 640, height: 400 };
@@ -29,7 +29,7 @@ async function tidy(p: Page, must: string[]) {
 }
 
 test('eight seas, one loaded at a time, and nothing left behind', async ({ page }) => {
-  await page.setViewportSize(SMALL); await frozen(page); await step(page, 5); await frames(page); const s0 = await stats(page); expect(s0).toMatchObject({ region: 'caribbean', loadedRegions: ['caribbean'], visitedRegions: ['caribbean'], totalDiscoveries: 28, discoveredCount: 0 });
+  await page.setViewportSize(SMALL); await frozen(page); await step(page, 5); await frames(page); const s0 = await stats(page); expect(s0).toMatchObject({ region: 'caribbean', loadedRegions: ['caribbean'], visitedRegions: ['caribbean'], totalDiscoveries: 36, discoveredCount: 0 });
   const seen: Record<string, number> = {};
   for (const id of [...IDS.slice(1), 'caribbean']) {
     expect(await api(page, 'travelRegion', id)).toBe(true); await step(page, 5); await frames(page); const s = await stats(page); perf(id, s); seen[id] = s.geometries;
@@ -66,7 +66,7 @@ test('sonar finds what has not been found, and what is found stays found', async
   await api(page, 'gotoDiscovery', ping.id, false); expect((await stats(page)).discoveredCount, 'near is not found').toBe(0);
   const toast = page.locator('#discovery-toast'), shots: Record<string, string> = { 'yonaguni-pyramid': '03-sunken-pyramid-desktop', 'megalodon-tooth': '04-megalodon-fossil-desktop' }; let n = 0;
   for (const [id, name] of [['yonaguni-pyramid', 'Yonaguni'], ['megalodon-tooth', 'Megalodon'], ['hydrothermal-vents', 'Black Smoker'], ['ichthyosaur-skeleton', 'Ichthyosaur']]) {
-    await api(page, 'gotoDiscovery', id); await step(page, 3); const s = await stats(page); expect(s.discoveredCount).toBe(++n); expect(s.discoveredIds).toContain(id); await expect(toast).toBeVisible(); await expect(toast).toContainText(name); await expect(page.locator('#region-pill')).toContainText(`${n}/28`); if (shots[id]) await shot(page, shots[id]);
+    await api(page, 'gotoDiscovery', id); await step(page, 3); const s = await stats(page); expect(s.discoveredCount).toBe(++n); expect(s.discoveredIds).toContain(id); await expect(toast).toBeVisible(); await expect(toast).toContainText(name); await expect(page.locator('#region-pill')).toContainText(`${n}/36`); if (shots[id]) await shot(page, shots[id]);
   }
   await expect(toast, 'and it leaves by itself').toBeHidden({ timeout: 40_000 });
   await page.keyboard.press('p'); await expect(page.locator('#sonar-readout'), 'P sends a ping').toBeVisible(); await expect(page.locator('#sonar-readout')).not.toContainText('Ichthyosaur');
@@ -78,9 +78,9 @@ test('sonar finds what has not been found, and what is found stays found', async
 test('the World Map: from the menu, by M, from the pill; tabs, travel and graphics', async ({ page }) => {
   await page.setViewportSize(DESKTOP); await frozen(page); await api(page, 'gotoDiscovery', 'coral-cathedral'); await api(page, 'gotoDiscovery', 'polar-schooner'); await step(page, 3); const M = page.locator('#world-map'), tab = (t: string) => page.locator(`[data-tab="${t}"][role=tab]`);
   await page.keyboard.press('m'); await expect(M).toBeVisible(); await page.keyboard.press('m'); await expect(M).toBeHidden(); await page.locator('#region-pill').click(); await expect(M).toBeVisible(); await page.keyboard.press('Escape'); await expect(M).toBeHidden();
-  await page.locator('#menu-btn').click(); await page.locator('[data-hub=worldmap]').click(); await expect(M).toBeVisible(); await expect(page.locator('#pause-hub')).toBeHidden(); await expect(M.locator('[data-pin]')).toHaveCount(8); await expect(M.locator('[data-pin=antarctica]')).toContainText('1/3');
+  await page.locator('#menu-btn').click(); await page.locator('[data-hub=worldmap]').click(); await expect(M).toBeVisible(); await expect(page.locator('#pause-hub')).toBeHidden(); await expect(M.locator('[data-pin]')).toHaveCount(8); await expect(M.locator('[data-pin=antarctica]')).toContainText('1/4');
   const spill = await M.evaluate((e) => { const b = e.querySelector('.wm-sea')!.getBoundingClientRect(); return [...e.querySelectorAll('.wm-pin .ring, .wm-pin text')].filter((t) => { const r = t.getBoundingClientRect(); return r.width > 0 && (r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom); }).map((t) => t.textContent || 'pin'); }); expect(spill, 'every pin and label is on the map').toEqual([]);
-  await tab('codex').click(); await expect(M.locator('[data-entry]:visible')).toHaveCount(28); await M.locator('[data-filter=wreck]').click(); await expect(M.locator('[data-entry]:visible')).toHaveCount(3); await M.locator('[data-filter=wonder]').click(); await expect(M.locator('[data-entry]:visible')).toHaveCount(5);
+  await tab('codex').click(); await expect(M.locator('[data-entry]:visible')).toHaveCount(36); await M.locator('[data-filter=wreck]').click(); await expect(M.locator('[data-entry]:visible')).toHaveCount(3); await M.locator('[data-filter=wonder]').click(); await expect(M.locator('[data-entry]:visible')).toHaveCount(13);
   for (const q of ['high', 'medium', 'low']) { await M.locator(`[data-quality=${q}]`).click(); await expect(M.locator(`[data-quality=${q}]`)).toHaveAttribute('aria-pressed', 'true'); expect((await stats(page)).qualityTier).toBe(q); }
   await tab('map').click(); await M.locator('[data-pin=pacific] .hit').click(); await expect(M.locator('.wm-card')).toContainText('Pacific'); await expect(M.locator('.wm-go')).toHaveText(/Travel Here/); await shot(page, '05-world-map-desktop');
   await M.locator('.wm-go').click(); await expect(M).toBeHidden(); await expect.poll(async () => (await stats(page)).region).toBe('pacific'); expect((await stats(page)).loadedRegions).toEqual(['pacific']); await page.reload(); await ready(page); expect((await stats(page)).qualityTier, 'graphics are remembered').toBe('low');

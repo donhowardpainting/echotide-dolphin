@@ -48,7 +48,7 @@ export const REGIONS: Record<RegionId, Region> = {
     climate: { water: { surf: '#48C4DA', pelagic: '#124E8C', abyss: '#0A2354', absorb: [0.046, 0.0215, 0.0145] }, light: { beam: [0.66, 0.96, 1.0], mood: [1.5, 0.7, 1.1, 1.15] }, sky: { zenith: [0.26, 0.46, 0.74], horizon: [0.84, 0.92, 0.98], haze: [1.02, 0.95, 0.92], light: [1.5, 1.46, 1.46], sun: [0.5, 0.6, -0.62], cloud: 0.05 }, land: land([0.76, 0.82, 0.88], [0.3, 0.34, 0.4]) },
   },
   arctic: {
-    id: 'arctic', name: 'Arctic Ocean', short: 'Arctic', lat: 79, lon: 15, color: '#7BE8C4', depths: [22, 60], blurb: 'Pack ice, crystal arches and the aurora pouring green light through the floes.',
+    id: 'arctic', name: 'Arctic Ocean', short: 'Arctic', lat: 79, lon: 15, color: '#7BE8C4', depths: [10, 60], blurb: 'Pack ice, crystal arches and the aurora pouring green light through the floes.',
     next: { N: 'pacific', E: 'mariana-trench', S: 'mediterranean', W: 'chesapeake' }, arrive: [2, -12, 42, 0], ground: [0.30, 0.38, 0.46, 0.7], aurora: 0.42, ice: 0.25, absent: ['turtle', 'manta', 'squid'],
     climate: { water: { surf: '#3A9CC8', pelagic: '#0E3F7C', abyss: '#071A44', absorb: [0.048, 0.022, 0.0155] }, light: { beam: [0.62, 1.0, 0.88], mood: [1.2, 0.7, 1.2, 1.05] }, sky: { zenith: [0.12, 0.24, 0.48], horizon: [0.62, 0.72, 0.84], haze: [0.96, 0.72, 0.66], light: [1.36, 1.3, 1.32], sun: [0.58, 0.44, -0.68], cloud: 0.02 }, land: land([0.5, 0.56, 0.64], [0.16, 0.18, 0.22]) },
   },

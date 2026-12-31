@@ -1,6 +1,10 @@
 import { AdditiveBlending, DoubleSide, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type Group, type Material } from 'three';
 import type { Discovery } from '../core/discoveries';
 import { MARINE } from '../fungi/marine';
+import { BAY_FRAMES } from '../wonders/BiolumBay';
+import { CAVE_FRAMES } from '../wonders/CenoteCave';
+import { chimney, RIDGE_FRAMES, STACKS } from '../wonders/HydrothermalVent';
+import { ICON_FRAMES } from '../wonders/IconicSpots';
 import { G } from '../core/globals';
 import { noise3, smooth, TAU, type Rng } from '../core/math';
 import { Geo, type V3 } from '../creatures/Geo';
@@ -10,7 +14,7 @@ import { STEP, STEPS } from './regionGround';
 
 /** Everything a sculptor needs: where to put solid things and glowing things, and how to say what can be bumped into. Origin at the landmark's heart. */
 export interface Site {
-  d: Discovery; solid: Group; glow: Group; R: Rng; q: number; /** Ground under it, on this scale. */ g: number;
+  d: Discovery; solid: Group; glow: Group; R: Rng; q: number; /** Ground under it, on this scale. */ g: number; /** And under any other place near it. */ h(x: number, z: number): number;
   ball(x: number, y: number, z: number, r: number): void; post(pts: V3[], r: number, thread?: boolean): void; tuned: Tuned[];
   lamp(x: number, y: number, z: number, reach: number, colour: [number, number, number], k: number): void;
   /** Materials are made once per region. */ mat(key: string, make: () => Material): Material;
@@ -63,7 +67,7 @@ function megTooth(g: Geo, rows: number, cols: number, k: number, saw: number) {
 }
 
 const SCULPT: Record<string, (s: Site) => void> = {
-  ...MARINE,
+  ...MARINE, ...BAY_FRAMES, ...CAVE_FRAMES, ...RIDGE_FRAMES, ...ICON_FRAMES,
   'yonaguni-pyramid'(s) {
     const g = new Geo(), R = s.R, G0 = s.g, on: Vector3[] = [], marks: Parameters<typeof glyphs>[1] = [];
     STEPS.forEach(([a, b], i) => { const y = G0 + i * STEP, h = STEP / 2; g.box([0, y + h - 0.3, 0], [a, h + 0.3, b], Z4); g.box([0, y + STEP - 0.06, 0], [a + 0.18, 0.14, b + 0.18], Z4); /* bites and half steps, so no two ledges match */
@@ -171,12 +175,12 @@ const SCULPT: Record<string, (s: Site) => void> = {
     s.tuned.push(new Glints(s.glow, R, 150, { mode: 'rise', from: [V(0, s.g, 0)], tall: 32, spread: 13, size: 0.06, colour: 'mix(vec3(.7, 1., .4), vec3(1., .9, .5), s.z) * .7' }));
   },
   'hydrothermal-vents'(s) {
-    const R = s.R, g = new Geo(), tops: Vector3[] = [], stacks: [number, number, number, number][] = [[0, -1, 10.5, 1.9], [-5.4, 1.4, 7.4, 1.5], [5, 1.8, 8.4, 1.6], [2.4, -6, 12.5, 2], [-6.6, -5.6, 9.6, 1.7], [9.6, -4.4, 6.6, 1.3], [-10.6, 3.6, 5, 1.1]];
-    stacks.forEach(([x, z, h, r], n) => { const p: V3[] = [], q: number[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([x + 0.5 * noise3(t * 3, n, 1) * t * 2, s.g - 0.5 + h * t, z + 0.5 * noise3(t * 3, n, 7) * t * 2]); q.push(r * (1.25 - 0.85 * Math.pow(t, 0.7)) * (1 + 0.28 * noise3(t * 6, n * 2, 3))); } const b = g.n; g.tube(p, q, Math.round(12 + 8 * s.q), [0, 0, n, 0], 5); for (let i = b; i < g.n; i++) { const px = g.pos[i * 3], py = g.pos[i * 3 + 1], pz = g.pos[i * 3 + 2], k = 0.34 * noise3(px * 1.3, py * 0.9, pz * 1.3) + 0.14 * noise3(px * 3.4, py * 2.4, pz * 3.4); g.pos[i * 3] += k; g.pos[i * 3 + 2] += k * 0.8; }
+    const R = s.R, g = new Geo(), tops: Vector3[] = [], stacks = STACKS;
+    stacks.forEach(([, , , r], n) => { const p: V3[] = [], q: number[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push(chimney(n, t, s.g)); q.push(r * (1.25 - 0.85 * Math.pow(t, 0.7)) * (1 + 0.28 * noise3(t * 6, n * 2, 3))); } const b = g.n; g.tube(p, q, Math.round(12 + 8 * s.q), [0, 0, n, 0], 5); for (let i = b; i < g.n; i++) { const px = g.pos[i * 3], py = g.pos[i * 3 + 1], pz = g.pos[i * 3 + 2], k = 0.34 * noise3(px * 1.3, py * 0.9, pz * 1.3) + 0.14 * noise3(px * 3.4, py * 2.4, pz * 3.4); g.pos[i * 3] += k; g.pos[i * 3 + 2] += k * 0.8; }
       for (let k = 0; k < 3; k++) { const a = R() * TAU, t = 0.25 + R() * 0.45, o = p[Math.round(t * 8)], l = 0.9 + R() * 1.3; g.tube([[o[0], o[1], o[2]], [o[0] + Math.cos(a) * r * 0.9, o[1] + l * 0.4, o[2] + Math.sin(a) * r * 0.9], [o[0] + Math.cos(a) * r * 1.0, o[1] + l * 1.5, o[2] + Math.sin(a) * r * 1.0]], [0.36, 0.3, 0.17], 9, [0, 0.8, n, 0], 3); } const e = p[8]; tops.push(V(e[0], e[1] + 0.1, e[2])); s.post([p[0], p[4], p[8]], r * 0.95); });
     s.solid.add(mesh(g.build(), solid({ frag: 'vec3 w3 = tw(N); vec4 a = tri(vW, w3, .21), b = tri(vW, w3, .93); alb = mix(vec3(.030, .026, .030), vec3(.23, .17, .13), clamp(a.g * .5 + b.g * .55 - .1, 0., 1.)); alb = mix(alb, vec3(.55, .42, .20), smoothstep(.60, .74, b.r) * .4); float cr = smoothstep(.042, .0, abs(a.r - .5)) + .5 * smoothstep(.03, .0, abs(b.r - .5)) * smoothstep(.45, .6, a.r), up = smoothstep(.80, 1., vPart.y); emis = vec3(2.3, .66, .10) * (cr * (.65 + .35 * sin(uTime * 1.7 + vW.y * 1.3 + vPart.z * 2.)) + up * .55 * b.g); N = normalize(N + vec3(a.b + b.b - 1., b.a - .5, a.a - .5) * 1.7); ao = .5 + .5 * b.g; gloss = .05;' })));
     const pl = plumes(tops, 21, 2.7); s.glow.add(pl); s.tuned.push(new Glints(s.glow, R, 420, { mode: 'rise', from: tops, tall: 19, spread: 1.8, size: 0.11, colour: 'mix(vec3(2.2, .75, .12), vec3(1.6, .28, .05), s.z)' }));
-    const at: Spot[] = []; for (let i = 0; i < 96; i++) { const b = stacks[i % stacks.length], a = R() * TAU, r = b[3] * (1.35 + R() * 1.5), k = 0.75 + R() * 1.0; at.push({ x: b[0] + Math.cos(a) * r, y: s.g - 0.1, z: b[1] + Math.sin(a) * r, s: [k, k * (0.8 + R() * 0.6), k], yaw: R() * 6, lean: [Math.cos(a) * 0.25, Math.sin(a) * 0.25], col: C(['#FF3B5C', '#FF5A3C', '#FF4FA0', '#38F0E0'][i % 7 === 3 ? 3 : Math.floor(R() * 3)]) }); }
+    const at: Spot[] = []; for (let i = 0; i < 96; i++) { const b = stacks[i % stacks.length], a = R() * TAU, r = b[3] * (1.35 + R() * 1.5), k = 0.75 + R() * 1.0; at.push({ x: b[0] + Math.cos(a) * r, y: s.g - 0.1, z: b[1] + Math.sin(a) * r, s: [k, k * (0.8 + R() * 0.6), k], yaw: R() * 6, lean: [Math.cos(a) * 0.25, Math.sin(a) * 0.25], col: C(['#FF3B3C', '#FF5A2C', '#FF2A30', '#FF8A3C'][i % 7 === 3 ? 3 : Math.floor(R() * 3)]) }); }
     s.tuned.push(new LodField(s.solid, cluster(R, 11, 7, 0.55, 1.7, 0.075, true), cluster(R, 5, 4, 0.55, 1.7, 0.12, true), solid({ noShadow: true, world: '{ float h = p.y * .5; w.x += h * h * .25 * sin(uTime * 1.1 + w.z * .8); w.z += h * h * .2 * cos(uTime * .9 + w.x * .7); }', frag: 'if (vPart.x > .5) { float f = texture(uNoise, vec2(vUv.x * 5., vUv.y * .6)).g; alb = vTint * (.4 + .6 * f); emis = vTint * vTint * (.42 + .5 * f) * (.8 + .2 * sin(uTime * 1.6 + vW.x * 3.)); sss = .6; } else { alb = vec3(.46, .42, .38) * (.4 + .5 * texture(uNoise, vec2(vUv.x, vUv.y * 5.)).g); gloss = .1; }' }), at, { near: 20, far: 60 }));
     s.lamp(0, -1, -1.5, 30, [1, 0.42, 0.1], 2.6); s.lamp(3, 5, -5, 24, [1, 0.32, 0.08], 1.5);
   },
@@ -186,8 +190,8 @@ export const OYSTER = 'vec4 a = texture(uNoise, vO.xy * 2.2 + vO.z), b = texture
 export function kelpField(s: Pick<Site, 'solid' | 'R' | 'mat'>, at: Spot[]) {
   const plant = (blades: number, seg: number, stems: number) => { const g = new Geo(), R = s.R; for (let k = 0; k < stems; k++) { const p: V3[] = [], a = (k / stems) * TAU; for (let i = 0; i <= 10; i++) { const t = i / 10, b = a + t * 4; p.push([Math.cos(b) * 0.2 * (1 - t * 0.5), t, Math.sin(b) * 0.2 * (1 - t * 0.5)]); } g.tube(p, p.map((_, i) => 0.07 * (1 - i * 0.05)), seg, [0, 0, k, 0]); }
     for (let i = 0; i < blades; i++) { const t = 0.05 + (i / blades) * 0.94, a = i * 2.4 + R(), l = (0.5 + R() * 0.4) * (0.7 + 0.5 * Math.sin(t * 3)), c = Math.cos(a), n = Math.sin(a), b = g.n, w = 0.105, rows = blades > 40 ? 5 : 2; for (let r = 0; r <= rows; r++) { const u = r / rows, x = 0.16 + l * u, y = t + 0.012 * u - 0.03 * u * u * (1 + R() * 0.2), wd = w * Math.sin(0.35 + u * 2.6) + 0.01; for (const e of [-1, 1]) g.v(c * x - n * wd * e, y + e * 0.003, n * x + c * wd * e, e * 0.5 + 0.5, u, [1, u, i, 0]); } for (let r = 0; r < rows; r++) { const q = b + r * 2; g.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } if (blades > 40) g.blob([c * 0.2, t + 0.002, n * 0.2], [0.07, 0.0045, 0.07], 4, 6, [2, 0, i, 0]); } return g.build(); };
-  return new LodField(s.solid, plant(92, 6, 3), plant(26, 3, 1), s.mat('kelp', () => solid({ side: DoubleSide, noShadow: true, local: 'if (aPart.x > .5 && aPart.x < 1.5) p.y += .006 * aPart.y * sin(uTime * 1.3 + aPart.z * 1.7);', world: '{ vec3 o = (M * vec4(0., 0., 0., 1.)).xyz; float h = max(w.y - o.y, 0.) / 34., a = uTime * .55 + o.x * .11 + o.z * .09; w.x += h * h * (2.6 * sin(a) + .7 * sin(a * 2.1 + h * 5.)); w.z += h * h * 2. * cos(a * .8 + h * 2.); }', frag: YIELD + 'float y = vO.y, rib = smoothstep(.10, .0, abs(vUv.x - .5)), wr = texture(uNoise, vUv * vec2(.5, 1.1) + vPart.z * .37).g; if (vPart.x > .5) { alb = mix(vec3(.075, .125, .022), vec3(.44, .47, .085), y * .55 + wr * .45); alb = mix(alb, vec3(.60, .58, .17), rib * .35); sss = 1.7; gloss = .28; if (vPart.x > 1.5) { alb = vec3(.62, .56, .16); gloss = .5; } } else { alb = mix(vec3(.12, .10, .03), vec3(.34, .29, .07), y); gloss = .2; } ao = .55 + .45 * smoothstep(.0, .3, y); emis = vec3(.30, .36, .06) * smoothstep(.55, 1., y) * .12;' })), at, { near: 24, far: 105 });
+  return new LodField(s.solid, plant(92, 6, 3), plant(26, 3, 1), s.mat('kelp', () => solid({ side: DoubleSide, noShadow: true, local: 'if (aPart.x > .5 && aPart.x < 1.5) p.y += .006 * aPart.y * sin(uTime * 1.3 + aPart.z * 1.7);', world: '{ vec3 o = (M * vec4(0., 0., 0., 1.)).xyz; float h = max(w.y - o.y, 0.) / 34., a = uTime * .55 + o.x * .11 + o.z * .09; w.x += h * h * (2.6 * sin(a) + .7 * sin(a * 2.1 + h * 5.)); w.z += h * h * 2. * cos(a * .8 + h * 2.); }', frag: YIELD + 'float y = vO.y, rib = smoothstep(.10, .0, abs(vUv.x - .5)), wr = texture(uNoise, vUv * vec2(.5, 1.1) + vPart.z * .37).g; if (vPart.x > .5) { alb = mix(vec3(.105, .098, .016), vec3(.62, .44, .065), y * .55 + wr * .45); alb = mix(alb, vec3(.74, .56, .15), rib * .35); sss = 1.7; gloss = .28; if (vPart.x > 1.5) { alb = vec3(.62, .56, .16); gloss = .5; } } else { alb = mix(vec3(.12, .10, .03), vec3(.34, .29, .07), y); gloss = .2; } ao = .55 + .45 * smoothstep(.0, .3, y); emis = vec3(.46, .30, .045) * smoothstep(.35, 1., y) * .24;' })), at, { near: 24, far: 105 });
 }
 
 /** Carve one landmark. */
-export function sculpt(s: Site) { SCULPT[s.d.id](s); }
+export function sculpt(s: Site) { /* some are nothing but what lives there */ SCULPT[s.d.id]?.(s); }

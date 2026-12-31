@@ -1,5 +1,6 @@
 import { fbm2, lerp, noise2, smooth } from '../core/math';
 import { inRegion } from '../core/discoveries';
+import { shapeAway } from '../wonders/ground';
 import { CENTRE, type RegionId } from '../core/regions';
 
 export interface Ground { y: number; rock: number }
@@ -34,7 +35,7 @@ const GROUNDS: Record<Away, (u: number, v: number) => Ground> = {
 export function groundOf(id: RegionId): GroundFn | null {
   if (id === 'caribbean') return null; const f = GROUNDS[id], pads = inRegion(id).filter((d) => d.pad > 0);
   return (x, z) => {
-    const u = x - CENTRE.x, v = z - CENTRE.z, o = f(u, v); for (const p of pads) { const du = u - p.at[0], dv = v - p.at[1], d = Math.hypot(du, dv), k = smooth(p.pad * 1.35, p.pad * 0.62, d + 2 * noise2(u * 0.12, v * 0.12)); if (k <= 0) continue; o.y = lerp(o.y, -(p.depth + p.rise) + 0.18 * noise2(u * 0.25, v * 0.25), k); o.rock = lerp(o.rock, id === 'mariana-trench' ? 0.7 : 0.12, k);
+    const u = x - CENTRE.x, v = z - CENTRE.z, o = f(u, v); shapeAway(id, u, v, o); for (const p of pads) { const du = u - p.at[0], dv = v - p.at[1], d = Math.hypot(du, dv), k = smooth(p.pad * 1.35, p.pad * 0.62, d + 2 * noise2(u * 0.12, v * 0.12)); if (k <= 0) continue; o.y = lerp(o.y, -(p.depth + p.rise) + 0.18 * noise2(u * 0.25, v * 0.25), k); o.rock = lerp(o.rock, id === 'mariana-trench' ? 0.7 : 0.12, k);
       /* the pyramid is a hill as far as a swimmer is concerned */ if (p.id === 'yonaguni-pyramid') STEPS.forEach(([a, b], i) => { if (Math.abs(du) < a - 0.7 && Math.abs(dv) < b - 0.7) o.y = -(p.depth + p.rise) + (i + 1) * STEP - 0.25; }); }
     return o;
   };
