@@ -268,12 +268,12 @@ export class WorldExplorer {
   private auto = 0; private get detail() { return this.save.quality === 'auto' ? STEPS[this.auto] : FIXED[this.save.quality]; } /** Most pixels to a point. */ get cap() { return this.detail.cap; }
   private get note() { return this.save.quality === 'auto' ? (this.auto ? `Eased down to keep ${Math.round(this.g.fps)} fps smooth` : 'Adjusts itself to stay smooth') : ''; }
   setQuality(q: Quality) { this.save.quality = q; this.save.write(); this.auto = this.slow = this.fine = this.rises = 0; this.apply(); this.g.resize(); this.map.state(this.here, q, this.note); return q; }
-  /** A phone on Auto begins with the plain light it has always had, and is given the rest only after it has kept up its pace for a while; if that proves too much, it is not tried again. Asked for by name, it gets it. */
-  private gift = 0; private get rich() { const T = this.g.tier, most = T === 'high' ? 2 : T === 'medium' || T === 'mobile' ? 1 : 0, d = this.detail.fx; return Math.min(most, T === 'mobile' && this.save.quality === 'auto' ? (this.gift === 1 ? d : 0) : d); }
+  /** A phone begins with the plain light it has always had, whatever is asked for, and is given the rest only after it has kept up its pace for a while; the moment that costs it any, it is taken back and not tried again. */
+  private gift = 0; private lag = 0; private get rich() { const T = this.g.tier, most = T === 'high' ? 2 : T === 'medium' || T === 'mobile' ? 1 : 0, d = this.detail.fx; return Math.min(most, T === 'mobile' && this.gift !== 1 ? 0 : d); }
   private apply() { const d = this.detail; G.uFx.value.x = this.rich; G.uFx.value.y = still() ? 0.15 : 1; this.seas.scene?.tune(d.density, d.reach); this.wonders.tune(d.density, d.reach); this.g.dirty = 3; }
   private pace(dt: number) {
-    this.dt += dt; const g = this.g; if (this.save.quality !== 'auto' || g.review || g.sheet || g.busy || this.crossing.active || this.crossing.busy || document.hidden || g.frames < 90 || dt > 0.24) return; const f = g.fps; this.slow = f < SLOW ? this.slow + dt : Math.max(0, this.slow - dt); this.fine = f > FINE ? this.fine + dt : 0;
-    if (g.tier === 'mobile') { if (this.gift === 0 && this.auto === 0 && this.fine > 15) { this.gift = 1; this.fine = 0; this.apply(); return; } if (this.gift === 1 && this.slow > 1.5) { this.gift = 2; this.slow = this.fine = 0; this.apply(); return; } }
+    this.dt += dt; const g = this.g; const own = this.save.quality === 'auto', phone = g.tier === 'mobile'; if (!(own || phone) || g.review || g.sheet || g.busy || this.crossing.active || this.crossing.busy || document.hidden || g.frames < 90 || dt > 0.24) return; const f = g.fps; this.slow = f < SLOW ? this.slow + dt : Math.max(0, this.slow - dt); this.fine = f > FINE ? this.fine + dt : 0;
+    if (phone) { this.lag = this.gift === 1 && f < FINE - 3 ? this.lag + dt : 0; if (this.gift === 0 && this.detail.fx > 0 && this.fine > 15) { this.gift = 1; this.fine = 0; this.apply(); return; } if (this.lag > 1.5) { this.gift = 2; this.lag = this.slow = this.fine = 0; this.apply(); return; } if (!own) return; }
     if (this.slow > 2.5 && this.auto < STEPS.length - 1) { this.auto++; this.slow = this.fine = 0; this.apply(); g.resize(); } else if (this.fine > 20 && this.auto > 0 && this.rises < 2) { this.auto--; this.rises++; this.fine = 0; this.apply(); g.resize(); }
   }
 
