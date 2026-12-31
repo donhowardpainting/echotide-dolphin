@@ -99,7 +99,7 @@ export class Progression {
     const g = this.g, s = this.store.s; if ((this.tick -= dt) <= 0) { this.tick = 1; this.day(); this.check(); this.store.flush(); }
     const f = g.form, on = TRAINED.includes(f), l = this.level(f), k = this.levels.share(f), ready = this.waiting, key = `${on} ${l} ${k.toFixed(2)} ${ready}`; if (key !== this.last) { this.last = key; const c = this.chip; c.classList.toggle('on', on); c.classList.toggle('ready', ready); c.querySelector('b')!.textContent = `Lv ${l}`; c.style.setProperty('--k', k.toFixed(2)); c.setAttribute('aria-label', `Level ${l}. ${ready ? 'A reward is waiting. ' : ''}Open the Quest Board`); }
     this.board.frame(`${s.day} ${this.store.version} ${this.levels.version} ${this.den.version} ${f}`);
-    /* It waits its turn: never over another message, never in a menu, and never while time stands still. */ if (g.hud.speaking || g.busy || g.sheet || g.frozen || g.hold || g.lens.on || g.quest.hunt.active || g.survival.threat) { this.quiet = 0; return; } if ((this.quiet += dt) > 1.2) this.speak();
+    /* It waits its turn: never over another message, never in a menu, and never while time stands still. */ if (g.hud.speaking || g.busy || g.sheet || g.frozen || g.hold || g.lens.on || g.microbe.on || g.quest.hunt.active || g.survival.threat) { this.quiet = 0; return; } if ((this.quiet += dt) > 1.2) this.speak();
   }
   /** Say the next thing there is to say. */
   speak() { const w = this.words.shift(); if (!w) return null; this.quiet = 0; this.g.hud.toast(w.title, w.line); this.g.audio.fanfare(w.tune); magic.burst((['quest', 'level', 'badge'] as const)[w.tune] ?? 'quest', this.g.hud.said); this.g.feel(w.tune ? 'rank' : 'gift', 0.7); return w.title; }

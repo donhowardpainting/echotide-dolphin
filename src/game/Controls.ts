@@ -21,7 +21,7 @@ export class Controls {
     const p = g.input.pad, H = g.hud; p.onGesture = () => g.input.onGesture(); H.device(p.device);
     p.onConnect = (n) => H.notice.show(`${n} Connected`, true); p.onDisconnect = (n) => { g.haptics.stop(); H.notice.show(`${n} Disconnected`, false); };
     p.onDevice = (d) => { H.device(d); g.hintT = Math.max(g.hintT, 7); g.dirty = Math.max(g.dirty, 1); };
-    p.roam = () => g.quest.photo.open || (g.lens.on && !g.menu); p.onRoam = (b) => { if (g.lens.on) g.lens.press(b); else g.quest.photo.press(b); }; p.sheet = () => g.menu;
+    p.roam = () => g.quest.photo.open || ((g.lens.on || g.microbe.on) && !g.menu); p.onRoam = (b) => { if (g.microbe.on) g.microbe.press(b); else if (g.lens.on) g.lens.press(b); else g.quest.photo.press(b); }; p.sheet = () => g.menu;
     p.onSheet = (b) => { if (b === B.B) { p.spend(B.B); g.back(); } else if (b === B.A) this.nav.press(); else if (b >= B.Up && b <= B.Right) this.nav.move(b); else if (b === B.Menu || b === B.View) g.shut(); };
     p.onScroll = (x, y, dt) => { if (g.lab.open) g.lab.studio.turn(x * 420 * dt, -y * 300 * dt); else this.nav.scroll(-y * 900 * dt); };
     p.onSurge = () => { const s = g.sandbox.scale; if (s === 'atom') g.sandbox.use(); else if (s !== 'planet') g.input.surge(); }; /* Among the living the left trigger is a brake, and a hand on a Leviathan; out there it is the power it always was. */ p.onPing = () => { if (g.sandbox.scale) { if (g.sandbox.scale !== 'planet') g.ping(); } else if (g.dir.world === 'ocean' && g.quest.hunt.active) g.quest.hunt.aim(); else if (g.dir.world !== 'ocean' && !g.eras.here) g.ping(); }; p.onCall = () => g.sandbox.combat.whistle(); p.onPress = (b) => this.press(b);
@@ -37,7 +37,7 @@ export class Controls {
       case B.X: if (kit && (lb || rb)) { i.pad.spend(B.X); g.kits.use(lb ? 1 : 2); } else g.act(); break; case B.Y: if (g.sandbox.scale === 'atom') g.sandbox.forge(); else i.onBecome(); break; case B.L3: g.sandbox.god(); break;
       case B.LB: U[B.LB] = 'held'; break; case B.RB: if (lb) { U[B.LB] = U[B.RB] = 'spent'; this.cycle(1); } else U[B.RB] = 'held'; break;
       case B.View: if (lb) i.onTrophies(); else this.view = 0; break; case B.Menu: if (lb) i.onMute(); else g.openHub(); break; case B.R3: if (lb) { i.onLog(); break; } if (g.dir.world === 'ocean' && g.quest.hunt.aim()) break; if (!g.sandbox.cycle(1)) g.centre(); break;
-      case B.Up: case B.Down: if (lb && g.earth.mini.shown) { spend(); g.earth.mini.zoomBy(b === B.Up ? 1 : -1); } else if (rb && b === B.Down) { spend(); g.lens.open(); } else if (b === B.Up) i.onRise(); else i.onDive(); break; case B.Left: if (lb && !god) { spend(); g.openCamo(); } else if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (lb && !god) { spend(); i.onAnimals(); } else if (god) g.sandbox.aim(1); else i.onWorld(); break;
+      case B.Up: case B.Down: if (lb && g.earth.mini.shown) { spend(); g.earth.mini.zoomBy(b === B.Up ? 1 : -1); } else if (rb && b === B.Down) { spend(); g.lens.open(); } else if (rb && g.dir.world === 'ocean') { spend(); g.microbe.enter(); } else if (b === B.Up) i.onRise(); else i.onDive(); break; case B.Left: if (lb && !god) { spend(); g.openCamo(); } else if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (lb && !god) { spend(); i.onAnimals(); } else if (god) g.sandbox.aim(1); else i.onWorld(); break;
     }
   }
   /** One along the rail. Pressed again mid-journey it moves on from there, and the last one chosen is where you end up. */

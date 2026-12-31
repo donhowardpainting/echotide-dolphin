@@ -34,7 +34,7 @@ export class MicroZoom {
   // ------------------------------------------------------------ keys, wheel and pad
   private key(e: KeyboardEvent) {
     const g = this.g, c = e.code; if (e.metaKey || e.ctrlKey || e.altKey) return; const t = e.target; if ((t instanceof HTMLInputElement && t.type !== 'range') || t instanceof HTMLTextAreaElement) return;
-    if (!this.on) { if (c !== 'Digit8' || e.repeat || g.sheet || g.quest.photo.open || settings.action(c)) return; e.preventDefault(); e.stopImmediatePropagation(); g.input.pad.typed(); g.input.onGesture(); this.open(); return; }
+    if (!this.on) { if (c !== 'Digit8' || g.microbe?.on || e.repeat || g.sheet || g.quest.photo.open || settings.action(c)) return; e.preventDefault(); e.stopImmediatePropagation(); g.input.pad.typed(); g.input.onGesture(); this.open(); return; }
     if (g.sheet || c === 'Tab' || c === 'Enter' || c === 'F5' || c === 'F11' || c === 'F12') return; e.stopImmediatePropagation(); if (c === 'Space' && t instanceof HTMLButtonElement) return; e.preventDefault(); g.input.pad.typed(); g.input.onGesture(); this.keys.add(c); if (e.repeat) return;
     if (c === 'Escape' || c === 'KeyV' || c === 'Digit8') { if (this.hud.picking) this.hud.pick(false); else this.close(); } else if (c === 'Comma') this.next(-1); else if (c === 'Period') this.next(1); else if (c === 'KeyM') g.earth.open(true, 'micro'); else if (c === 'Digit0') g.input.onMute(); else if (/^Digit[1-5]$/.test(c)) this.seek(Number(c[5]) - 1);
   }

@@ -1,4 +1,4 @@
-import { AdditiveBlending, BackSide, Color, DoubleSide, FrontSide, ShaderMaterial, Vector4, type IUniform } from 'three';
+import { AdditiveBlending, BackSide, Color, DoubleSide, FrontSide, NormalBlending, ShaderMaterial, Vector4, type IUniform } from 'three';
 import { G } from '../core/globals';
 
 /** Shared by everything inside an animal. `uMe` is where you are and how brightly you shine, `uPulse` the front of your last glow. */
@@ -12,12 +12,12 @@ vec3 wet(vec3 alb, vec3 N, vec3 V, vec3 P, float gloss, float sss){
 /** The light of a glow as it goes by, and what it leaves behind for a moment. */ vec3 pulse(vec3 alb, vec3 P){ if (uPulseK <= 0.) return vec3(0.); float q = distance(P, uPulse.xyz), k = (q - uPulse.w) * .55; return uMeC * uPulseK * (exp(-k * k) * (.35 + alb) + step(q, uPulse.w) * alb * .55); }
 vec3 deep(vec3 c, float z){ float f = 1. - exp(-pow(max(z, 0.) * uFogD, 1.5)); return mix(c, uFog, f); }`;
 
-export interface Matter { /** Move `p` (and `n`) before it is placed. `h` is a number of its own for each instance. */ vert?: string; head?: string; /** Paint: `alb`, `N`, `gloss`, `sss`, `emis`, `alpha`. */ frag?: string; clear?: boolean; glow?: boolean; side?: 'back' | 'both'; uniforms?: Record<string, IUniform>; defines?: Record<string, string> }
+export interface Matter { /** Attributes of its own. */ attr?: string; /** Move `p` (and `n`) before it is placed. `h` is a number of its own for each instance. */ vert?: string; head?: string; /** Paint: `alb`, `N`, `gloss`, `sss`, `emis`, `alpha`. */ frag?: string; clear?: boolean; glow?: boolean; side?: 'back' | 'both'; uniforms?: Record<string, IUniform>; defines?: Record<string, string> }
 /** Something wet and alive. Used for single meshes and for instanced ones alike. */
 export function matter(o: Matter = {}) {
   const head = `varying vec3 vP, vN, vO, vC; varying vec2 vUv; varying float vZ, vH; ${o.head ?? ''}`, see = o.clear || o.glow;
-  return new ShaderMaterial({ defines: o.defines, uniforms: { ...IN, uNoise: G.uNoise, ...o.uniforms }, transparent: see, depthWrite: !see, blending: o.glow ? AdditiveBlending : undefined, side: o.side === 'back' ? BackSide : o.side === 'both' ? DoubleSide : FrontSide,
-    vertexShader: `${head} uniform float uT, uBeat, uCalm; float hash(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
+  return new ShaderMaterial({ defines: o.defines ?? {}, uniforms: { ...IN, uNoise: G.uNoise, ...o.uniforms }, transparent: !!see, depthWrite: !see, blending: o.glow ? AdditiveBlending : NormalBlending, side: o.side === 'back' ? BackSide : o.side === 'both' ? DoubleSide : FrontSide,
+    vertexShader: `${o.attr ?? ''} ${head} uniform float uT, uBeat, uCalm; float hash(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
       void main(){ vec3 p = position, n = normal; vUv = uv; vO = position; vC = vec3(1.); float h = 0.; mat4 M = modelMatrix;
       #ifdef USE_INSTANCING
         h = hash(float(gl_InstanceID) + 1.); M = modelMatrix * instanceMatrix;
