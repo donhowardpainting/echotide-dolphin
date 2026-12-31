@@ -38,7 +38,7 @@ export class Survival {
   readonly vitals = new Vitals(); run = blank(); death: Death | null = null; threat: Threat | null = null; grace = GRACE; mercy = 0; /** What is being eaten just now, in words. */ eating = '';
   /** For features that know more: how well the body is blended in, 0..1, over and above what it does by itself. */ readonly hooks: { camouflage: () => number } = { camouflage: () => 0 };
   onDeath = (_: Death) => {}; onHit = (_: number) => {};
-  private rnd: Rng; private stalk: Stalk | null = null; private readonly fed = new WeakMap<object, number>(); private clock = 0; private glance = 0; private calm = 0; private prowl = 12; private prowler: { c: Creature; t: number } | null = null; private me: Animal | null = null; private place = ''; private readonly was = new Vector3(); private counts = { dash: 0, air: false }; private dashed = 9; private base = 0; private mode: GameMode; private self: Self = { cover: 0, schooling: 0, schoolNear: false, altitude: 0, speed: 0, camouflage: 0 };
+  private rnd: Rng; private stalk: Stalk | null = null; private readonly fed = new WeakMap<object, number>(); private clock = 0; private glance = 0; private calm = 0; private prowl = 12; private prowler: { c: Creature; t: number } | null = null; private me: Animal | null = null; private place = ''; private readonly was = new Vector3(); private counts = { dash: 0, air: false }; private dashed = 9; private soaked = false; private base = 0; private mode: GameMode; private self: Self = { cover: 0, schooling: 0, schoolNear: false, altitude: 0, speed: 0, camouflage: 0 };
 
   constructor(private readonly g: Game) { this.rnd = rng(g.seed ^ 0x5a1f); this.mode = settings.gameMode; settings.onChange(() => this.sync()); }
   get on() { return settings.gameMode === 'survival'; } get tuning(): Tuning { return TUNING[settings.difficulty]; }
@@ -78,6 +78,7 @@ export class Survival {
     const dashes = Math.max(0, me.burst.count - this.counts.dash), leaps = me.air && !this.counts.air ? 1 : 0; this.counts.dash = me.burst.count; this.counts.air = me.air; if (dashes) this.dashed = 0;
     const eats = this.graze(me); this.eating = v.hunger < 99.5 ? eats.what : ''; const starving = v.starving, before = v.health; v.step(dt, { boost: ctl.boost ? clamp(ctl.thrust ?? 1, 0, 1) * g.progress.effort : 0, dashes, leaps, resting: me.speed < 0.35 * this.easy(me), forage: eats.rate, drain: this.tuning.drain });
     if (starving && v.health <= 0 && before > 0) { this.die('Starved, too long without a meal'); return; }
+    /* something small thrashing at the surface is soon noticed from below */ const wet = wild(me) && me.sub && isInsect(me.form); if (wet && !this.soaked) this.prowl = Math.min(this.prowl, 1); this.soaked = wet;
     if ((this.glance -= dt) <= 0) { this.glance = GLANCE; this.look(); } this.hunt(dt); if (!this.death) this.roam(dt);
   }
   /** The run remembers everywhere it went, and everyone it was. */ private enrol(where: string) { const R = this.run, f = this.g.form; if (!R.seas.includes(where)) R.seas.push(where); if (!R.forms.includes(f)) R.forms.push(f); }
@@ -115,7 +116,7 @@ export class Survival {
     }
     if (!best || (best.r.state === 'unnoticed' && best.who !== now?.who)) { if (!now) { this.threat = null; return; } if (!best) { this.release(); this.threat = null; return; } }
     const b = best, rested = this.fed.get(b.who), idle = rested !== undefined && this.clock - rested < SATED; if (b.who !== now?.who) { this.release(); this.stalk = idle ? null : { who: b.who, spec: b.spec, kind: b.kind, phase: 'watch', notice: 0, t: 0, odds: 100 }; }
-    const s = this.stalk, phase = s?.phase ?? 'watch'; this.threat = { ...b.r, chance: phase === 'strike' ? Math.min(s!.odds, b.r.chance) : b.r.chance, state: phase === 'watch' || b.r.state === 'unnoticed' ? b.r.state : 'striking', escapeTip: phase !== 'watch' && b.spec.tips.includes('dash') && b.kind !== 'bird' && b.kind !== 'fish' && !me.burst.active && this.dashed >= WAKE ? TIPS.dash : b.r.escapeTip, distance: b.who.pos.distanceTo(me.pos), at: b.who.pos, phase, level: g.progress.wild(b.who.id) };
+    const s = this.stalk, phase = s?.phase ?? 'watch'; this.threat = { ...b.r, chance: phase === 'strike' ? Math.min(s!.odds, b.r.chance) : b.r.chance, state: phase === 'watch' || b.r.state === 'unnoticed' ? b.r.state : 'striking', escapeTip: wild(me) && me.sub ? (isInsect(me.form) ? 'Struggle free of the water' : 'Break the surface') : phase !== 'watch' && b.spec.tips.includes('dash') && b.kind !== 'bird' && b.kind !== 'fish' && !me.burst.active && this.dashed >= WAKE ? TIPS.dash : b.r.escapeTip, distance: b.who.pos.distanceTo(me.pos), at: b.who.pos, phase, level: g.progress.wild(b.who.id) };
     if (s?.phase === 'watch' && b.r.state === 'unnoticed' && s.notice <= 0) { this.release(); this.threat = null; }
   }
 
@@ -151,7 +152,7 @@ export class Survival {
   }
   private launch(s: Stalk, r: Threat) {
     const g = this.g, me = g.me, c = s.who; s.phase = 'strike'; s.t = 0; s.odds = r.chance; this.glance = 0; g.audio.lunge(s.kind, c.size); if (!wild(c)) { c.pounce(me as Beast); c.burst.ask(); return; }
-    if (c.form === 'fish' && this.self.altitude > -0.3) { /* up out of the water, on the arc that meets you */ const T = 0.45, v = V.copy(me.pos).addScaledVector(me.vel, T).sub(c.pos).divideScalar(T); v.y += 4.9 * T; v.clampLength(0, 9.5); c.pos.y = Math.max(c.pos.y, g.reef.env.surf(c.pos.x, c.pos.z) - 0.1); c.air = true; c.airT = 0; c.peak = 0; c.vel.copy(v); c.yaw = Math.atan2(-v.x, -v.z); g.reef.env.splash(c, 3, true); }
+    if (c.form === 'fish' && this.self.altitude > -0.3 && !(wild(me) && me.sub)) { /* up out of the water, on the arc that meets you */ const T = 0.45, v = V.copy(me.pos).addScaledVector(me.vel, T).sub(c.pos).divideScalar(T); v.y += 4.9 * T; v.clampLength(0, 9.5); c.pos.y = Math.max(c.pos.y, g.reef.env.surf(c.pos.x, c.pos.z) - 0.1); c.air = true; c.airT = 0; c.peak = 0; c.vel.copy(v); c.yaw = Math.atan2(-v.x, -v.z); g.reef.env.splash(c, 3, true); }
     else if (c.form !== 'bird') { c.lunge(me as Creature); c.burst.ask(); }
   }
 
