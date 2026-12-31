@@ -10,6 +10,7 @@ import type { KitModel } from '../ui/AbilityBar';
 import { Cracks } from '../worlds/Cracks';
 import { BUBBLE, SAND, SPARK, SPRAY } from '../worlds/Effects';
 import type { Game } from './Game';
+import { magic } from '../ui/Magic';
 
 type Body = Creature | Beast;
 const isBeast = (b: Body): b is Beast => 'species' in b, UP = new Vector3(0, 1, 0), D = new Vector3(), P = new Vector3();
@@ -64,7 +65,7 @@ export class Kits {
   /** Bring every ability back sooner. */ refresh(s: number) { for (const i of [1, 2]) { const w = this.wait.get(this.key(i)); if (w) w.left -= s; } this.g.chill(s); }
   /** Know this animal a little better. */
   earn(n: number) {
-    const g = this.g; if (g.staging || !this.living) return; g.progress.earn(n); const r = this.mastery.earn(g.form, n); if (!r) return; g.quest.trophies.rank(r); g.hud.toast(`${g.nameOf(g.form)} mastery, rank ${r}`, perkLine(r)); g.audio.rankUp(r); g.feel('rank'); g.me.glow = 1; const F = this.fx, z = g.me.size; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, z * 0.3, z * (0.9 + i * 0.5), 1.1, ['#6CF6FF', '#FFD75E', '#B78CFF'][i], i * 0.14, 0.9);
+    const g = this.g; if (g.staging || !this.living) return; g.progress.earn(n); const r = this.mastery.earn(g.form, n); if (!r) return; g.quest.trophies.rank(r); g.hud.toast(`${g.nameOf(g.form)} mastery, rank ${r}`, perkLine(r)); g.audio.rankUp(r); g.feel('rank'); magic.burst('level', g.hud.said); g.me.glow = 1; const F = this.fx, z = g.me.size; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, z * 0.3, z * (0.9 + i * 0.5), 1.1, ['#6CF6FF', '#FFD75E', '#B78CFF'][i], i * 0.14, 0.9);
   }
 
   /** Those an ability can touch, nearest first: not your own kind, and nobody already eaten. */

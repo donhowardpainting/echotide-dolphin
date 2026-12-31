@@ -12,7 +12,7 @@ import { quickChat, type QuickChatId } from './quickChat';
 import { ageOf, look, rgb, speciesOf } from './remoteLook';
 
 const ERA = new Set(['lion', 'bat', 'trex', 'velociraptor', 'pteranodon', 'mosasaurus']);
-const /** Seconds a phrase stays up. */ SAY = 4.5, /** Metres: closer than this is a stride, further is a jump to somewhere else. */ LEAP = 40, /** How far ahead of the last word a body may be carried, in seconds. */ AHEAD = 0.25, /** Metres: names fade from here to there. */ FADE: [number, number] = [120, 420];
+const /** Seconds a phrase stays up. */ SAY = 4.5, /** Metres: closer than this is a stride, further is a jump to somewhere else. */ LEAP = 40, /** How far ahead of the last word a body may be carried, in seconds. */ AHEAD = 0.25, /** Metres: names fade from here to there. */ FADE: [number, number] = [240, 640], /** Metres: a name is full size up close, and a little smaller, never small, from here to there. */ SHRINK: [number, number] = [50, 260], /** Pixels between a body and its name. */ LIFT = 12;
 const /** Seconds a newcomer takes to grow out of a glimmer. */ ARRIVE = 0.8, /** When their name starts to show, and how long it takes. */ NAMED = 0.55, NAMING = 0.45, /** Seconds a phrase takes to pop up, and to fade. */ POP = 0.36, GONE = 0.7;
 /** Past 1 by a tenth of the way, and back to it. */ const spring = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 const AIRBORNE = new Set(['porpoise', 'breach']), WALKING = new Set(['hop', 'walk', 'run', 'creep', 'rest', 'haul-out', 'flutter']), GRIPPING = new Set(['crawl', 'rest', 'camouflage']);
@@ -62,10 +62,10 @@ function embody(p: Player): Body {
 
 /** A line of words on a pill, the same size on the screen however far off it hangs. */
 class Pill {
-  readonly sprite: Sprite; private readonly tex: CanvasTexture; private readonly mat: SpriteMaterial; private readonly w: number; private readonly h: number;
-  constructor(parts: [text: string, color: string, weight: number][], o: { px: number; h: number; fill: string; edge: string; order: number; shade: number }) {
-    const c = document.createElement('canvas'), x = c.getContext('2d')!, K = 2, pad = o.h * 0.42, font = (w: number) => `${w} ${o.px * K}px ${FONT}`; let w = pad * 2; const wide = parts.map(([t, , b]) => { x.font = font(b); return x.measureText(t).width / K; }); for (const n of wide) w += n; this.w = Math.ceil(w); this.h = o.h; c.width = (this.w + 4) * K; c.height = (this.h + 4) * K; x.scale(K, K);
-    x.beginPath(); x.roundRect(2, 2, this.w, this.h, this.h / 2); x.fillStyle = o.fill; x.fill(); x.lineWidth = 1.5; x.strokeStyle = o.edge; x.stroke(); x.scale(1 / K, 1 / K); x.textBaseline = 'middle'; let at = 2 + pad; parts.forEach(([t, color, b], i) => { x.font = font(b); x.fillStyle = color; x.fillText(t, at * K, (this.h / 2 + 2.5) * K); at += wide[i]; });
+  readonly sprite: Sprite; private readonly tex: CanvasTexture; private readonly mat: SpriteMaterial; private readonly w: number; readonly h: number;
+  constructor(parts: [text: string, color: string, weight: number, px?: number][], o: { px: number; h: number; fill: string; edge: string; order: number; shade: number }) {
+    const c = document.createElement('canvas'), x = c.getContext('2d')!, K = clamp(devicePixelRatio || 1, 2, 3), pad = o.h * 0.42, font = (w: number, px = o.px) => `${w} ${px * K}px ${FONT}`; let w = pad * 2; const wide = parts.map(([t, , b, px]) => { x.font = font(b, px); return x.measureText(t).width / K; }); for (const n of wide) w += n; this.w = Math.ceil(w); this.h = o.h; c.width = (this.w + 4) * K; c.height = (this.h + 4) * K; x.scale(K, K);
+    x.beginPath(); x.roundRect(2, 2, this.w, this.h, this.h / 2); x.fillStyle = o.fill; x.fill(); x.lineWidth = 2; x.strokeStyle = o.edge; x.stroke(); x.scale(1 / K, 1 / K); x.textBaseline = 'middle'; let at = 2 + pad; parts.forEach(([t, color, b, px], i) => { x.font = font(b, px); x.fillStyle = color; x.fillText(t, at * K, (this.h / 2 + 2.5) * K); at += wide[i]; });
     this.tex = new CanvasTexture(c); this.tex.colorSpace = SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = LinearFilter; this.mat = new SpriteMaterial({ map: this.tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, fog: false }); this.mat.color.setScalar(o.shade); this.sprite = new Sprite(this.mat); this.sprite.frustumCulled = false; this.sprite.renderOrder = o.order;
   }
   /** Stand it on `at`, `up` pixels above. `px` is what one pixel comes to at a distance of 1. */
@@ -90,16 +90,16 @@ class Remote {
     const t = still() ? 1 : clamp(this.here / ARRIVE, 0, 1), V = B.veil; if (t < 1) B.mesh.scale.multiplyScalar(Math.max(0.02, 1 - (1 - t) ** 3)); /* the light outlasts the growing a little */ const glow = still() ? 0 : 1 - smooth(ARRIVE * 0.5, ARRIVE * 1.6, this.here); if (V) { V.z = glow > 0 ? 1 : 0; V.w = glow * 1.4; }
   }
   private words(dt: number, p: Player, scene: Scene, cam: PerspectiveCamera, px: number, o: { muted: boolean; labels: boolean; species: string }, B: Body) {
-    const name = `${p.name}/${o.species}`; if (name !== this.name) { this.name = name; this.tag?.free(); this.tag = new Pill([[`@${p.name}`, '#f7fbf9', 700], [`  ${o.species}`, '#f2dfb6', 500]], { px: 12.5, h: 23, fill: 'rgba(5, 25, 39, .78)', edge: 'rgba(108, 246, 255, .5)', order: 60, shade: 0.8 }); }
-    const T = this.tag!; if (T.sprite.parent !== scene) scene.add(T.sprite); if (this.said && this.said.sprite.parent !== scene) scene.add(this.said.sprite); const at = this.head.copy(this.pos); at.y += Math.max(0.05, B.size * 0.3); const d = at.distanceTo(cam.position), a = !o.labels || o.muted ? 0 : 1 - smooth(FADE[0], FADE[1], d);
-    T.place(at, 6, px, a * 0.94 * (still() ? smooth(0, 0.15, this.here) : smooth(NAMED, NAMED + NAMING, this.here))); if (!this.said) return; this.sayT -= dt; if (this.sayT <= 0 || o.muted) { this.said.free(); this.said = null; return; } const age = SAY - this.sayT; this.said.place(at, 36, px, Math.max(a, o.labels ? 0.5 : 0) * smooth(0, 0.12, age) * smooth(0, GONE, this.sayT), age < POP && !still() ? lerp(0.4, 1, spring(age / POP)) : 1);
+    const name = `${p.name}/${o.species}`; if (name !== this.name) { this.name = name; this.tag?.free(); const slim = innerWidth < 600, who: ConstructorParameters<typeof Pill>[0] = [[`@${p.name}`, '#ffffff', 800]]; /* on a phone a long name goes without its species, which anybody can see */ if (!slim || p.name.length <= 12) who.push([`  ${o.species}`, '#ffdf9e', 600, slim ? 13 : 15]); this.tag = new Pill(who, { px: slim ? 18 : 21, h: slim ? 32 : 36, fill: 'rgba(3, 16, 27, .92)', edge: 'rgba(108, 246, 255, .95)', order: 60, shade: 0.92 }); }
+    const T = this.tag!; if (T.sprite.parent !== scene) scene.add(T.sprite); if (this.said && this.said.sprite.parent !== scene) scene.add(this.said.sprite); const at = this.head.copy(this.pos); /* up the screen, not only up the sea, so that from above it still clears the body; and further then, as the whole length of it shows */ const up = UP.setFromMatrixColumn(cam.matrixWorld, 1); at.addScaledVector(up, Math.max(0.05, B.size * (0.3 + 0.22 * (1 - clamp(up.y, 0, 1))))); const d = at.distanceTo(cam.position), a = !o.labels || o.muted ? 0 : 1 - smooth(FADE[0], FADE[1], d);
+    const big = lerp(1, 0.8, smooth(SHRINK[0], SHRINK[1], d)); T.place(at, LIFT, px, a * (still() ? smooth(0, 0.15, this.here) : smooth(NAMED, NAMED + NAMING, this.here)), big); if (!this.said) return; this.sayT -= dt; if (this.sayT <= 0 || o.muted) { this.said.free(); this.said = null; return; } const age = SAY - this.sayT; this.said.place(at, LIFT + (T.h + 4) * big + 5, px, Math.max(a, o.labels ? 0.5 : 0) * smooth(0, 0.12, age) * smooth(0, GONE, this.sayT), age < POP && !still() ? lerp(0.4, 1, spring(age / POP)) : 1);
   }
   say(id: QuickChatId) { const q = quickChat(id); if (!q) return; this.said?.free(); this.sayT = SAY; this.said = new Pill([[`${q.icon} ${q.text}`, '#071e2e', 700]], { px: 15, h: 32, fill: 'rgba(247, 251, 249, .96)', edge: 'rgba(108, 246, 255, .9)', order: 61, shade: 0.8 }); }
   private strip() { if (!this.body) return; this.body.mesh.removeFromParent(); this.body.free(); this.body = null; }
   /** Out of the picture, and off the graphics card. */
   bare() { this.strip(); this.key = this.name = ''; this.n = -1; this.vel.set(0, 0, 0); this.tag?.free(); this.said?.free(); this.tag = this.said = null; }
 }
-const GAP = new Vector3(), GOAL = new Vector3();
+const UP = new Vector3(), GAP = new Vector3(), GOAL = new Vector3();
 
 /** Everybody else in this area, as animals in whichever scene is being looked at. */
 export class RemotePlayers {

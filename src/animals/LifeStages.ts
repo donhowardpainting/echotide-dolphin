@@ -8,6 +8,7 @@ import type { Game } from '../game/Game';
 import { REEF_C } from '../worlds/Terrain';
 import { BUBBLE, SPARK } from '../worlds/Effects';
 import type { Gait } from './Locomotion';
+import { magic } from '../ui/Magic';
 
 export type LineId = 'amphibian' | 'insect' | 'sea-turtle' | 'blue-crab';
 export type StageId = 'tadpole' | 'froglet' | 'frog' | 'caterpillar' | 'chrysalis' | 'butterfly' | 'hatchling' | 'juvenile-turtle' | 'adult-turtle' | 'crab-larva' | 'juvenile-crab' | 'adult-crab';
@@ -84,7 +85,7 @@ export class LifeStages {
   get risk() { return this.stage?.predatorRiskMultiplier ?? 1; }
 
   /** Begin a life. @returns false if there is no such line. */
-  start(id: string, at = 0): boolean { const L = lineNamed(id); if (!L) return false; const g = this.g; g.embark(L.form); const b = g.body; if (b.form !== L.form) return false; const s = L.stages[Math.min(at, L.stages.length - 1)]; b.age(s); this.put(b, s); this.seen.add(s.id); this.told = ''; this.onEvolve(s, true); g.hud.toast(s.name, s.blurb); g.renewed(); return true; }
+  start(id: string, at = 0): boolean { const L = lineNamed(id); if (!L) return false; const g = this.g; g.embark(L.form); const b = g.body; if (b.form !== L.form) return false; const s = L.stages[Math.min(at, L.stages.length - 1)]; b.age(s); this.put(b, s); this.seen.add(s.id); this.told = ''; this.onEvolve(s, true); g.hud.toast(s.name, s.blurb); magic.burst('evolve', g.hud.said); g.renewed(); return true; }
   /** The next age, now. @returns the age reached, or null if there is none. */
   advance(): StageDef | null {
     const b = this.body, s = b?.stage; if (!b || !s) return null; const L = LINES[s.line], n = L.stages[s.index + 1]; if (!n) return null; const y = b.pos.y; b.age(n); this.seen.add(n.id); b.stun = 0; b.vigor = 1; this.settle(b, n, y); this.party(b, n); this.onEvolve(n, false); this.g.renewed(); return n;
@@ -94,7 +95,7 @@ export class LifeStages {
   used() { const b = this.body, s = b?.stage; if (!b || !s?.takes || this.fed > 0) return; this.fed = 1.6; this.feed(s.id === 'chrysalis' ? WORTH.chrysalis : WORTH.food * 0.5); this.motes(b, 14); }
   step(dt: number) {
     const b = this.body, s = b?.stage; this.fed = Math.max(0, this.fed - dt); this.moment = Math.max(0, this.moment - dt); if (!b || !s) return; if (this.moment > 0) this.swirl(b, dt); const moved = this.last.distanceTo(b.pos); this.last.copy(b.pos); if (!s.takes || this.g.busy) return;
-    b.growth = Math.min(1, b.growth + dt / s.takes + (moved < 2 ? moved * WORTH.metre * Math.min(4, 0.5 / b.size) : 0)); if (b.growth > 0.75 && this.told !== s.id) { this.told = s.id; b.glow = Math.max(b.glow, 0.6); this.g.hud.toast('Something is changing', `Nearly a ${LINES[s.line].stages[s.index + 1].name.toLowerCase()}`); } if (b.growth >= 1) this.advance();
+    b.growth = Math.min(1, b.growth + dt / s.takes + (moved < 2 ? moved * WORTH.metre * Math.min(4, 0.5 / b.size) : 0)); if (b.growth > 0.75 && this.told !== s.id) { this.told = s.id; b.glow = Math.max(b.glow, 0.6); this.g.feel('wake'); this.g.hud.toast('Something is changing', `Nearly a ${LINES[s.line].stages[s.index + 1].name.toLowerCase()}`); } if (b.growth >= 1) this.advance();
   }
 
   // ------------------------------------------------------------ for saving
@@ -121,7 +122,7 @@ export class LifeStages {
 
   // ------------------------------------------------------------ the moment itself
   private party(b: Creature, s: StageDef) {
-    const g = this.g, R = g.reef, z = Math.max(0.12, b.size); this.moment = 2.4; b.glow = 1; b.act = 1; for (let i = 0; i < 4; i++) R.rings.fire(1, b.pos, UP, 0, z * 0.4, z * (1.6 + i * 0.8), 1.5, [CY, GOLD, LEAF, '#FF9FD8'][i], i * 0.16, 0.9); R.pulses.fire(b.pos, z * 6, z * 14, GOLD, 1.1); g.audio.metamorphosis(s.index); g.feel('rank'); g.journal.add(120); 
+    const g = this.g, R = g.reef, z = Math.max(0.12, b.size); this.moment = 2.4; b.glow = 1; b.act = 1; for (let i = 0; i < 4; i++) R.rings.fire(1, b.pos, UP, 0, z * 0.4, z * (1.6 + i * 0.8), 1.5, [CY, GOLD, LEAF, '#FF9FD8'][i], i * 0.16, 0.9); R.pulses.fire(b.pos, z * 6, z * 14, GOLD, 1.1); g.audio.metamorphosis(s.index); g.feel('bloom'); g.journal.add(120); 
     g.hud.metamorphosis(s.name, LINES[s.line].name, s.index + 1, LINES[s.line].stages.length, s.takes ? s.blurb : `Fully grown. ${s.blurb}`);
   }
   private motes(b: Creature, n: number) { const F = this.g.reef.fx, z = Math.max(0.05, b.size); for (let i = 0; i < n; i++) F.emit(SPARK, b.pos.x + (Math.random() - 0.5) * z * 1.6, b.pos.y + (Math.random() - 0.2) * z, b.pos.z + (Math.random() - 0.5) * z * 1.6, 0, 0.04 + Math.random() * 0.08, 0, 0.004 + z * 0.02 * Math.random(), 0.9 + Math.random() * 0.6, 0.35); }

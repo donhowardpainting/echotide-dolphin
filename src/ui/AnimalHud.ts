@@ -2,6 +2,7 @@ import './animals.css';
 import { COLOURS, PATTERNS, type CamoInput, type CamoState } from '../animals/OctopusCamo';
 import type { LifeStageState } from '../animals/LifeStages';
 import { svg } from './glyphs';
+import { magic } from './Magic';
 
 export const PAW = svg('<ellipse cx="6" cy="11" rx="1.900" ry="2.500"/><ellipse cx="10" cy="6.500" rx="1.900" ry="2.600"/><ellipse cx="14.500" cy="6.500" rx="1.900" ry="2.600"/><ellipse cx="18.300" cy="11" rx="1.900" ry="2.500"/><path d="M12.200 11.500c-3 0-5.700 3.300-5.700 5.800 0 2 1.700 2.700 3.200 2.400 1.700-.4 3.300-.4 5 0 1.500.3 3.200-.4 3.200-2.400 0-2.500-2.700-5.800-5.700-5.800z"/>');
 const EYE_OFF = svg('<path d="M3 13c3.500-6 14.500-6 18 0-3.500 6-14.500 6-18 0z"/><circle cx="12" cy="13" r="2.600"/><path d="M6 5.500l1.500 2M12 4v2.500M18 5.500l-1.500 2"/>'), DROP = svg('<path d="M12 3.500c4 5 6 7.800 6 11a6 6 0 0 1-12 0c0-3.200 2-6 6-11z"/><path d="M9 15a3 3 0 0 0 3 3"/>');
@@ -37,5 +38,5 @@ export class AnimalHud {
     for (const b of p.querySelectorAll<HTMLElement>('[data-camo-color]')) b.setAttribute('aria-pressed', String(C.active && C.color === b.dataset.camoColor)); for (const b of p.querySelectorAll<HTMLElement>('[data-camo-pattern]')) b.setAttribute('aria-pressed', String(C.active && C.pattern === b.dataset.camoPattern)); for (const b of p.querySelectorAll<HTMLElement>('[data-camo-skin]')) b.setAttribute('aria-pressed', String(C.active && C.bumpy === (b.dataset.camoSkin === 'bumpy')));
   }
   /** A new body, announced. */
-  metamorphosis(name: string, line: string, n: number, of: number, blurb = '') { const b = this.banner; b.innerHTML = `<small></small><b></b><p></p><i>${Array.from({ length: of }, (_, i) => `<u class="${i < n ? 'on' : ''}"></u>`).join('')}</i>`; b.querySelector('small')!.textContent = `${line} metamorphosis`; b.querySelector('b')!.textContent = name; b.querySelector('p')!.textContent = blurb; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); clearTimeout(this.timer); this.timer = window.setTimeout(() => b.classList.remove('on'), 3400); }
+  metamorphosis(name: string, line: string, n: number, of: number, blurb = '') { const b = this.banner; b.innerHTML = `<small></small><b></b><p></p><i>${Array.from({ length: of }, (_, i) => `<u class="${i < n ? 'on' : ''}"></u>`).join('')}</i>`; b.querySelector('small')!.textContent = `${line} metamorphosis`; b.querySelector('b')!.textContent = name; b.querySelector('p')!.textContent = blurb; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); magic.burst('evolve', b); clearTimeout(this.timer); this.timer = window.setTimeout(() => b.classList.remove('on'), 3400); }
 }

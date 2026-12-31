@@ -79,7 +79,7 @@ export class MicroZoom {
   }
   /** Stay a moment at a level and what is there is written down, one thing at a time. */
   private notice(dt: number) {
-    const i = Math.round(this.t), g = this.g; if (this.phase !== 'on' || Math.abs(this.t - i) > 0.2) { this.dwell = 0; return; } if (i !== this.stop) { if (this.stop >= 0) { g.audio.chime(2 + i * 2); g.feel('pulse', 0.4); } this.stop = i; this.dwell = 0; g.progress.note('micro', 1, `level-${i}`); } this.dwell += dt; if (this.dwell < 1.1) return; const d = this.log.next(this.who.id, i); if (!d) return; this.dwell = -3.4; this.log.find(d.id); this.hud.found(d, this.log.count, this.log.total); g.audio.fanfare(0); g.audio.orb(); g.feel('rank', 0.7); g.journal.add(250); g.kits.earn(10);
+    const i = Math.round(this.t), g = this.g; if (this.phase !== 'on' || Math.abs(this.t - i) > 0.2) { this.dwell = 0; return; } if (i !== this.stop) { if (this.stop >= 0) { g.audio.chime(2 + i * 2); g.feel('pulse', 0.4); this.hud.arrived(this.who.color); } this.stop = i; this.dwell = 0; g.progress.note('micro', 1, `level-${i}`); } this.dwell += dt; if (this.dwell < 1.1) return; const d = this.log.next(this.who.id, i); if (!d) return; this.dwell = -3.4; this.log.find(d.id); this.hud.found(d, this.log.count, this.log.total); g.audio.fanfare(0); g.audio.orb(); g.feel('wonder'); g.journal.add(250); g.kits.earn(10);
   }
   /** Compose the picture; on the way in and out it opens and shuts inside the sea's last one. */
   draw() {

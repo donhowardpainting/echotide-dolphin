@@ -3,7 +3,8 @@ import { settings } from './Settings';
 /** Distinct things a hand can feel. */
 export type Feel = 'sonar' | 'song' | 'pulse' | 'breach' | 'splash' | 'dash' | 'strike' | 'hit' | 'eat' | 'hurt' | 'trick' | 'thud' | 'morph' | 'possess'
   | 'smash' | 'forge' | 'tide' | 'quake' | 'sling' | 'supernova' | 'telegraph' | 'dodge' | 'counter' | 'nemesis' | 'reclaim' | 'rally' | 'tick'
-  | 'stun' | 'trap' | 'veil' | 'shield' | 'rush' | 'slam' | 'grab' | 'strobe' | 'climb' | 'sense' | 'rank';
+  | 'stun' | 'trap' | 'veil' | 'shield' | 'rush' | 'slam' | 'grab' | 'strobe' | 'climb' | 'sense' | 'rank'
+  | 'wonder' | 'bloom' | 'gift' | 'ebb' | 'wake';
 /** One pulse: milliseconds, the heavy low motor, the light high one, and a gap before it. */
 interface Pulse { ms: number; strong: number; weak: number; after?: number }
 /** `rank` decides who wins when two land together: a splash is never cut short by a dash. */
@@ -46,6 +47,12 @@ const FEELS: Record<Feel, { rank: number; pulses: Pulse[] }> = {
   climb:     { rank: 6, pulses: [{ ms: 200, strong: 0.15, weak: 0.3 }, { ms: 260, strong: 0.25, weak: 0.65, after: 200 }] },
   sense:     { rank: 6, pulses: [{ ms: 90, strong: 0.45, weak: 0.1 }, { ms: 130, strong: 0.55, weak: 0.15, after: 220 }] }, // a heartbeat that is not yours
   rank:      { rank: 8, pulses: [{ ms: 80, strong: 0.2, weak: 0.7 }, { ms: 80, strong: 0.35, weak: 0.8, after: 130 }, { ms: 260, strong: 0.7, weak: 0.9, after: 130 }] },
+  // the good moments, and the hard one
+  wonder:    { rank: 8, pulses: [{ ms: 160, strong: 0.05, weak: 0.3 }, { ms: 200, strong: 0.15, weak: 0.5, after: 190 }, { ms: 360, strong: 0.35, weak: 0.25, after: 230 }] }, // a breath in, and held
+  bloom:     { rank: 8, pulses: [{ ms: 180, strong: 0.1, weak: 0.25 }, { ms: 220, strong: 0.25, weak: 0.5, after: 200 }, { ms: 260, strong: 0.5, weak: 0.8, after: 240 }, { ms: 420, strong: 0.3, weak: 0.2, after: 290 }] }, // opening
+  gift:      { rank: 6, pulses: [{ ms: 50, strong: 0.1, weak: 0.5 }, { ms: 110, strong: 0.25, weak: 0.6, after: 100 }] },
+  ebb:       { rank: 9, pulses: [{ ms: 300, strong: 0.7, weak: 0.3 }, { ms: 360, strong: 0.4, weak: 0.12, after: 380 }, { ms: 460, strong: 0.18, weak: 0.04, after: 460 }] }, // a heart, slowing
+  wake:      { rank: 6, pulses: [{ ms: 260, strong: 0.05, weak: 0.22 }, { ms: 220, strong: 0.3, weak: 0.4, after: 300 }] },
   rally:     { rank: 4, pulses: [{ ms: 170, strong: 0.25, weak: 0.55 }, { ms: 300, strong: 0.6, weak: 0.35, after: 220 }] },
 };
 export interface Rumble { feel: Feel; type: 'dual-rumble' | 'pulse'; duration: number; strongMagnitude: number; weakMagnitude: number; at: number }
