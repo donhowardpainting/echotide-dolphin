@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 type Snap = Record<string, any>;
 const SHOTS = process.env.SHOTS_FUNGI ?? '/workspace/shots/echotide-fungi';
 const DESKTOP = { width: 1280, height: 720 }, PHONE = { width: 390, height: 844 }, SMALL = { width: 640, height: 400 };
-const TOTAL = 28, HOLLOW = ['prototaxites', 'glowing-mycena', 'ghost-fungus', 'fly-agaric', 'giant-puffball', 'birds-nest', 'veiled-lady', 'devils-fingers', 'wood-wide-web', 'slime-mold', 'armillaria'], MARINE = ['mangrove-fungi', 'whale-fall-fungi'];
+const TOTAL = 36, HOLLOW = ['prototaxites', 'glowing-mycena', 'ghost-fungus', 'fly-agaric', 'giant-puffball', 'birds-nest', 'veiled-lady', 'devils-fingers', 'wood-wide-web', 'slime-mold', 'armillaria'], MARINE = ['mangrove-fungi', 'whale-fall-fungi'];
 
 let errors: string[];
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' || /THREE|shader|WebGL: INVALID/i.test(m.text())) errors.push(m.text().slice(0, 400)); }); });
@@ -96,7 +96,7 @@ test('every codex card can be read whole, down to its button', async ({ page }) 
 test('tidy on a desktop and on a phone, with thumbs', async ({ browser, page, baseURL }) => {
   await page.setViewportSize(DESKTOP); await frozen(page); await fungi(page, 'enter'); await step(page, 5); await frames(page); await page.waitForTimeout(3400); await tidy(page, ['#hollow-goal', '#hollow-pulse', '#hollow-oat', '#hollow-leave', '#region-pill', '#menu-btn']); await fungi(page, 'goto', 'ghost-fungus'); await step(page, 3); await frames(page); await tidy(page, ['#discovery-toast', '#hollow-goal']);
   const c = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true, deviceScaleFactor: 2, baseURL }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 400)); });
-  await frozen(p); await p.touchscreen.tap(100, 420); await fungi(p, 'enter'); await fungi(p, 'moveTo', 0, 0.6, 4.3, 0); await step(p, 3); await frames(p); await p.waitForTimeout(3400); await tidy(p, ['#hollow-goal', '#hollow-hint', '#hollow-pulse', '#hollow-oat', '#hollow-leave', '#region-pill', '.dsh']); await p.locator('#hollow-pulse').tap(); expect((await stats(p)).network.pulses).toBe(1);
+  await frozen(p); /* a thumb on open water, clear of the minimap, where a tap opens the World Map */ await p.touchscreen.tap(200, 330); await fungi(p, 'enter'); await fungi(p, 'moveTo', 0, 0.6, 4.3, 0); await step(p, 3); await frames(p); await p.waitForTimeout(3400); await tidy(p, ['#hollow-goal', '#hollow-hint', '#hollow-pulse', '#hollow-oat', '#hollow-leave', '#region-pill', '.dsh']); await p.locator('#hollow-pulse').tap(); expect((await stats(p)).network.pulses).toBe(1);
   await fungi(p, 'moveTo', -4.8, 1.2, -0.9, 0); await step(p, 3); await frames(p); await p.locator('#hollow-oat').tap(); expect((await stats(p)).slime.flakes, 'dropped with a thumb').toBe(1); await fungi(p, 'goto', 'fly-agaric'); await step(p, 3); await frames(p); await tidy(p, ['#discovery-toast', '#hollow-goal']); await c.close();
 });
 

@@ -111,7 +111,23 @@ Use abilities at all seven scales, less than a minute apart, for the full resona
 
 **Depth** (`src/core/depthZones.ts`). Sunlit to 20 m, Twilight to 55 m, Midnight to 110 m, Abyssal Trench below. Fog, light and living glow follow your depth all the way down; the Mariana Trench is the only sea deep enough for all four.
 
-**Discoveries** (`src/core/discoveries.ts`, `src/worlds/landmarks.ts`). Fifteen ruins, fossils, wrecks and wonders, found by swimming within 14 to 18 m, and thirteen fungi and slime molds. Once found, the codex tells its story and can take you back. Kept with the seas you have visited and the graphics choice in `localStorage` (`echotide.world.v1`).
+**Discoveries** (`src/core/discoveries.ts`, `src/worlds/landmarks.ts`). Twenty-three ruins, fossils, wrecks and wonders, found by swimming close to them, and thirteen fungi and slime molds. Once found, the codex tells its story and can take you back. Kept with the seas you have visited and the graphics choice in `localStorage` (`echotide.world.v1`).
+
+**Natural wonders** (`src/wonders/`). Ten real places, each a discovery with its real location and depth on its World Map row, a diamond on the World Map and the minimap, and a Swim To button. They are laid out as the game's seas are, not to the real map or the real depth.
+
+| Wonder | Sea in the game | File |
+|---|---|---|
+| Mosquito Bay, Puerto Rico | Caribbean | `BiolumBay.ts` |
+| Sea of Stars, Maldives | Great Barrier Reef | `BiolumBay.ts` |
+| Lanterns of the Midnight Zone | Mariana Trench | `DeepSeaFauna.ts` |
+| Yucatán cenote, Great Blue Hole | Caribbean | `CenoteCave.ts` |
+| Mid-Atlantic Ridge and seamounts | Arctic | `HydrothermalVent.ts` |
+| Black smokers | Mariana Trench | `HydrothermalVent.ts` |
+| Giant kelp cathedral | Pacific | `IconicSpots.ts` |
+| Coral spawning night | Great Barrier Reef | `IconicSpots.ts` |
+| Glacial ice caves | Antarctica | `IconicSpots.ts` |
+
+The rock of a wonder is built with its sea. What lives in it is built by `WondersManager.ts` a few milliseconds a frame as you come near, and given back when you swim off or leave the sea. The glowing trail behind you in the plankton is a fixed ring of at most 720 points. The giant tubeworms at the black smokers are there for the wonder of it: real ones live in the eastern Pacific, and the codex says so.
 
 **Micro-Lens** (`src/micro/`). Point it at an animal, coral, kelp, a mushroom, the sand or the water itself, and zoom without a break through five levels: organism, tissue, cells, molecules, atoms. There are 15 subjects, each with its own tissue, cell, molecule and element, and 35 things to find, kept on the *Micro* page of the codex. The scale bar always reads true, except across the crossfade between two levels, where each is swollen less than life so that both can be seen. Things too small to draw (the nucleus of an atom, the dots of a membrane) are enlarged, and the caption says so for the nucleus.
 
@@ -258,6 +274,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `useSlot(1|2|3)`, `grantXp(n)`, `masteryOf(formId)`; read `kit` (names, passive, cooldowns, uses, last hit count, what is in effect) and `mastery`
 - `openMicroZoom(subjectId?, depth?)` with `coral`, `kelp`, `mushroom`, `whale`, `dolphin`, `fish`, `shark`, `octopus`, `crab`, `turtle`, `bird`, `insect`, `fur`, `water` or `sand`; `setMicroDepth(0..4)`, `closeMicroZoom(now?)`, `getMicroState()`
 - `travelRegion(id)`, `diveTo(metres)`, `gotoDiscovery(id, discover = true)`, `openWorldMap('map'|'codex'|'micro'?)`, `closeWorldMap()`, `setQuality('auto'|'high'|'medium'|'low')`, `worldStats()`, `chartAt(x, z)`; read `minimap`; `triggerSonar()` returns the landmark that answered
+- `visitWonder(id, discover = true)`, `listWonders()`, `getActiveWonders()`, `wonderStats()`
 - `warpBiome('shallows'|'kelp'|'abyss'|'wreck')`; read `biome`
 - `spawnBoss('kraken'|'megalodon'|'leviathan'?)`, `bossPhase('windup'|'stagger'|'circle')`, `hitBoss(slot)`, `setBossHealth(0..1)`, `aimBoss()`, `dismissBoss()`; read `boss`
 - `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`
@@ -276,6 +293,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod hunting and defence
 - `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
 - `src/worlds` reef, biomes, Leviathan models, cosmetics, island and landmarks, star, planet, plankton, atom
+- `src/wonders` natural wonders: their facts and light, ground, living parts, and the manager that builds and frees them
 - `src/ui` HUD, the rail, wild feed, field guide, Creature Lab, country sheet, planet beacons
 - `src/shaders` sky, water optics, caustics, light shafts, lens, grade. `pow` of zero or less is undefined in GLSL and shows up as black streaks on some GPUs, so every `pow` is written `pow(max(x, 1e-5), y)`; a test checks it
 

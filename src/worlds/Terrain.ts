@@ -4,6 +4,7 @@ import { G } from '../core/globals';
 import { clamp, fbm2, lerp, noise2, smooth } from '../core/math';
 import { seaMaterial } from '../core/materials';
 import { BIOMES, canyonX, presence, SITES } from '../core/biomes';
+import { shapeHome } from '../wonders/ground';
 import { GRID } from './grid';
 import { FOOTPRINT, islandHeight } from './islandShape';
 import { shoal, waveHeight } from './Waves';
@@ -84,9 +85,9 @@ export class Terrain {
         ${GROUND_FRAG} float bs = blobShadow(vW); alb *= mix(.55, 1., bs); ao *= bs;`,
     })); this.mesh.frustumCulled = false;
   }
-  /** Dig the biomes. Called once, after the reef has been planted on the older ground, so the reef stays exactly where it was. */
+  /** Dig the biomes and the wonders. Called once, after the reef has been planted on the older ground, so the reef stays exactly where it was. */
   dig() {
-    const p = this.g.attributes.position; for (let k = 0; k < N * N; k++) { const x = OX + (k % N) * CELL, z = OZ + Math.floor(k / N) * CELL; if (presence(BIOMES.kelp, x, z) + presence(BIOMES.wreck, x, z) <= 0) continue; const o = carve(x, z, { y: this.h0[k], rock: this.rk0[k] }); this.h0[k] = this.h[k] = o.y; this.rk0[k] = this.rk[k] = o.rock; p.setY(k, o.y); }
+    const p = this.g.attributes.position; for (let k = 0; k < N * N; k++) { const x = OX + (k % N) * CELL, z = OZ + Math.floor(k / N) * CELL; const o = { y: this.h0[k], rock: this.rk0[k] }, dug = presence(BIOMES.kelp, x, z) + presence(BIOMES.wreck, x, z) > 0; if (dug) carve(x, z, o); if (!shapeHome(x, z, o) && !dug) continue; this.h0[k] = this.h[k] = o.y; this.rk0[k] = this.rk[k] = o.rock; p.setY(k, o.y); }
     p.needsUpdate = this.g.attributes.aRock.needsUpdate = true; this.normals(0, 0, N - 1, N - 1); this.upload();
   }
   private normals(i0: number, j0: number, i1: number, j1: number) {

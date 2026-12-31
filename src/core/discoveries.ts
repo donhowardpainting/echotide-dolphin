@@ -1,4 +1,5 @@
 import { FUNGI, HOLLOW } from '../fungi/fungi';
+import { NEW_WONDERS } from '../wonders/wondersData';
 import { zoneAt } from './depthZones';
 import { REGIONS, type RegionId, type WorldSave } from './regions';
 
@@ -36,8 +37,8 @@ export const DISCOVERIES: readonly Discovery[] = [
   { id: 'coral-cathedral', name: 'Great Coral Cathedral', short: 'Coral Cathedral', region: 'great-barrier-reef', depth: 15, category: 'wonder', at: [-10, -36], rise: 8, r: 18, view: [S, 19], pad: 24, hint: 'Arches that are still growing', fact: 'The Great Barrier Reef is the largest thing ever built by living creatures, and can be seen from space. Each coral polyp is about the size of a grain of rice.' },
   { id: 'sea-cave-grotto', name: 'Azure Sea Cave Grotto', short: 'Azure Grotto', region: 'mediterranean', depth: 19, category: 'wonder', at: [2, -66], rise: 5, r: 18, view: [S, 18], pad: 24, hint: 'A cave that glows from the inside', fact: 'In a blue grotto sunlight enters through an opening under the water, so it loses its red on the way and the whole cave glows turquoise.' },
   { id: 'kelp-cathedral', name: 'Giant Kelp Cathedral', short: 'Kelp Cathedral', region: 'pacific', depth: 26, category: 'wonder', at: [6, 30], rise: 9, r: 18, view: [S * 0.5, 17], pad: 24, hint: 'Pillars that sway, and reach for the sun', fact: 'Giant kelp can grow more than half a metre in one day. Little gas-filled floats hold each frond up, so it never needs a trunk.' },
-  { id: 'hydrothermal-vents', name: 'Abyssal Black Smoker Vents', short: 'Black Smoker Vents', region: 'mariana-trench', depth: 128, category: 'wonder', at: [-10, -34], rise: 5, r: 18, view: [S, 15.5, 0.6], pad: 26, hint: 'Fire where no fire should burn', fact: 'Black smokers pour out water hotter than 350 °C, and the pressure stops it boiling. Tube worms here live on chemistry, and never need the Sun.' },
-  ...FUNGI,
+  { id: 'hydrothermal-vents', name: 'Abyssal Black Smoker Vents', short: 'Black Smoker Vents', region: 'mariana-trench', depth: 128, category: 'wonder', at: [-10, -34], rise: 5, r: 18, view: [S, 15.5, 0.6], pad: 26, hint: 'Fire where no fire should burn', fact: 'Black smokers pour out water hotter than 350 °C, and the pressure stops it boiling. Giant tube worms, Riftia, crowd vents in the eastern Pacific: over two metres long, with no mouth, they are fed by bacteria inside them.' },
+  ...NEW_WONDERS, ...FUNGI,
 ];
 export const isDiscovery = (id: unknown): id is string => DISCOVERIES.some((d) => d.id === id);
 export const discovery = (id: string) => DISCOVERIES.find((d) => d.id === id);
