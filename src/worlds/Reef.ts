@@ -319,7 +319,7 @@ export class Reef implements Habitat {
   /** The air a pair of wings takes down with it, let go a little at a time: thick just after the plunge, then a thread. */
   private trail(c: Creature, dt: number) {
     const p = c.pos, R = this.env.rnd, bug = isInsect(c.form), z = c.size; if (!c.player && p.distanceToSquared(this.cam.position) > 900) return; const n = dt * ((bug ? 9 : 16) + (bug ? 14 : 60) * Math.exp(-2.2 * c.subT) + (bug ? 10 : 4) * Math.min(1, c.speed / c.m.cruise)) * (still() ? 0.4 : 1), f = c.forward(F);
-    for (let i = Math.floor(n) + Number(R() < n % 1); i > 0; i--) { const u = z * (0.1 + 0.4 * R()); this.fx.emit(BUBBLE, p.x - f.x * u + (R() - 0.5) * z * 0.4, p.y - f.y * u + (R() - 0.5) * z * 0.15, p.z - f.z * u + (R() - 0.5) * z * 0.4, c.vel.x * 0.12, c.vel.y * 0.12, c.vel.z * 0.12, bug ? 0.0015 + Math.pow(R(), 3) * 0.004 : 0.007 + Math.pow(R(), 3) * 0.03, 1 + R() * 1.4); }
+    for (let i = Math.floor(n) + Number(R() < n % 1); i > 0; i--) { const u = z * (0.1 + 0.4 * R()); this.fx.emit(BUBBLE, p.x - f.x * u + (R() - 0.5) * z * 0.4, p.y - f.y * u + (R() - 0.5) * z * 0.15, p.z - f.z * u + (R() - 0.5) * z * 0.4, c.vel.x * 0.12, c.vel.y * 0.12, c.vel.z * 0.12, bug ? 0.004 + Math.pow(R(), 3) * 0.008 : 0.02 + Math.pow(R(), 3) * 0.055, 1 + R() * 1.4); }
   }
   /** Call after posing the camera. */
   prepare() {
