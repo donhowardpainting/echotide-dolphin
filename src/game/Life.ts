@@ -11,6 +11,7 @@ import { AccountClient } from '../net/AccountClient';
 import { AccountModal } from '../ui/AccountModal';
 import { SaveModal } from '../ui/SaveModal';
 import type { Game } from './Game';
+import { magic } from '../ui/Magic';
 
 export type PredatorScene = 'bug-water' | 'fish-bird' | 'shark-chase';
 export const isScene = (s: unknown): s is PredatorScene => s === 'bug-water' || s === 'fish-bird' || s === 'shark-chase';
@@ -21,17 +22,18 @@ export class Life {
   readonly survival: Survival; readonly saves: SaveManager; readonly hud: SurvivalHud; readonly summary: RunSummary; readonly modal: SaveModal; readonly account: AccountClient; readonly signIn: AccountModal;
   constructor(private readonly g: Game) {
     const root = g.hud.root, S = (this.survival = new Survival(g)), wake = () => g.input.onGesture(); this.saves = new SaveManager(g); this.account = new AccountClient(this.saves); this.hud = new SurvivalHud(root); this.summary = new RunSummary(root); this.modal = new SaveModal(root, this.saves, this.account); this.signIn = new AccountModal(root, this.account); this.signIn.onGesture = this.summary.onGesture = this.modal.onGesture = wake; this.hud.onMode = () => { wake(); g.openHub(); };
-    const sheet = (on: boolean) => { g.sheeted(); if (!on) g.focus(); }; this.signIn.onToggle = this.summary.onToggle = this.modal.onToggle = sheet; S.onHit = () => this.hud.hit(); S.onDeath = () => { g.audio.rumble(0.8); g.hud.clearToast(); g.hud.clearTrick(); g.dirty = 3; };
-    this.summary.onPick = (k) => { if (k === 'load') { this.summary.toggle(false); this.modal.toggle(true); } else if (k === 'again') this.again(); else { this.summary.toggle(false); settings.set({ gameMode: 'explore' }); this.safe(); } }; this.saves.onLoad = () => this.summary.toggle(false);
+    const sheet = (on: boolean) => { g.sheeted(); if (!on) g.focus(); }; this.signIn.onToggle = this.summary.onToggle = this.modal.onToggle = sheet; S.onHit = () => this.hud.hit(); this.modal.onKept = () => { g.audio.chime(5); g.feel('gift', 0.7); }; S.onDeath = () => { g.audio.rumble(0.8); g.feel('ebb'); g.hud.clearToast(); g.hud.clearTrick(); g.dirty = 3; };
+    this.summary.onPick = (k) => { if (k === 'load') { this.summary.toggle(false); this.modal.toggle(true); } else if (k === 'again') this.again(); else { this.summary.toggle(false); settings.set({ gameMode: 'explore' }); this.safe(); this.wake('Rest now. This water is safe'); } }; this.saves.onLoad = () => { this.summary.toggle(false); magic.veil('Right where you left it'); };
     let was = settings.gameMode; settings.onChange(() => { const m = settings.gameMode; if (m === was) return; was = m; this.summary.toggle(false); if (!g.staging) g.hud.toast(m === 'survival' ? 'Survival' : 'Explore', m === 'survival' ? 'Eat, hide and escape. You have a few seconds before anything notices you' : 'Nothing hunts you here. Take your time'); });
   }
   get open() { return this.summary.open || this.modal.open || this.signIn.open; } get sheet() { return this.signIn.open ? this.signIn.el : this.modal.open ? this.modal.el : this.summary.open ? this.summary.el : null; }
   /** Another life, in the same body, from a good place to begin. */
-  again() { this.summary.toggle(false); this.survival.begin(); this.safe(); this.g.hud.toast('A new life', 'You have a few seconds before anything notices you'); }
+  again() { this.summary.toggle(false); this.survival.begin(); this.safe(); this.wake('The tide brings you back'); this.g.hud.toast('A new life', 'You have a few seconds before anything notices you'); }
+  /** Eyes open somewhere kinder: deep water clears, and a few soft notes. */ private wake(words: string) { const g = this.g; magic.veil(words); g.audio.cue('swell', 1); g.feel('wake'); } private kept = 0;
   /** Back to where this animal belongs, out of reach of whatever had it. */
   private safe() { const g = this.g; if (g.eras.here) { const w = g.dir.world; if (isEraWorld(w)) g.arrive(w, g.form, true); } else if (g.dir.world === 'ocean') { if (g.earth.abroad) g.earth.arrive(g.earth.here); else { g.spawn(g.body); g.snapCam(); } } g.target = g.findTarget(); g.dirty = 3; g.clock.reset(); }
   frame(dt: number) {
-    const g = this.g, S = this.survival, place = g.dir.world === 'ocean' || !!g.eras.here, t = S.threat; this.saves.frame(dt);
+    const g = this.g, S = this.survival, place = g.dir.world === 'ocean' || !!g.eras.here, t = S.threat; this.saves.frame(dt); if (this.saves.autosaves !== this.kept) { this.kept = this.saves.autosaves; g.hud.kept(); }
     /* It waits for whatever else is open, and comes back if that is closed without a way on being chosen. */ if (S.death && !this.summary.open && !this.modal.open && !g.sheet) this.summary.show(S.death);
     this.hud.frame({ shown: S.on && !S.death && place && !world.god, vitals: S.vitals.signs, winded: S.vitals.winded, grace: S.grace, eating: S.eating, time: S.run.time, threat: t && t.state !== 'unnoticed' ? { name: t.level > 1 ? `${t.predatorName} Lv ${t.level}` : t.predatorName, chance: t.chance, state: t.state, tip: t.escapeTip, distance: t.distance, bearing: this.bearing(t.at), incoming: t.phase === 'strike' } : null });
   }

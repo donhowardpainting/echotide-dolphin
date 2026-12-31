@@ -17,6 +17,7 @@ import type { Game } from './Game';
 import { Explorer } from './Explorer';
 import { Leviathan, TITANS } from './Leviathan';
 import { Photo } from './Photo';
+import { magic } from '../ui/Magic';
 
 /** Experience for a Leviathan, for breaking something, and for each light picked up. */
 const XP = { slay: 140, crate: 4, orb: 2 }; /** How far each ability breaks things, in metres, before the body's own size. */ const BREAK = [2.4, 6, 10, 1.5]; /** Seconds before a biome is announced again. */ const HUSH = 14;
@@ -78,7 +79,7 @@ export class Expedition {
   /** Once a frame, by the clock on the wall. */
   frame(dt: number) {
     const g = this.g, w = g.dir.world, sea = w === 'ocean', living = sea || !!g.eras.here; this.crest.frame({ living, here: sea ? g.reef.biomes.here : null, found: this.wild.fresh, boss: this.hunt.model }); g.hud.world.biome(sea ? g.reef.biomes.here : null); g.hud.title(this.trophies.item('title').name); g.hud.fresh(this.fresh); this.settings.device(g.input.pad.device, g.input.pad.name); this.hub.frame({ who: g.nameOf(g.form), where: sea ? g.country.name : ERAS[eraOfWorld(w)].name, score: g.journal.score, pct: this.wild.panel.pct, muted: g.audio.muted, god: world.god, dark: world.abyss, ready: g.progress.waiting }); if (this.open) return;
-    if (this.calm > 0) this.calm -= dt; else if (this.due.length && !g.hud.speaking) { const { m, opened } = this.due.shift()!, got = opened.map((o) => o.item.name); this.calm = 2.8; this.fresh = this.fresh || got.length > 0; g.hud.toast(`Trophy: ${m.name}`, got.length ? `${got.slice(0, 2).join(' and ')} unlocked${got.length > 2 ? `, and ${got.length - 2} more` : ''}` : m.does); g.audio.fanfare(got.length); g.feel('rank'); }
+    if (this.calm > 0) this.calm -= dt; else if (this.due.length && !g.hud.speaking) { const { m, opened } = this.due.shift()!, got = opened.map((o) => o.item.name); this.calm = 2.8; this.fresh = this.fresh || got.length > 0; g.hud.toast(`Trophy: ${m.name}`, got.length ? `${got.slice(0, 2).join(' and ')} unlocked${got.length > 2 ? `, and ${got.length - 2} more` : ''}` : m.does); g.audio.fanfare(got.length); g.feel('rank'); magic.burst('badge', g.hud.said); }
   }
   /** The lowest line of anything new at the top of the screen, so the reticle can keep below it. */
   get floor() { return this.hunt.model ? (this.g.hud.rail.compact ? 236 : 186) : 0; }

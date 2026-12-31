@@ -5,6 +5,7 @@ import type { Device } from '../core/Pad';
 import type { MicroDiscovery } from './microCodex';
 import type { Frame, Label } from './MicroScene';
 import { DEEPEST_LEVEL, ELEMENTS, LEVELS, measure, roundLength, SUBJECTS, type Subject } from './MicroSubjects';
+import { magic } from '../ui/Magic';
 
 export const LENS = svg('<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/>');
 /** One picture for each level, for the codex and the toast. */
@@ -42,7 +43,8 @@ export class MicroHUD {
   /** The part of the screen left for the picture. */
   get frame(): Frame { if (this.box && this.box.w === innerWidth && this.box.h === innerHeight) return this.box; const b = this.$.stage.getBoundingClientRect(); return (this.box = { x: b.left + b.width / 2, y: b.top + b.height / 2, r: Math.max(40, Math.min(b.width, b.height) / 2), w: innerWidth, h: innerHeight }); }
   get full() { const b = this.$.stage.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; }
-  found(d: MicroDiscovery, n: number, of: number) { const t = this.$.toast; t.style.setProperty('--c', '#ffc65c'); t.querySelector('i')!.innerHTML = LEVEL_ICON[d.level]; t.querySelector('small')!.textContent = `Micro discovery · ${LEVELS[d.level].name}`; t.querySelector('b')!.textContent = d.name; t.querySelector('p')!.textContent = d.fact; t.querySelector('em')!.textContent = `${n}/${of}`; this.toastT = 6.5; t.dataset.entry = d.id; }
+  found(d: MicroDiscovery, n: number, of: number) { const t = this.$.toast; t.style.setProperty('--c', '#ffc65c'); t.querySelector('i')!.innerHTML = LEVEL_ICON[d.level]; t.querySelector('small')!.textContent = `Micro discovery · ${LEVELS[d.level].name}`; t.querySelector('b')!.textContent = d.name; t.querySelector('p')!.textContent = d.fact; t.querySelector('em')!.textContent = `${n}/${of}`; this.toastT = 6.5; t.dataset.entry = d.id; magic.burst('micro', t); }
+  /** Another scale of the world has opened. */ arrived(color: string) { const f = this.frame; magic.ripple(f.x, f.y, f.r, color); }
   update(m: MicroModel, dt: number) {
     const i = Math.round(m.t), L = LEVELS[i], s = m.subject, e = this.el; if (this.set('name', s.name)) { this.$.pick.style.setProperty('--c', s.color); e.style.setProperty('--c', s.color); for (const b of this.$.list.children) b.setAttribute('aria-selected', String((b as HTMLElement).dataset.subject === s.id)); }
     this.set('level', i === 2 ? s.cell.name : L.name); this.set('range', L.range); this.set('say', s.says[i]); this.set('count', `${m.found}/${m.total}`); e.dataset.level = L.id; const E = ELEMENTS[s.element]; e.classList.toggle('atomic', i === DEEPEST_LEVEL); if (i === DEEPEST_LEVEL) { this.set('level', E.name); this.set('z', String(E.z)); this.set('sym', E.id); this.set('orb', `${E.shells}. Showing ${m.orbital ?? E.orbitals[0].name}. The nucleus is drawn about 10,000 times too big.`); }

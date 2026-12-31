@@ -12,6 +12,7 @@ import { Den, denItem, type DenItem } from './den';
 import { ProgressStore } from './ProgressStore';
 import { BADGES, dailyQuests, dayOf, LADDERS, SKINS, TRAILS, type Gate, type Metric, type Quest, type Unlock } from './quests';
 import { growth, harm, might, powerOf, signature, statsAt, TOP_LEVEL, training, wildLevel } from './stats';
+import { magic } from '../ui/Magic';
 
 /** Everybody with a level: whatever lives, in any sea or age. Stars, worlds, plankton and atoms are not trained. */
 export const TRAINED: readonly FormId[] = ALL_FORMS.filter((f) => FORMS[f].world === 'ocean' || isEraWorld(FORMS[f].world));
@@ -28,7 +29,7 @@ export class Progression {
   /** Once the screen is there to be drawn on. */
   mount() {
     const g = this.g, c = this.chip; c.className = 'lv-chip'; c.id = 'level-chip'; c.innerHTML = '<b></b><i><u></u></i>'; c.title = 'Quests, levels and badges (+)'; c.addEventListener('click', () => { c.blur(); g.input.onGesture(); this.open('quests'); }); g.hud.root.querySelector('.id p')!.append(c);
-    this.board = new Board(g.hud.root, this); this.board.onGesture = () => g.input.onGesture(); this.board.onToggle = (on) => { g.sheeted(); if (!on) { this.store.flush(); g.focus(); } }; this.den.onChange = () => { this.check(); }; addEventListener('pagehide', () => this.store.flush()); this.boot();
+    this.board = new Board(g.hud.root, this); this.board.onGesture = () => g.input.onGesture(); this.board.onJoy = (n) => { g.audio.chime(n); g.feel('gift'); }; this.board.onToggle = (on) => { g.sheeted(); if (!on) { this.store.flush(); g.focus(); } }; this.den.onChange = () => { this.check(); }; addEventListener('pagehide', () => this.store.flush()); this.boot();
   }
   open(tab: 'quests' | 'creature' | 'badges' | 'collection' | 'den' = 'quests') { this.day(); this.check(); this.board.show(tab); }
 
@@ -37,8 +38,8 @@ export class Progression {
   /** The animal you are has done something worth learning from. */
   earn(n: number, f: FormId = this.g.form) {
     if (this.mute || !TRAINED.includes(f)) return; const up = this.levels.earn(f, n), mine = this.store.earn(n), l = this.levels.of(f).level;
-    if (up && (l % 5 === 0 || l <= 3 || up > 2)) { this.say(`${this.g.nameOf(f)} level ${l}`, l >= TOP_LEVEL ? 'As strong as they come' : `Power ${powerOf(f, l).toFixed(1)}. Harder to catch, and hits harder`, 1); } if (up) { this.g.me.glow = Math.max(this.g.me.glow, 0.6); this.chip.classList.remove('up'); void this.chip.offsetWidth; this.chip.classList.add('up'); }
-    if (mine) { const s = this.store.s.level, got = [...SKINS, ...TRAILS].filter((u) => u.gate?.by === 'player' && u.gate.n > s - mine && u.gate.n <= s).map((u) => u.name); if (got.length || s % 5 === 0) this.say(`Player level ${s}`, got.length ? `${got.join(' and ')} unlocked` : 'Keep exploring', 1); } if (up || mine) this.store.save();
+    if (up && (l % 5 === 0 || l <= 3 || up > 2)) { this.say(`${this.g.nameOf(f)} level ${l}`, l >= TOP_LEVEL ? 'As strong as they come' : `Stronger with every swim. Power ${powerOf(f, l).toFixed(1)}`, 1); } if (up) { this.g.me.glow = Math.max(this.g.me.glow, 0.6); this.chip.classList.remove('up'); void this.chip.offsetWidth; this.chip.classList.add('up'); }
+    if (mine) { const s = this.store.s.level, got = [...SKINS, ...TRAILS].filter((u) => u.gate?.by === 'player' && u.gate.n > s - mine && u.gate.n <= s).map((u) => u.name); if (got.length || s % 5 === 0) this.say(`Player level ${s}`, got.length ? `${got.join(' and ')} unlocked` : 'The sea is getting to know you', 1); } if (up || mine) this.store.save();
   }
   note(m: Metric, n = 1, key?: string) { if (this.mute) return; if (this.store.note(m, n, key)) this.tick = Math.min(this.tick, 0.2); }
   /** A strike that did not land. */ survived() { if (this.mute) return; this.note('survive'); this.earn(ESCAPE); }
@@ -84,8 +85,8 @@ export class Progression {
   private day() { const now = this.today ?? dayOf(new Date()), s = this.store.s; if (s.day === now) return; if (s.day) for (const q of this.quests) if (q.daily && q.ready) this.claim(q.quest.id); this.store.turn(now); for (const d of dailyQuests(now)) this.told.delete(d.id); }
   /** For review: be another day. */ setDay(d: string | null) { this.today = d; this.day(); return this.store.s.day; }
   private check() {
-    if (!this.booted) return; const s = this.store.s; for (const b of BADGES) if (!s.badges.includes(b.id) && this.value(b.metric) >= b.goal) { s.badges.push(b.id); this.store.save(); if (!this.g.staging) this.say(`Badge: ${b.name}`, 'A new trophy for your den', 2); }
-    for (const q of this.quests) if (q.ready && !this.told.has(q.quest.id)) { this.told.add(q.quest.id); this.store.save(); if (!this.g.staging) this.say(`Quest done: ${q.quest.name}`, this.g.input.touchMode ? 'Tap your level to collect' : 'Collect it on the Quest Board', 0); }
+    if (!this.booted) return; const s = this.store.s; for (const b of BADGES) if (!s.badges.includes(b.id) && this.value(b.metric) >= b.goal) { s.badges.push(b.id); this.store.save(); if (!this.g.staging) this.say(`Badge: ${b.name}`, 'You earned this. It is waiting in your den', 2); }
+    for (const q of this.quests) if (q.ready && !this.told.has(q.quest.id)) { this.told.add(q.quest.id); this.store.save(); if (!this.g.staging) this.say(`Quest done: ${q.quest.name}`, this.g.input.touchMode ? 'Lovely work. Tap your level to collect' : 'Lovely work. Collect it on the Quest Board', 0); }
   }
   private say(title: string, line: string, tune: number) { if (this.words.length < 6) this.words.push({ title, line, tune }); }
   /** Every step of the sea: how far, and as whom. */
@@ -101,7 +102,7 @@ export class Progression {
     /* It waits its turn: never over another message, never in a menu, and never while time stands still. */ if (g.hud.speaking || g.busy || g.sheet || g.frozen || g.hold || g.lens.on || g.quest.hunt.active || g.survival.threat) { this.quiet = 0; return; } if ((this.quiet += dt) > 1.2) this.speak();
   }
   /** Say the next thing there is to say. */
-  speak() { const w = this.words.shift(); if (!w) return null; this.quiet = 0; this.g.hud.toast(w.title, w.line); this.g.audio.fanfare(w.tune); return w.title; }
+  speak() { const w = this.words.shift(); if (!w) return null; this.quiet = 0; this.g.hud.toast(w.title, w.line); this.g.audio.fanfare(w.tune); magic.burst((['quest', 'level', 'badge'] as const)[w.tune] ?? 'quest', this.g.hud.said); this.g.feel(w.tune ? 'rank' : 'gift', 0.7); return w.title; }
 
   get state() { const g = this.g, s = this.store.s; return { player: { level: s.level, xp: s.xp, share: this.store.share }, creature: { form: g.form, ...this.levels.of(g.form), power: powerOf(g.form, this.level()), stats: statsAt(g.form, this.level()) }, day: s.day, quests: this.quests.map(({ quest: q, ...v }) => ({ id: q.id, metric: q.metric, name: q.name, goal: q.goal, xp: q.xp, ...v })), badges: [...s.badges], skin: s.skin, trail: s.trail, den: this.den.data, finished: this.finished, waiting: this.words.map((w) => w.title), open: this.board.open ? this.board.tab : null, growth: growth(this.level()) }; }
 }

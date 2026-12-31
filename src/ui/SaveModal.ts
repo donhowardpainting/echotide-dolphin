@@ -8,6 +8,7 @@ import { navHint } from './xbox';
 import type { AccountClient } from '../net/AccountClient';
 import { cloudLine } from './AccountModal';
 import { CLOUD } from './PauseHub';
+import { magic } from './Magic';
 
 const NAMED: Record<SlotId, [name: string, empty: string]> = { auto: ['Autosave', 'Saved every half minute as you play'], last: ['Before last load', 'Where you were before a load, or last visit'], '1': ['Slot 1', 'Empty'], '2': ['Slot 2', 'Empty'], '3': ['Slot 3', 'Empty'] };
 export const ago = (at: number) => { const s = Math.max(0, (Date.now() - at) / 1000); return s < 60 ? 'Just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -15,7 +16,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** Five places to be, and a line of text for carrying one of them to another machine. */
 export class SaveModal {
-  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onGesture = () => {}; /** Asked to sign in. */ onAccount = () => {}; private readonly note: HTMLElement; private readonly field: HTMLInputElement; /** A slot that has something in it asks once before it is written over. */ private sure: SlotId | null = null;
+  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onGesture = () => {}; /** Saved by hand. */ onKept = () => {}; /** Asked to sign in. */ onAccount = () => {}; private readonly note: HTMLElement; private readonly field: HTMLInputElement; /** A slot that has something in it asks once before it is written over. */ private sure: SlotId | null = null;
   constructor(root: HTMLElement, private readonly saves: SaveManager, private readonly account: AccountClient) {
     const e = this.el; e.id = 'save-modal'; e.className = 'sheet saves'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-labelledby', 'saves-title');
     const row = (s: SlotId) => `<li data-slot="${s}"><p><b>${NAMED[s][0]}</b><span></span><small></small></p>${/\d/.test(s) ? `<button data-save="${s}">Save</button>` : ''}<button data-load="${s}">Load</button></li>`;
@@ -27,7 +28,7 @@ export class SaveModal {
   }
   private say(t: string, bad = false) { this.note.textContent = t; this.note.classList.toggle('bad', bad); }
   private save(s: SlotId) {
-    if (this.sure !== s && this.saves.read(s)) { this.sure = s; this.refresh(); this.say(`${NAMED[s][0]} already has a save in it. Press again to write over it`); return; } this.sure = null; const r = this.saves.save(s); this.refresh(); this.say(r.ok ? `Saved to ${NAMED[s][0]}` : r.error, !r.ok);
+    if (this.sure !== s && this.saves.read(s)) { this.sure = s; this.refresh(); this.say(`${NAMED[s][0]} already has a save in it. Press again to write over it`); return; } this.sure = null; const r = this.saves.save(s); this.refresh(); this.say(r.ok ? `Saved to ${NAMED[s][0]}` : r.error, !r.ok); if (r.ok) { magic.burst('save', this.el.querySelector(`[data-save="${s}"]`)); this.onKept(); }
   }
   private done(r: Result) { if (r.ok) this.toggle(false); else { this.sure = null; this.refresh(); this.say(r.error, true); } }
   private async code(k: string) {

@@ -9,6 +9,7 @@ import { TRAINED, type Progression, type QuestView } from './Progression';
 import { playerCost } from './ProgressStore';
 import { BADGES, gateText, SKINS, TRAILS, type Unlock } from './quests';
 import { levelCost, powerOf, speciesOf, STATS, statsAt, TOP_LEVEL } from './stats';
+import { magic } from '../ui/Magic';
 
 export const FLAG = svg('<path d="M6 21V4M6 5c4-2.500 7 2.500 12 0v9c-5 2.500-8-2.500-12 0"/>'); export const MEDAL = svg('<circle cx="12" cy="9" r="5.500"/><path d="m8.500 13.500-2 7.500L12 18.500 17.500 21l-2-7.500"/>'); export const HOME = svg('<path d="M4 20c0-9 3-15 8-15s8 6 8 15zM9.500 20c0-4 1-6 2.500-6s2.500 2 2.500 6"/>'); const TICK = svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>'), LOCK = svg('<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>'), BAG = svg('<path d="M5 9h14l1 11H4zM8.500 9V7.500a3.500 3.500 0 0 1 7 0V9"/>'), CHART = svg('<path d="M5 20v-6M12 20V9M19 20V4"/>');
 export type BoardTab = 'quests' | 'creature' | 'badges' | 'collection' | 'den';
@@ -18,7 +19,7 @@ const bar = (at: number, of: number, label: string) => `<u class="pb" role="prog
 
 /** The Quest Board: what there is to do, how strong everybody is, what has been earned, and the den to keep it in. */
 export class Board {
-  readonly el = document.createElement('section'); open = false; tab: BoardTab = 'quests'; onToggle = (_: boolean) => {}; onGesture = () => {}; private key = ''; private look: FormId | null = null; /** What is being carried in the den, and the spot it came from. */ private hand: { id: string; from: [number, number] | null } | null = null; private note = ''; private drag: { x: number; y: number; at: [number, number]; ghost: HTMLElement | null } | null = null; private dragged = false;
+  readonly el = document.createElement('section'); open = false; tab: BoardTab = 'quests'; onToggle = (_: boolean) => {}; onGesture = () => {}; /** Something nice was done here; the number is a note. */ onJoy = (_: number) => {}; private key = ''; private look: FormId | null = null; /** What is being carried in the den, and the spot it came from. */ private hand: { id: string; from: [number, number] | null } | null = null; private note = ''; private drag: { x: number; y: number; at: [number, number]; ghost: HTMLElement | null } | null = null; private dragged = false;
   constructor(root: HTMLElement, private readonly p: Progression) {
     const e = this.el; e.id = 'quest-board'; e.className = 'sheet board'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', 'Quest Board');
     e.innerHTML = `<div class="sheet-card"><header>${FLAG}<h2>Quest Board</h2><div class="pb-me"></div><button class="close" aria-label="Close the Quest Board">×</button></header><div class="pb-tabs" role="tablist" aria-label="Quest Board">${TABS.map(([id, icon, t]) => `<button role="tab" data-tab="${id}" data-key="tab:${id}" id="pb-tab-${id}" aria-controls="pb-body">${icon}<span>${t}</span></button>`).join('')}</div><div id="pb-body" class="pb-body" role="tabpanel"></div></div>`; e.querySelector('.sheet-card')!.append(navHint());
@@ -30,13 +31,14 @@ export class Board {
   /** Draw again if anything it shows has changed. */ frame(key: string) { if (this.open && key !== this.key && !this.drag) { const first = !this.key; this.key = key; if (!first) this.draw(); } }
 
   private press(b: HTMLElement) {
-    const d = b.dataset, P = this.p; if (b.classList.contains('close')) { this.toggle(false); return; } if (d.tab) { this.tab = d.tab as BoardTab; this.hand = null; this.note = ''; this.el.querySelector('.sheet-card')!.scrollTop = 0; } else if (d.claim) P.claim(d.claim); else if (d.intro !== undefined) { P.store.s.intro = true; P.store.save(); } else if (d.form) this.look = d.form as FormId; else if (d.skin) P.wear('skin', d.skin); else if (d.trail) P.wear('trail', d.trail);
+    const d = b.dataset, P = this.p; if (b.classList.contains('close')) { this.toggle(false); return; } if (d.tab) { this.tab = d.tab as BoardTab; this.hand = null; this.note = ''; this.el.querySelector('.sheet-card')!.scrollTop = 0; } else if (d.claim) { const at = b.getBoundingClientRect(); if (P.claim(d.claim)) { magic.burst('quest', at); this.onJoy(6); } } else if (d.intro !== undefined) { P.store.s.intro = true; P.store.save(); } else if (d.form) this.look = d.form as FormId; else if (d.skin) P.wear('skin', d.skin); else if (d.trail) P.wear('trail', d.trail);
     else if (d.theme) P.den.theme = d.theme as Theme; else if (d.item) { this.hand = this.hand?.id === d.item && !this.hand.from ? null : { id: d.item, from: null }; this.note = this.hand ? `${denItem(d.item)!.name}: now pick a spot` : ''; } else if (d.cell) this.cell(d.cell.split(',').map(Number) as [number, number]); else if (d.away !== undefined) { const h = this.hand; if (h?.from) P.den.take(...h.from); this.hand = null; this.note = h ? `${denItem(h.id)!.name} is back in the box` : ''; } else if (d.clear !== undefined) { P.den.clear(); this.hand = null; this.note = 'All packed away'; }
-    this.draw();
+    this.draw(); if (this.fresh) { const c = this.el.querySelector(`[data-cell="${this.fresh}"]`); this.fresh = ''; c?.classList.add('settled'); magic.burst('den', c); this.onJoy(3); }
   }
+  /** The spot something has just been put in. */ private fresh = '';
   private cell(at: [number, number]) {
     const P = this.p, h = this.hand, was = P.den.at(...at); if (!h) { if (was) { this.hand = { id: was.id, from: at }; this.note = `${denItem(was.id)!.name}: pick a new spot, or put it away`; } else this.note = 'Pick something from the box first'; return; }
-    if (h.from) { P.den.move(h.from, at); this.hand = null; this.note = 'Moved'; } else if (P.decorate(h.id, ...at)) { const d = denItem(h.id)!; this.note = `${d.name} placed`; if (P.den.out(h.id) >= d.most) this.hand = null; } else { this.note = 'That one is already out'; this.hand = null; }
+    if (h.from) { P.den.move(h.from, at); this.hand = null; this.note = 'Moved'; } else if (P.decorate(h.id, ...at)) { const d = denItem(h.id)!; this.note = `${d.name} placed. It looks at home`; this.fresh = at.join(); if (P.den.out(h.id) >= d.most) this.hand = null; } else { this.note = 'That one is already out'; this.hand = null; }
   }
 
   // ------------------------------------------------------------ dragging, for those who would rather
@@ -72,7 +74,7 @@ export class Board {
   private den() {
     const P = this.p, D = P.den, h = this.hand, mine = DEN_ITEMS.filter((d) => P.owned(d)), soon = DEN_ITEMS.filter((d) => d.kind === 'plant' && !P.owned(d)); let cells = '';
     for (let y = 0; y < DEN.rows; y++) for (let x = 0; x < DEN.cols; x++) { const p = D.at(x, y), d = p && denItem(p.id); cells += `<button data-cell="${x},${y}" data-key="cell:${x},${y}" class="${d ? 'full' : ''}${h?.from && h.from[0] === x && h.from[1] === y ? ' held' : ''}"${d ? ` data-has="${d.id}"` : ''} aria-label="Row ${y + 1}, spot ${x + 1}: ${d ? d.name : 'empty'}">${d ? denArt(d) : ''}</button>`; }
-    return `<div class="den-room${h ? ' placing' : ''}" data-theme="${D.theme}"><div class="den-cells">${cells}</div></div><div class="den-bar"><p class="den-note" role="status">${this.note || 'Pick something, then pick a spot. Drag to move'}</p>${h ? '<button data-away data-key="away">Put away</button>' : ''}${D.items.length && !h ? '<button data-clear data-key="clear">Clear all</button>' : ''}</div>
+    return `<div class="den-room${h ? ' placing' : ''}" data-theme="${D.theme}"><div class="den-cells">${cells}</div></div><div class="den-bar"><p class="den-note" role="status">${this.note || (D.items.length ? 'Pick something, then pick a spot. Drag to move' : 'This place is yours. Pick something, then pick a spot')}</p>${h ? '<button data-away data-key="away">Put away</button>' : ''}${D.items.length && !h ? '<button data-clear data-key="clear">Clear all</button>' : ''}</div>
       <div class="den-themes" role="group" aria-label="Water colour">${THEMES.map(([t, n]) => `<button data-theme="${t}" data-key="theme:${t}" aria-pressed="${D.theme === t}">${n}</button>`).join('')}</div><h3>Your box</h3><div class="den-box">${mine.map((d) => { const left = d.most - D.out(d.id); return `<button data-item="${d.id}" data-key="item:${d.id}" aria-pressed="${h?.id === d.id && !h.from}"${left ? '' : ' disabled'}>${denArt(d)}<b>${d.name}</b>${d.most > 1 ? `<small>${left} left</small>` : left ? '' : '<small>In the den</small>'}</button>`; }).join('')}${soon.map((d) => `<div class="locked">${denArt(d)}<b>${d.name}</b><small>${gateText(d.gate)}</small></div>`).join('')}</div><p class="pb-tip">${TROPHY} Treasures you find and badges you earn turn up here by themselves.</p>`;
   }
 }

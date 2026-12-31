@@ -9,13 +9,17 @@
 @media (max-height: 699px), (max-width: 1159px) { .mm { --mm: 158px; } }
 @media (max-width: 768px), (max-height: 559px) { #hud:not(.compact) .mm { display: none; } }
 
-/* Phones, held upright: above the left thumb, under the name of the sea. */
-#hud.compact .mm { --mm: 104px; left: var(--l); right: auto; bottom: calc(var(--b) + 326px); } .compact .mm-way { max-width: none; width: max-content; margin: 0 0 5px; font-size: 11.5px; } .compact .mm-zoom { right: -6px; }
+/* Phones, held upright: up under the name of the sea, clear of the animal in the middle. */
+#hud.compact .mm { --mm: 96px; left: var(--l); right: auto; top: calc(var(--t) + 227px); bottom: auto; } .compact .mm-way { max-width: none; width: max-content; margin: 0 0 5px; font-size: 11.5px; } .compact .mm-zoom { right: -6px; }
 #hud.compact:is(.godly, .tutoring, .trayed, .streaming, .wb-open) .mm { display: none; }
-/* it makes way for the name of a new sea, and on all but the tallest for a discovery */ #hud.compact.entering .mm { visibility: hidden; } @media (max-height: 830px) { #hud.compact.finding .mm { visibility: hidden; } }
+/* it makes way for the name of a new sea, and for a discovery */ #hud.compact.entering .mm { visibility: hidden; } #hud.compact.finding .mm { visibility: hidden; }
 /* gone at once, but back only when that name has faded right out, which takes it half a second */ #hud.compact:not(.entering, .finding, .busy) .mm { transition: visibility 0s .55s; }
 /* a hunt fills the top of a phone with its own readouts, so these step aside for it, and the map goes beside the meters */ .compact.hunting :is(.xp-top, .xp-depth, .xp-sonar) { visibility: hidden; } .compact.hunting .mm-way { display: none; } #hud.compact.hunting .mm { --mm: clamp(44px, 100vw - 268px, 92px); left: calc(var(--l) + 165px); top: calc(var(--t) + 156px); bottom: auto; } #hud.compact.hunting.bossing .mm { --mm: clamp(44px, 100vw - 268px, 78px); top: calc(var(--t) + 169px); } #hud.compact.hunting .mm-zoom { display: none; }
-@media (max-height: 760px) { .compact .mm-way { display: none; } }
+@media (max-height: 760px), (max-width: 359px) { .compact .mm-way { display: none; } }
+@media (min-height: 740px) { /* the sonar's line goes beside it, over the depth, and a trick or a warning has the row it starts on */
+  #hud.compact.mini .xp-sonar { left: calc(var(--l) + 110px); top: calc(var(--t) + 254px); max-width: calc(100vw - var(--l) - var(--r) - 110px); } #hud.compact.mini:has(.xp-sonar.on) .xp-depth { visibility: hidden; }
+  #hud.compact:has(.trick.on) .mm, #hud.compact.surviving:has(.toast.on) .mm { visibility: hidden; } .compact.threatened .mm-way { display: none; } #hud.compact.threatened:not(.hunting) .mm { top: calc(var(--t) + 248px); }
+}
 @media (max-height: 739px) { /* beside it is where the sonar's line goes, over the depth */
   #hud.compact .mm { --mm: 86px; top: calc(var(--t) + 227px); bottom: auto; } #hud.compact.mini .xp-sonar { left: calc(var(--l) + 96px); max-width: calc(100vw - var(--l) - var(--r) - 96px); } #hud.compact.mini:has(.xp-sonar.on) .xp-depth { visibility: hidden; }
   #hud.compact.hunting .mm { --mm: 62px; left: calc(var(--l) + 155px); top: calc(var(--t) + 156px); } #hud.compact.hunting.bossing .mm { --mm: 50px; top: calc(var(--t) + 169px); }
@@ -31,7 +35,8 @@
 @media (max-height: 340px) { #hud.compact.hunting .mm, #hud.compact.hunting.bossing .mm { display: none; } }
 /* The narrowest phones, held upright. Abroad the biome badge is away, so the name of the sea goes up beside the log and is read in full, well clear of the map. What is aimed at keeps to the gap Game.gap() gives it, and is not framed while a line of news is there. */
 @media (max-width: 359px) and (min-height: 481px) {
-  #hud.compact.abroad .xp-top { left: calc(var(--l) + 80px); top: calc(var(--t) + 105px); max-width: calc(100vw - var(--l) - var(--r) - 80px); gap: 5px; } #hud.compact .xp-pill { font-size: 13px; padding: 0 5px 0 10px; gap: 5px; } #hud.compact .xp-pill em { padding: 3px 7px; font-size: 12px; } #hud.compact .xp-ping { width: 36px; }
+  #hud.compact.abroad .xp-pill b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.05; } #hud.compact.abroad .xp-pill { height: auto; min-height: 36px; }
+  #hud.compact.abroad .xp-top { left: auto; right: var(--r); top: calc(var(--t) + 105px); max-width: calc(100vw - 148px); gap: 5px; } #hud.compact .xp-pill { font-size: 13px; padding: 0 4px 0 7px; gap: 4px; } #hud.compact .xp-pill em { padding: 3px 7px; font-size: 12px; } #hud.compact .xp-ping { width: 36px; }
   /* the name of a new sea wraps in the gap the map leaves, beside the depth and above the thumb hint */ #hud.compact .xp-banner { left: var(--l); top: calc(var(--t) + 146px); width: calc(100vw - var(--l) - var(--r) - 98px); transform: translateY(8px); white-space: normal; } /* at home the name of the sea is up there, so it goes under that */ #hud.compact:not(.abroad) .xp-banner { top: calc(var(--t) + 227px); } #hud.compact .xp-banner.on { transform: none; } #hud.compact .xp-banner small { font-size: 13px; line-height: 1.2; } #hud.compact .xp-banner b { font-size: 22px; line-height: 1.1; text-wrap: balance; } #hud.compact .xp-banner b::after { margin-top: 7px; }
   #hud.compact:has(.toast.on, .trick.on) .ret, #hud.compact:not(.abroad):has(.xp-sonar.on) .ret { opacity: 0; }
 }
@@ -39,3 +44,8 @@
 /* short phones have no line to spare under the pill: where the current leads takes the goal's row for as long as it is said */ @media (min-height: 481px) and (max-height: 610px) { #hud.compact .xp-way { left: var(--l); top: calc(var(--t) + 146px); max-width: calc(100vw - var(--l) - var(--r)); white-space: nowrap; } #hud.compact .xp-way i { display: none; } .compact.bound #activity-pill { visibility: hidden; } }
 @media (max-width: 359px) and (min-height: 481px) and (max-height: 610px) { #hud.compact .xp-way { font-size: 11px; padding: 5px 9px; } #hud.compact.abroad .xp-way { white-space: normal; line-height: 1.25; } }
 @media (max-width: 299px) { #hud.compact.hunting .mm { display: none; } }
+
+/* a hunt keeps its small map beside the meters, even while a trophy or badge is being told */
+@media (min-height: 481px) and (max-height: 739px) { #hud.compact.hunting:not(.entering, .finding) .mm { visibility: visible; } }
+/* a message hides the map at once: the delay that waits for a sea name to fade must not hold the map under a badge */
+@media (min-height: 481px) and (max-height: 739px) { #hud.compact:has(.toast.on) .mm { transition-delay: 0s; } }
