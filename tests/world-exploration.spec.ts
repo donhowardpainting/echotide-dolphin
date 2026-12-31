@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs'; import { basin } from '../src/core/voyage';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Whole-Earth exploration: eight seas loaded one at a time, four depth zones, thirty-six discoveries, sonar and the World Map. */
@@ -40,13 +40,13 @@ test('eight seas, one loaded at a time, and nothing left behind', async ({ page 
   const end = await stats(page); expect(end.visitedRegions.sort()).toEqual([...IDS].sort()); expect(await api(page, 'travelRegion', 'atlantis')).toBe(false);
 });
 
-test('swimming over the edge of one sea leads into the next, and home has edges too', async ({ page }) => {
+test('swimming over the edge of a sea leads out into the open ocean, bound for the next, and home has edges too', async ({ page }) => {
   await page.setViewportSize(SMALL); await frozen(page); await api(page, 'resume'); // as in play: a held review never leaves its sea
   for (const from of ['mediterranean', 'caribbean']) {
     await api(page, 'travelRegion', from); await step(page, 200); await api(page, 'moveTo', 14 - (from === 'caribbean' ? 118 : 104), -6, -22, Math.PI / 2); const west = await page.evaluate(() => (window as any).__echotide.snapshot().position[0]); expect(west).toBeLessThan(-80);
     await page.keyboard.down('Shift'); /* four seconds of sea without one picture drawn: the current must not turn round whoever is on the way out */ expect(await page.evaluate(() => { const e = (window as any).__echotide; e.step(240); return e.snapshot().position[0]; }), 'still on the way out').toBeLessThan(west - 20);
     await expect.poll(async () => { await step(page, 20); return (await stats(page)).region; }, { timeout: 90_000 }).not.toBe(from); await page.keyboard.up('Shift');
-    const s = await stats(page); expect(s.loadedRegions).toEqual([s.region]); expect((await api(page, 'snapshot')).position[0], 'in at the eastern side').toBeGreaterThan(14); await expect(page.locator('#region-banner')).toContainText(s.regionName); console.log(`  west of ${from}: ${s.region}`);
+    const s = await stats(page); expect(s.region).toBe('open-ocean'); expect(s.loadedRegions).toEqual([s.region]); expect(s.voyage.from).toBe(from); expect(s.voyage.way).toBe('W'); /* out in the open sea the heading keeps saying where the lane goes, which takes the banner's place */ const water = basin(s.voyage); await expect(page.locator('#region-pill')).toContainText(water.short); await expect(page.locator('#region-banner')).toContainText(water.name); console.log(`  west of ${from}: ${s.voyage.water}, bound for ${s.voyage.to}`);
   }
 });
 

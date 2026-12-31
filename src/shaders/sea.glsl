@@ -4,7 +4,7 @@ uniform sampler2D uNoise, uCaustic, uShadow; uniform mat4 uShadowM;
 uniform vec4 uPulse[4], uPulseC[4], uBlob[10], uLandK, uMood; uniform vec3 uSky[4], uAbsorb, uLand[3]; uniform float uCloud;
 #define HAS_SEA
 /* What the other scales are doing: [bio, night, abyss, storm], [ember, ice, tropic, aurora], [moon, quake, flash, how much of the living light is plankton: blue, and in the water, not on the rock]. All zero on an ordinary day. */
-uniform vec4 uWild[3], uSonar, uSwell; uniform float uSonarK;
+uniform vec4 uWild[3], uSonar, uSwell; /* x: 0 plain, 1 full, 2 everything. Every extra texture read hides behind it, so a phone pays nothing for them. */ uniform vec4 uFx; uniform float uSonarK;
 
 /* Weather, ash, ice, night and the aurora, laid over whatever sky this place has. */
 vec3 wildSky(vec3 c, vec3 d, float h){
@@ -41,7 +41,11 @@ vec3 sky(vec3 d){
   float n2 = texture(uNoise, q * .055 + uSun.xz * .012 + uTime * .0006).r;
   float cl = smoothstep(.485, .66, n + uCloud + .05 * exp(-h * 5.)) * smoothstep(.01, .10, h);
   c = mix(c, mix(uSky[1] * vec3(.88, .85, .88) + vec3(.10, .05, .03), vec3(1.12, 1.08, 1.) * mix(vec3(1.), uSky[3] / 1.42, .55), clamp(.62 + (n - n2) * 4.5, 0., 1.)), cl * .92);
+  /* high ice cloud, combed out by the wind */
+  if (uFx.x > .5) { float ci = texture(uNoise, vec2(dot(q, vec2(.86, .51)) * .016, dot(q, vec2(-.51, .86)) * .085) + uTime * vec2(.0004, .0001)).r * .7 + texture(uNoise, q * .021 + .3).g * .3; c = mix(c, mix(uSky[1], vec3(1.14, 1.10, 1.04) * mix(vec3(1.), uSky[3] / 1.42, .6), .6), smoothstep(.50, .78, ci) * smoothstep(.04, .30, h) * (1. - cl) * .46); }
   float s = max(dot(d, uSun), 0.);
+  /* air: a pale band where it is thickest, warmed on the side the sun is on, and a wide soft glow round the sun itself */
+  float thick = exp(-h * 15.), side = s * s; c += uSky[2] * thick * (.035 + .15 * side * side) + uSky[3] * vec3(1., .80, .54) * .075 * side * side * (.4 + .6 * exp(-h * 2.4));
   c += vec3(1., .82, .52) * mix(vec3(1.), uSky[3] / 1.45, .6) * (.32 * pow(max(s, 1e-5), 9.) + .5 * pow(max(s, 1e-5), 80.)) + vec3(1., .94, .8) * 26. * smoothstep(.99935, .9997, s);
   if (dot(uWild[0], vec4(1.)) + dot(uWild[1], vec4(1.)) + uWild[2].x + uWild[2].z > .002) c = wildSky(c, d, h);
   return c;
@@ -80,7 +84,10 @@ vec3 caustic3(vec3 wp, float lod){
   vec2 q = wp.xz - uSunW.xz / uSunW.y * wp.y; float blur = lod + smoothstep(3., 26., -wp.y) * 1.6;
   vec3 a = texture(uCaustic, q * .135 + uTime * vec2(.0040, -.0026), blur).rgb; float b = texture(uCaustic, vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) * .088 + .37 - uTime * vec2(.0022, .0034), blur).a;
   float patchy = .62 + .76 * smoothstep(.36, .64, texture(uNoise, q * .021 + uTime * .003).r); /* the swell gathers light in some places and thins it in others */
-  return (a * (.42 + 1.5 * b) * patchy + b * .34) * uMood.y * mix(1., .30, smoothstep(9., 36., -wp.y)) * smoothstep(.2, -1.2, wp.y);
+  vec3 net = a * (.42 + 1.5 * b) * patchy + b * .34;
+  /* a third, quicker web close under the surface: threads of light where two nets cross, split into their colours */
+  if (uFx.x > .5) { vec3 f = texture(uCaustic, vec2(q.y, -q.x) * .29 + uTime * vec2(-.0065, .0048), blur + .5).rgb; net = net * .88 + (a * f * 1.9 + f * f * .16) * exp(min(wp.y, 0.) * .085); }
+  return net * uMood.y * mix(1., .30, smoothstep(9., 36., -wp.y)) * smoothstep(.2, -1.2, wp.y);
 }
 float caustic(vec3 wp, float lod){
   vec2 q = wp.xz - uSunW.xz / uSunW.y * wp.y;
@@ -110,6 +117,9 @@ vec3 light(vec3 alb, vec3 N, vec3 V, vec3 wp, float gloss, float sss, float sh, 
   if (wp.y > -.02) {
     vec3 L = uSun; float nl = max(dot(N, L), 0.); vec3 H = (L + V) / max(length(L + V), 1e-4); float F = pow(max(1. - max(dot(N, V), 0.), 1e-5), 5.);
     c = alb * (uSky[3] * nl * mix(sh, 1., .3) + mix(vec3(.22, .30, .30), uSky[0] * .45 + uSky[1] * .42 + vec3(.09, .06, .05), N.y * .5 + .5) * ao + sss * vec3(.5, .42, .3) * max(dot(-V, L), 0.));
+#ifdef SKIN
+    { float fr = clamp(1. - dot(N, V), 0., 1.), wetk = smoothstep(.10, .45, gloss); c *= mix(.88, 1.05, N.y * .5 + .5); c += wetk * (uSky[1] * .16 * pow(max(fr, 1e-5), 3.) + uSky[3] * alb * .22 * pow(max(dot(-V, L), 1e-5), 3.) * fr); }
+#endif
     c += gloss * (sky(reflect(-V, N)) * (.05 + .75 * F) + vec3(1., .94, .82) * pow(max(dot(N, H), 1e-5), 180.) * 5.);
   } else {
     vec3 at = exp(-depth * vec3(.030, .0115, .0082) / uMood.w); vec3 L = uSunW; float nl = dot(N, L); float wrap = max((nl + sss * .5) / (1. + sss * .5), 0.);
@@ -120,6 +130,11 @@ vec3 light(vec3 alb, vec3 N, vec3 V, vec3 wp, float gloss, float sss, float sh, 
     vec3 H = (L + V) / max(length(L + V), 1e-4); float F = pow(max(1. - max(dot(N, V), 0.), 1e-5), 4.);
     /* wet skin: light wraps thin edges and the bright water above rims the back */
     float fr = clamp(1. - dot(N, V), 0., 1.), skin = smoothstep(.12, .45, gloss); c += skin * (mix(SURF, FOAM, .35) * .34 * pow(max(fr, 1e-5), 2.6) * (.30 + .70 * smoothstep(-.35, .8, N.y)) + alb * SURF * .5 * pow(max(dot(-V, L), 1e-5), 3.) * fr) * at * (.4 + .6 * sh);
+#ifdef SKIN
+    /* a living skin: darker beneath, a breath of colour along its edge, and light coming through where it is thin */
+    vec3 iris = .5 + .5 * cos(6.2832 * (fr * 1.15 + vec3(.02, .30, .58))); c *= mix(.86, 1.06, N.y * .5 + .5);
+    c += at * (.35 + .65 * sh) * (skin * iris * mix(SURF, FOAM, .45) * .15 * pow(max(fr, 1e-5), 3.2) + alb * mix(SURF, FOAM, .5) * .30 * pow(max(dot(-V, L), 1e-5), 2.) * fr * fr + skin * alb * sun * ck * .22 * max(N.y, 0.));
+#endif
     c += gloss * (vec3(1., .97, .88) * at * sh * (pow(max(dot(N, H), 1e-5), 60.) * .55 + pow(max(dot(N, H), 1e-5), 320.) * 1.6) * (.5 + k) + waterCol(reflect(-V, N), depth) * (.06 + .55 * F));
   }
   if (wild) {

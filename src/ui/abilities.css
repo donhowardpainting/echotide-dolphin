@@ -43,7 +43,9 @@
 }
 
 /* the animal you are sits in the middle of the screen, and the key hints sat across it: on a desktop those hints move to the left, clear of the dolphin, the crab and the rest */
-@media (min-width: 1160px) { #hud:not(.compact) #controls-bar { transform: translateX(-392px); max-width: 372px; } }
+@media (min-width: 1160px) { #hud:not(.compact) #controls-bar { transform: translateX(-392px); max-width: 330px; } }
 
 /* narrower desktops stack the hints over the abilities, across the animal: keep them in a short column on the left */
-@media (max-width: 1159px) { #hud:not(.compact) #controls-bar { max-width: 236px; } }
+@media (max-width: 1159px) { #hud:not(.compact) #controls-bar { max-width: 196px; gap: 5px 10px; font-size: 13px; } }
+/* on a phone with keys there is only the strip of sand between the animal's feet and its abilities: two short lines, and Menu is already a button up there */
+@media (max-width: 480px) and (min-height: 481px) { #hud.compact #controls-bar { gap: 4px 7px; padding: 5px 6px; font-size: 11.5px; line-height: 1.2; } #hud.compact #controls-bar span { gap: 3px; } #hud.compact #controls-bar span kbd:last-of-type { margin-right: 0; } #hud.compact #controls-bar kbd { padding: 2px 5px; font-size: 11px; } #hud.compact:not(.xbox) #controls-bar span:last-child { display: none; } }

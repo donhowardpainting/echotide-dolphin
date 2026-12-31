@@ -53,3 +53,8 @@
   #hud .run-seas { margin-top: 8px; }
   #hud .run-go { gap: 7px; margin-top: 10px; }
 }
+
+/* small upright phones: a predator warning takes priority over a discovery card */
+@media (max-width: 480px) and (min-height: 481px) {
+  #hud.compact.surviving.threatened:has(.xp-toast) .xp-toast { visibility: hidden; opacity: 0; }
+}

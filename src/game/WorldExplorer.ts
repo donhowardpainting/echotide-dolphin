@@ -6,7 +6,9 @@ import { HOLLOW } from '../fungi/fungi';
 import { LOCAL } from '../worlds/Reef';
 import { G, setClimate, turnSun } from '../core/globals';
 import { clamp, damp, lerp, rng, smooth, wrapPi } from '../core/math';
-import { bearing, CENTRE, HOME_REGION, REGION_IDS, REGIONS, RegionStreamer, WorldSave, type Compass, type Quality, type RegionId } from '../core/regions';
+import { still } from '../core/motion';
+import { basin, DIR, PASSAGE, seaMiles, setOff, Voyage, type Geo } from '../core/voyage';
+import { bearing, CENTRE, HOME_REGION, OPEN, REGION_IDS, REGIONS, RegionStreamer, WorldSave, type Compass, type Quality, type RegionId, type SeaId } from '../core/regions';
 import { settings } from '../core/Settings';
 import { world } from '../core/WorldState';
 import { ExplorationHUD } from '../ui/ExplorationHUD';
@@ -23,19 +25,19 @@ import type { Solid, Touch } from '../worlds/Solids';
 import { Crossing, RISE } from './Crossing';
 import type { Game } from './Game';
 
-/** What each setting asks for: most pixels per point, share of the scenery, and how far it is drawn. Auto walks down STEPS. */
-interface Detail { cap: number; density: number; reach: number }
+/** What each setting asks for: most pixels per point, share of the scenery, how far it is drawn, and how rich the light is (0 plain, 1 full, 2 everything). Auto walks down STEPS. */
+interface Detail { cap: number; density: number; reach: number; fx: number }
 const INTO: Touch = { d: 0, n: new Vector3(), solid: null as unknown as Solid };
-const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1 }, { cap: 1.25, density: 0.62, reach: 0.9 }, { cap: 1, density: 0.42, reach: 0.75 }, { cap: 0.85, density: 0.28, reach: 0.62 }], FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: STEPS[0], medium: STEPS[1], low: STEPS[3] };
+const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1, fx: 2 }, { cap: 1.25, density: 0.62, reach: 0.9, fx: 1 }, { cap: 1, density: 0.42, reach: 0.75, fx: 0 }, { cap: 0.85, density: 0.28, reach: 0.62, fx: 0 }], FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: STEPS[0], medium: STEPS[1], low: STEPS[3] };
 /** How far from an edge the sea beyond it is begun on, metres. */ const AHEAD = 58;
 /** The living-light sheen a body can wear, by its number in the skins. */ const GLOW = 3;
 /** Metres past the edge before it counts as crossed, and seconds after a crossing before there can be another. */ const PAST = 6, COOL = 3; /** How long the way ahead has to have been on the screen before it is taken, seconds. */ const TOLD = 0.7; /** Seconds without a hand on anything after which nobody is steering, and after which the body picks its own way. */ const LET_GO = 0.6, ROAM = 5;
 /** How many colours and numbers make up the light of a sea. */ const LIGHT = 15;
 const SLOW = 45, FINE = 57, UP = new Vector3(0, 1, 0), F = new Vector3(), A = new Vector3(), OPPOSITE: Record<Compass, [number, number]> = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] };
 /** Where the player is bound, near an edge: on into another sea, back into this one because nobody is steering, or up against water too wide or too deep for so small a body. */
-export interface Heading { kind: 'on' | 'back' | 'wide' | 'deep'; to: RegionId; metres: number }
+export interface Heading { kind: 'on' | 'back' | 'wide' | 'deep'; to: SeaId; metres: number; /** Across the open sea, kilometres. */ km?: number }
 export interface Ping { id: string; name: string; distance: number; bearing: string; found: boolean }
-export interface WorldStats { region: RegionId; regionName: string; visitedRegions: RegionId[]; depth: number; depthZone: string; depthZoneName: string; discoveredCount: number; totalDiscoveries: number; discoveredIds: string[]; loadedRegions: RegionId[]; /** What is being got ready or given back, and how far a crossing has gone. */ crossing: Crossing['state']; /** What the player is being told about the edge ahead. */ heading: Heading | null; drawCalls: number; triangles: number; geometries: number; textures: number; qualityTier: Quality; detail: Detail; fps: number; light: { night: number; bio: number; lamp: number; beams: number; /** The colour of the open water as it is just now, linear. */ water: number[] } }
+export interface WorldStats { region: RegionId; regionName: string; visitedRegions: RegionId[]; depth: number; depthZone: string; depthZoneName: string; discoveredCount: number; totalDiscoveries: number; discoveredIds: string[]; loadedRegions: RegionId[]; /** What is being got ready or given back, and how far a crossing has gone. */ crossing: Crossing['state']; /** Where a crossing of the open sea has got to. */ voyage: Voyage['state'] | null; /** What the player is being told about the edge ahead. */ heading: Heading | null; drawCalls: number; triangles: number; geometries: number; textures: number; qualityTier: Quality; detail: Detail; fps: number; light: { night: number; bio: number; lamp: number; beams: number; /** The colour of the open water as it is just now, linear. */ water: number[] } }
 
 /** Everything beyond the home reef: which sea is loaded, how the light goes as you sink, what there is to find, and the map of it all. */
 export class WorldExplorer {
@@ -45,11 +47,43 @@ export class WorldExplorer {
   constructor(private readonly g: Game) {
     const root = g.hud.root, R = g.reef; this.hud = new ExplorationHUD(root); this.map = new WorldMapModal(root, this.log, this.save.regions, g.lens.log); this.mini = new Minimap(root); this.beacon = new SonarBeacon(R.scene); this.veil.className = 'warp'; root.prepend(this.veil); this.seas = new RegionStreamer(); this.crossing = new Crossing(g, () => this.here, () => this.detail); this.wonders = new WondersManager(g, () => this.here);
     R.onHome = () => this.home(); this.hud.onMap = () => { g.input.onGesture(); this.open(true, 'map'); }; this.mini.onOpen = this.hud.onMap; this.mini.onZoom = () => g.input.onGesture(); this.mini.onThumb = (e) => g.input.through(e, () => { /* the button's own click opens it */ }); this.hud.onSonar = () => { g.input.onGesture(); this.sound(); }; const M = this.map; M.onGesture = () => g.input.onGesture();
-    M.onToggle = (on) => { if (on) g.quest.close(); g.sheeted(); if (!on) g.focus(); }; M.onTravel = (id) => { M.toggle(false); this.travel(id); }; M.onSwim = (id) => { M.toggle(false); this.swim(id); }; M.onQuality = (q) => this.setQuality(q); M.onLens = (id) => { M.toggle(false); g.lens.visit(id); }; addEventListener('keydown', (e) => this.key(e), true); this.load(HOME_REGION);
+    M.onToggle = (on) => { if (on) g.quest.close(); g.sheeted(); if (!on) g.focus(); }; M.onTravel = (id) => { M.toggle(false); this.travel(id); }; M.onVoyage = (id) => { M.toggle(false); this.voyage(id); }; M.onSwim = (id) => { M.toggle(false); this.swim(id); }; M.onQuality = (q) => this.setQuality(q); M.onLens = (id) => { M.toggle(false); g.lens.visit(id); }; addEventListener('keydown', (e) => this.key(e), true); this.load(HOME_REGION);
   }
   get region() { return REGIONS[this.here]; } get here(): RegionId { return this.seas.active ?? HOME_REGION; } get abroad() { return this.here !== HOME_REGION; } /** The sea being crossed into, or this one. */ get bound() { return this.crossing.to ?? this.here; }
+  // ------------------------------------------------------------ the open sea
+  /** The crossing under way, or the one about to begin. */ private lane: Voyage | null = null; private water = '';
+  /** Out between the seas. */ get sailing() { return this.here === OPEN; }
+  /** The nearest sea with a name, for a save and for anything else that needs to begin somewhere. */ get port(): SeaId { const h = this.here; return h === OPEN ? this.lane?.near ?? HOME_REGION : h; }
+  /** Where a save made out here begins again. */ get berth(): [number, number, number] { const [x, y, z] = REGIONS[this.port].arrive; return [CENTRE.x + x, y, CENTRE.z + z]; }
+  /** Everybody on one lane shares its water. */ get lanes() { const L = this.lane; return L ? [L.from, L.to].sort().join('-') : 'drift'; }
+  /** Where on Earth you are. */ get at(): Geo { return this.sailing && this.lane ? this.lane.here : { lat: this.region.lat, lon: this.region.lon }; }
+  /** Swim the whole way to a sea, from wherever you are: out into open water at once, facing it. @returns false for a body that could never do it. */
+  voyage(id: SeaId): boolean {
+    const g = this.g, f = g.body.form; if (this.port === id && !this.sailing) return false; if (f === 'crab' || isInsect(f) || LOCAL.has(f)) { g.hud.toast('Too far for so small a body', 'Become a dolphin, a whale or a bird, and set out again'); return false; }
+    this.afloat(() => { const L = this.lane; if (this.sailing && L) { this.head(id); return; } const from = this.port, way = setOff(REGIONS[from], id); g.audio.shift(true, 1.6); this.crossing.begin(OPEN, false, () => { this.lane = new Voyage(from, id, way); this.enter(OPEN); const b = g.body; this.put(CENTRE.x, b.flyer ? 9 : -6, CENTRE.z, Math.atan2(-DIR[way][0], -DIR[way][1])); this.arrived(); g.snapCam(); this.announce(); }); }); return true;
+  }
+  /** Out at sea already: make for another place, the way the body happens to be facing. */
+  private head(id: SeaId) { const L = this.lane!, b = this.g.body, x = -Math.sin(b.yaw), z = -Math.cos(b.yaw); if (L.bound === id) { L.age = 0; return; } L.steer(id, Math.abs(x) > Math.abs(z) ? (x > 0 ? 'E' : 'W') : z > 0 ? 'S' : 'N'); this.turned(); }
+  /** Bound somewhere else: the light eases over to it from whatever it is now, and what was being got ready is put away. */ private turned() { this.snap(); this.skyKey = null; this.crossing.forget(); }
+  /** Be this far along, 0..1: for tests and for photographs. */ skip(k: number) { if (this.sailing && this.lane) { this.lane.u = this.lane.span * clamp(k, 0, 1); PASSAGE.lat = this.lane.here.lat; this.g.dirty = 3; } }
+  /** Watch the way: get the far sea ready in good time, change course with whoever is steering, and go in when it is close. Nothing is loaded that is not near. */
+  private sail(dt: number) {
+    const g = this.g, C = this.crossing, V = this.lane; this.course = null; this.told = 0; if (!V || g.busy || g.staging || g.hold || this.going) return; const w = g.body.vel;
+    if (C.rising) { if (!C.border) return; if (V.facing(w.x, w.z) * V.sense < -0.2) C.cancel(); else this.course = { kind: 'on', to: V.bound, metres: 0, km: V.far }; return; }
+    if (V.step(w.x, w.z, dt, this.alone < LET_GO)) this.turned(); const here = V.here, to = V.bound; PASSAGE.lat = here.lat; this.course = { kind: 'on', to, metres: V.left, km: V.far };
+    const b = basin(here).name; if (b !== this.water) { if (this.water && V.age > 1) this.hud.banner(b, this.region.color); this.water = b; }
+    if (V.left > 420) C.forget(); else if (V.left < 300 && this.hush <= 0) C.prepare(to); if (V.left < 2 && this.hush <= 0 && V.facing(w.x, w.z) * V.sense > 0.25) this.cross(V.heading, to); this.company(dt);
+  }
+  private gather = 0;
+  /** An ocean is mostly empty, and yet nobody crosses it alone: whoever has been left far behind is met again up ahead, just out of sight. */
+  private company(dt: number) {
+    if ((this.gather -= dt) > 0) return; this.gather = 0.4; const g = this.g, R = g.reef, b = g.body, p = b.pos, go = Math.atan2(b.vel.x, b.vel.z), D = this.dice;
+    if (Math.hypot(R.school.centre.x - p.x, R.school.centre.z - p.z) > 96) { const a = go + (D() - 0.5) * 1.1; R.school.shift(p.x + Math.sin(a) * 78, p.z + Math.cos(a) * 78); }
+    for (const c of R.creatures) { if (c === b || c.player || c.away > 0 || c.follow === b || c.pod) continue; const lim = c.flyer ? 210 : 112; if (Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < lim) continue; const a = go + (D() - 0.5) * 2.3, r = lim * 0.88, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, y = c.flyer ? 8 + 8 * D() : clamp(-3 - 16 * D() ** 2 - c.size * 0.4, R.ter.height(x, z) + c.m.clear * c.scale + 2, -1.5);
+      c.mind.rest(); c.place(x, y, z, D() * Math.PI * 2); c.anchor.set(p.x + Math.sin(a) * r * 0.72, 0, p.z + Math.cos(a) * r * 0.72); if (!c.flyer) c.depth = y; for (const o of R.creatures) if (o.pod === c) { o.anchor.copy(c.anchor); R.fallIn(o); } }
+  }
   /** What to call where you are: the home reef takes the name of whichever coast it lies off. */
-  get place() { const c = this.g.country; return this.abroad || c.id === 'bahamas' ? this.region.name : c.name; }
+  get place() { if (this.sailing) return basin(this.at).name; const c = this.g.country; return this.abroad || c.id === 'bahamas' ? this.region.name : c.name; }
   private get sea() { return this.g.dir.world === 'ocean'; }
 
   // ------------------------------------------------------------ keys
@@ -63,12 +97,12 @@ export class WorldExplorer {
   // ------------------------------------------------------------ places
   /** Put a sea in place of this one, now: the one that was got ready, or one built on the spot. The old one is given back at once, or bit by bit if this is a crossing. */
   private load(id: RegionId) {
-    const R = this.g.reef, r = REGIONS[id]; if (this.seas.active === id) return; this.beacon.clear(); this.pinged = null; this.step_ = 99; R.rings.clear(); R.pulses.clear(); this.wonders.clear(); const C = this.crossing, { region, basin } = C.take(id), old = this.seas.swap(region), spent = R.wander(region, r.climate, r.absent, basin); C.retire(old, spent, !C.swapping); this.apply(); this.g.hud.root.classList.toggle('abroad', this.abroad); this.g.dirty = 3;
+    const R = this.g.reef, r = REGIONS[id]; if (this.seas.active === id) return; this.beacon.clear(); this.pinged = null; this.step_ = 99; R.rings.clear(); R.pulses.clear(); this.wonders.clear(); const C = this.crossing, { region, basin } = C.take(id), old = this.seas.swap(region), spent = R.wander(region, r.climate, r.absent, basin); C.retire(old, spent, !C.swapping); if (id !== OPEN) this.lane = null; this.apply(); this.g.hud.root.classList.toggle('abroad', this.abroad); this.g.dirty = 3;
   }
   private enter(id: RegionId) {
     const g = this.g, b = g.body, was = this.here; if (id === was) return; this.snap(); g.quest.hunt.dismiss(); if (id !== HOME_REGION) { g.quest.wild.reset(); g.quest.wild['views'].get(g.reef.scene)?.items.step(0, 0, b.pos, () => true, false); if (LOCAL.has(b.form) || b.afoot) { const d = g.reef.find('dolphin', b.pos); g.prev = g.prevForm = null; g.inhabit(d); g.form = 'dolphin'; g.reef.eco.handover(b, d); } } g.target = null; this.load(id); this.hush = 3; this.visit(id);
   }
-  private visit(id: RegionId) { if (this.save.visit(id) && !this.g.staging && id !== HOME_REGION) this.g.journal.add(200); }
+  private visit(id: RegionId) { if (id !== OPEN && this.save.visit(id) && !this.g.staging && id !== HOME_REGION) this.g.journal.add(200); }
   /** Back to the home reef at once, wherever you were. */
   home() { this.unveil(); this.g.fungi?.quit(); this.crossing.cancel(true); if (!this.abroad) return; this.enter(HOME_REGION); this.fade = 1; const g = this.g; g.spawn(g.body); g.snapCam(); }
   /** Forget what is under way, for a fresh start. The save is kept. */ reset() { this.still(); this.home(); this.beacon.clear(); this.pinged = null; this.hud.clear(); this.hush = 0; }
@@ -85,6 +119,7 @@ export class WorldExplorer {
   drift(id: RegionId | null, f: () => void) { /* out of the Hollow first, and then away */ if (this.g.fungi.inside) { this.g.fungi.leave(() => this.drift(id, f)); return; } this.afloat(() => { this.g.audio.shift(true, 1.6); this.crossing.begin(id ?? this.here, false, f); }); }
   /** The same without the journey. */
   arrive(id: RegionId) {
+    if (id === OPEN) id = this.port;
     const g = this.g, b = g.body; if (id === HOME_REGION && g.country.id !== 'bahamas') g.enter('bahamas'); this.enter(id); if (!this.crossing.swapping) this.fade = 1; if (id === HOME_REGION) g.spawn(b); else { const [x, y, z, yaw] = REGIONS[id].arrive; this.put(CENTRE.x + x, b.flyer ? 8 : y, CENTRE.z + z, yaw); } this.arrived(); g.snapCam(); this.settle(); this.announce();
   }
   private put(x: number, y: number, z: number, yaw: number) { const b = this.g.body, R = this.g.reef, low = R.groundAt(x, z) + b.m.clear * b.scale + 1; b.place(x, b.flyer ? Math.max(y, low) : Math.min(Math.max(y, low), this.roof(x, z), -1.2), z, yaw); if (!b.flyer) R.solids.free(b.pos, b.m.radius * b.scale + b.size * 0.4 + 0.3); for (const o of R.creatures) if (o.pod === b) R.fallIn(o); }
@@ -92,10 +127,10 @@ export class WorldExplorer {
   private announce() { this.hud.banner(this.place, this.region.color); if (!this.g.staging) this.g.audio.arrive(this.here === 'mariana-trench' ? 'abyss' : 'shallows'); }
   private arrived() { const g = this.g; g.body.speed = Math.max(g.body.speed, g.body.m.cruise); this.hush = 3; g.target = g.findTarget(); g.dirty = 3; }
   /** Over an edge: into whatever sea lies that way, on the side of it you would come in by, without missing a stroke. Everyone close by comes too. */
-  private cross(d: Compass) {
-    const id = this.region.next[d], [ex, ez] = OPPOSITE[d]; this.crossing.begin(id, true, () => {
+  private cross(d: Compass, id: RegionId, toward?: SeaId) {
+    const [ex, ez] = OPPOSITE[d]; if (id === OPEN) { this.lane = new Voyage(this.port, toward!, d); this.skyKey = null; this.water = ''; } this.crossing.begin(id, true, () => {
       const g = this.g, R = g.reef, b = g.body, at = b.pos.clone(), yaw = b.yaw, u = at.x - CENTRE.x, v = at.z - CENTRE.z, with_ = R.creatures.filter((c) => c === b || c.pod === b || c.pos.distanceTo(at) < 24).map((c) => ({ c, p: c.pos.clone() })); this.enter(id);
-      /* as near the same depth as this side allows: straight across, or a little along the edge */ let x = 0, z = 0, best = 1e9; const need = b.m.clear * b.scale + 1.5, arm = g.chase.offset, /* with room for the lens behind as well: were the ground there to lift it, the picture would jump */ floor = (px: number, pz: number) => Math.max(R.groundAt(px, pz) + need, b.air ? -1e3 : R.groundAt(px + arm.x, pz + arm.z) + 0.7 - arm.y); for (let far = 98; far >= 58; far -= 5) for (const s of [0, 9, -9, 18, -18, 30, -30, 44, -44]) { const px = CENTRE.x + (ex ? ex * far : clamp(u, -55, 55) + s), pz = CENTRE.z + (ez ? ez * far : clamp(v, -55, 55) + s), low = floor(px, pz), k = Math.max(0, low - at.y, low + 5) * 40 + Math.max(0, at.y - this.roof(px, pz)) * 40 + (98 - far) + Math.abs(s) * 0.5 + /* never in a corner, already over the next edge */ Math.max(0, Math.hypot(px - CENTRE.x, pz - CENTRE.z) - 100) * 4 + /* nor inside the ice */ (R.solids.touch(px, clamp(at.y, low, 40), pz, b.size * 0.5 + 1, INTO) ? 600 : 0); if (k < best) { best = k; x = px; z = pz; } }
+      /* as near the same depth as this side allows: straight across, or a little along the edge */ let x: number = CENTRE.x, z: number = CENTRE.z, best = 1e9; const need = b.m.clear * b.scale + 1.5, arm = g.chase.offset, /* with room for the lens behind as well: were the ground there to lift it, the picture would jump */ floor = (px: number, pz: number) => Math.max(R.groundAt(px, pz) + need, b.air ? -1e3 : R.groundAt(px + arm.x, pz + arm.z) + 0.7 - arm.y); if (id !== OPEN) for (let far = 98; far >= 58; far -= 5) for (const s of [0, 9, -9, 18, -18, 30, -30, 44, -44]) { const px = CENTRE.x + (ex ? ex * far : clamp(u, -55, 55) + s), pz = CENTRE.z + (ez ? ez * far : clamp(v, -55, 55) + s), low = floor(px, pz), k = Math.max(0, low - at.y, low + 5) * 40 + Math.max(0, at.y - this.roof(px, pz)) * 40 + (98 - far) + Math.abs(s) * 0.5 + /* never in a corner, already over the next edge */ Math.max(0, Math.hypot(px - CENTRE.x, pz - CENTRE.z) - 100) * 4 + /* nor inside the ice */ (R.solids.touch(px, clamp(at.y, low, 40), pz, b.size * 0.5 + 1, INTO) ? 600 : 0); if (k < best) { best = k; x = px; z = pz; } }
       if (g.body !== b) this.put(x, Math.min(at.y, -3), z, yaw); else {
         const low = floor(x, z), y = b.air ? at.y : b.flyer ? Math.max(at.y, low) : Math.min(Math.max(at.y, low), this.roof(x, z), Math.max(at.y, -1.2)); A.set(x, y, z).sub(at); const by = A.clone(); for (const { c, p } of with_) { if (!R.creatures.includes(c)) continue; c.pos.copy(p).add(by); if (c !== b && !c.air) c.pos.y = Math.max(c.pos.y, R.ter.height(c.pos.x, c.pos.z) + c.m.clear * c.scale + 0.3); } R.fx.carry(by); R.streaks.carry(by);
       } this.shut = Math.exp(Math.min(0, at.y - b.pos.y) * 0.045); /* the same stroke, at the same speed */ const pace = b.speed; this.arrived(); b.speed = pace; this.hush = COOL; this.course = null; this.told = 0; g.poseOcean(); this.announce(); });
@@ -105,6 +140,7 @@ export class WorldExplorer {
   private wander(dt: number) {
     const g = this.g, b = g.body, c = g.told; if (Math.hypot(c.x, c.y) > 0.1 || Math.abs(c.lift ?? 0) > 0.1 || c.boost || (!!c.aim && !g.input.led)) this.alone = 0; else this.alone += dt;
     if (this.alone < LET_GO || g.staging || g.hold || g.busy || b.air || (this.crossing.rising && this.crossing.border)) { b.roam = null; this.inward = false; return; }
+    if (this.sailing && this.lane) { /* let go of everything, and the current takes you the rest of the way */ if (this.alone < ROAM) { b.roam = null; return; } const d = DIR[this.lane.heading], y = Math.atan2(-d[0], -d[1]) + 0.16 * Math.sin(G.uTime.value * 0.11 + b.id); b.roam = wrapPi(b.yaw + clamp(wrapPi(y - b.yaw), -0.24, 0.24)); return; }
     const p = b.pos, left = haven(p.x, p.z, this.mid), t = G.uTime.value; this.inward = this.inward ? left < 46 : left < 26; if (!this.inward && (this.alone < ROAM || c.aim)) { b.roam = null; return; } if (b.roam === null) this.bent = b.yaw;
     /* never straight for the middle, or it would swim the same line for ever */ if (this.inward) this.bent = Math.atan2(p.x - this.mid.x, p.z - this.mid.z) + 0.6 * Math.sin(t * 0.045 + b.id); else this.bent = b.yaw + clamp(wrapPi(this.bent + (0.10 * Math.sin(t * 0.19 + b.id) + 0.07 * Math.sin(t * 0.43 + 2)) * dt - b.yaw), -0.5, 0.5); /* a wide, easy turn: letting go near an edge should feel like a current and not a wall */ b.roam = wrapPi(this.inward ? b.yaw + clamp(wrapPi(this.bent - b.yaw), -0.24, 0.24) : this.bent);
   }
@@ -113,22 +149,23 @@ export class WorldExplorer {
   private within(x: number, z: number) { return haven(x, z, this.aside) + (this.abroad ? 0 : EDGE_HOME - REEF_R); }
   /** Watch the edges: say what lies ahead and get it ready on the way there, and cross when it is close. Turning back calls it off. Nothing here ever stops or turns whoever is steering. */
   private edge(dt: number) {
+    if (this.sailing) { this.sail(dt); return; }
     const g = this.g, C = this.crossing, told = this.told; this.course = null; this.told = 0; if (g.busy || g.staging || g.hold || this.going) return; const b = g.body, p = b.pos, w = b.vel, left = this.within(p.x, p.z), out = (left - this.within(p.x + w.x * 0.5, p.z + w.z * 0.5)) * 2, tiny = b.form === 'crab' || isInsect(b.form);
-    if (C.rising) { if (!C.border) return; if (out < -0.5) C.cancel(); else this.course = { kind: 'on', to: C.to!, metres: Math.max(0, left) }; return; }
-    if (b.form === 'crab' && g.reef.ter.height(p.x, p.z) < -18.5) { this.course = { kind: 'deep', to: this.here, metres: 0 }; return; }
-    if (left > 90) { C.forget(); return; } if (b.roam !== null) { if (this.inward && left < 34) this.course = { kind: 'back', to: this.here, metres: Math.max(0, left) }; return; }
-    if (this.alone > LET_GO || left > AHEAD || out < Math.max(0.3, Math.hypot(w.x, w.z) * 0.2)) return; if (tiny) { if (left < 24) this.course = { kind: 'wide', to: this.here, metres: Math.max(0, left) }; return; }
-    const on = ahead(this.here, p.x, p.z, Math.atan2(-w.x, -w.z)); if (on.metres > 75) return; this.told = told + dt; this.course = { kind: 'on', to: on.to, metres: on.metres }; C.prepare(on.to); if (this.hush <= 0 && this.told > TOLD && left < clamp(out * RISE, 0, 24) - PAST) this.cross(on.way);
+    if (C.rising) { if (!C.border) return; if (out < -0.5) C.cancel(); else this.course = { kind: 'on', to: C.to === OPEN ? this.lane!.to : (C.to as SeaId), metres: Math.max(0, left) }; return; }
+    if (b.form === 'crab' && g.reef.ter.height(p.x, p.z) < -18.5) { this.course = { kind: 'deep', to: this.port, metres: 0 }; return; }
+    if (left > 90) { C.forget(); return; } if (b.roam !== null) { if (this.inward && left < 34) this.course = { kind: 'back', to: this.port, metres: Math.max(0, left) }; return; }
+    if (this.alone > LET_GO || left > AHEAD || out < Math.max(0.3, Math.hypot(w.x, w.z) * 0.2)) return; if (tiny) { if (left < 24) this.course = { kind: 'wide', to: this.port, metres: Math.max(0, left) }; return; }
+    const on = ahead(this.here, p.x, p.z, Math.atan2(-w.x, -w.z)); if (on.metres > 75) return; this.told = told + dt; this.course = { kind: 'on', to: on.to, metres: on.metres }; this.course.km = seaMiles(this.port, on.to); C.prepare(OPEN); if (this.hush <= 0 && this.told > TOLD && left < clamp(out * RISE, 0, 24) - PAST) this.cross(on.way, OPEN, on.to);
   }
   /** The current itself, seen before it is felt: faint lines in the water, running the way the body is being taken. */
   private flow(dt: number) {
-    const W = this.course; if (!W || W.kind === 'deep') return; const g = this.g, b = g.body, on = W.kind === 'on', x = on ? b.vel.x : this.aside.x - b.pos.x, z = on ? b.vel.z : this.aside.z - b.pos.z, l = Math.hypot(x, z); if (l < 0.1) return; g.reef.streaks.current(b.pos, { x: x / l, z: z / l }, g.chase.offset.length() * 1.5, on ? smooth(62, 14, W.metres) : 0.6, dt, this.dice);
+    const W = this.course; if (!W || W.kind === 'deep') return; const g = this.g, b = g.body, on = W.kind === 'on', x = on ? b.vel.x : this.aside.x - b.pos.x, z = on ? b.vel.z : this.aside.z - b.pos.z, l = Math.hypot(x, z); if (l < 0.1) return; g.reef.streaks.current(b.pos, { x: x / l, z: z / l }, g.chase.offset.length() * 1.5, (on ? (this.sailing ? 0.34 : smooth(62, 14, W.metres)) : 0.6) * (still() ? 0.3 : 1), dt, this.dice);
   }
   private title(id: RegionId) { const c = this.g.country, r = REGIONS[id], small = this.g.hud.root.classList.contains('compact'); return id === HOME_REGION && c.id !== 'bahamas' ? c.name : small ? r.short : r.name; }
   /** Put the way ahead into words, and thicken the water a little toward it. */
   private say(dt: number) {
-    const g = this.g, W = this.sea && !g.fungi.inside ? this.course : null, C = this.crossing; if (!W) this.hud.heading(null); else {
-      const on = W.kind === 'on', who = g.nameOf(g.body.form, g.body).toLowerCase(), tail = on ? (C.rising ? 'in the current' : W.metres < 1 ? 'strong current' : `${Math.max(5, Math.round(W.metres / 5) * 5)} m`) : W.kind === 'back' ? 'steer to go on' : `too ${W.kind} for a ${who}`;
+    const g = this.g, C = this.crossing, V = this.sailing ? this.lane : null; let W = this.sea && !g.fungi.inside ? this.course : null; /* out at sea the little chart says it all the way; words are for setting out, a change of course and the far shore */ if (W && V && !C.rising && this.mini.shown && V.age > 7 && V.left > 260) W = null; if (!W) this.hud.heading(null); else {
+      const on = W.kind === 'on', who = g.nameOf(g.body.form, g.body).toLowerCase(), tail = on ? (C.rising ? 'in the current' : W.km && (V || W.metres > 1) ? `${Math.max(1, Math.round(W.km)).toLocaleString('en')} km` : W.metres < 1 ? 'strong current' : `${Math.max(5, Math.round(W.metres / 5) * 5)} m`) : W.kind === 'back' ? 'steer to go on' : `too ${W.kind} for a ${who}`;
       this.hud.heading({ lead: on ? 'Heading to' : W.kind === 'back' ? 'Drifting back into' : W.kind === 'deep' ? 'Deep water ahead' : 'Open sea ahead', name: on || W.kind === 'back' ? this.title(W.to) : '', tail, color: REGIONS[W.to].color, urgent: on });
     }
     const was = this.mist; this.mist = damp(was, W?.kind === 'on' && (C.pending || C.active) ? 0.3 * smooth(58, 10, W.metres) : 0, 1.6, Math.min(dt, 0.1)); if (this.mist < 0.004 && was > 0) { this.mist = 0; if (!C.active && !C.pending) g.post.dropHaze(); }
@@ -171,9 +208,9 @@ export class WorldExplorer {
   }
   /** Once a frame, by the clock on the wall. */
   frame(dt: number) {
-    const g = this.g, C = this.crossing; if ((!this.sea || g.fungi.inside) && C.active) C.cancel(true); C.frame(dt, g.sheet || g.busy); this.say(dt); this.wonders.frame(dt, this.sea && !g.fungi.inside && !g.busy); const n = this.log.of(this.here); this.pace(dt); if (this.pinged && this.hud.hearing) this.hud.sonar(this.readout(this.pinged), 0); this.map.state(this.here, this.save.quality, this.note);
-    this.hud.frame({ on: this.sea && !g.busy, name: this.place, short: this.abroad || g.country.id === 'bahamas' ? this.region.short : g.country.name, color: this.region.color, found: n.total ? this.log.count : 0, total: this.log.total, depth: depthOf(g.body.pos.y), paused: g.sheet, ...g.fungi.label });
-    this.mini.show(settings.minimap && this.sea && !g.busy && !g.fungi.inside && !g.quest.photo.open); if (g.sheet || !this.mini.shown) return; if (this.survey(Math.max(5, Math.min(60, dt * 250)))) this.mini.frame(dt, () => this.model()); else this.mini.blank();
+    const g = this.g, C = this.crossing; if ((!this.sea || g.fungi.inside) && C.active) C.cancel(true); C.frame(dt, g.sheet || g.busy); this.say(dt); this.wonders.frame(dt, this.sea && !g.fungi.inside && !g.busy); const n = this.log.of(this.here), V = this.sailing ? this.lane : null; this.pace(dt); if (this.pinged && this.hud.hearing) this.hud.sonar(this.readout(this.pinged), 0); this.map.state(this.here, this.save.quality, this.note); this.map.passage(V && this.map.open ? { at: V.here, line: V.route.pts, to: V.bound } : null);
+    this.hud.frame({ on: this.sea && !g.busy, name: this.place, short: V ? basin(V.here).short : this.abroad || g.country.id === 'bahamas' ? this.region.short : g.country.name, color: this.region.color, found: n.total || V ? this.log.count : 0, total: this.log.total, depth: depthOf(g.body.pos.y), paused: g.sheet, ...g.fungi.label });
+    this.mini.show(settings.minimap && this.sea && !g.busy && !g.fungi.inside && !g.quest.photo.open); if (g.sheet || !this.mini.shown) return; if (V) { this.mini.sail(dt, () => ({ at: V.here, line: V.route.pts, km: V.km / Math.max(1, V.route.km), to: V.bound, far: V.far, course: V.bearing - this.off(V), from: V.from })); return; } if (this.survey(Math.max(5, Math.min(60, dt * 250)))) this.mini.frame(dt, () => this.model()); else this.mini.blank();
   }
 
   // ------------------------------------------------------------ the minimap
@@ -183,6 +220,7 @@ export class WorldExplorer {
     const key = this.abroad ? this.here : `${this.here}|${this.g.country.id}`; const sea = this.g.reef.region; if (key !== this.chartOf || (this.surveying && sea !== this.chartIn)) { this.chartOf = key; this.chartIn = sea; this.chart_ = null; this.surveying = drawChart(this.here, this.g.reef); }
     const end = performance.now() + ms; while (this.surveying) { const r = this.surveying.next(); if (r.done) { this.chart_ = r.value; this.surveying = null; } else if (performance.now() > end) break; } return !!this.chart_;
   }
+  /** How far the body is turned from the way the lane runs, radians, left positive. */ private off(V: Voyage) { const d = DIR[V.heading]; return wrapPi(this.g.body.yaw - Math.atan2(-d[0], -d[1])); }
   private model(): MiniModel {
     const g = this.g, b = g.body, p = b.pos, P = g.pod, L = g.quest.hunt, giants: Giant[] = [], orcas: [ArrayLike<number>, ArrayLike<number>, number][] = [];
     if (P.core && P.target === 'blue-whale') giants.push({ x: P.whale.pos.x, z: P.whale.pos.z, yaw: P.whale.yaw, long: P.whale.half * 2, color: '#7FD4FF' }); if (L.active) giants.push({ x: L.pos.x, z: L.pos.z, yaw: L.yaw, long: 18, color: '#FF6A4A' });
@@ -200,12 +238,18 @@ export class WorldExplorer {
   private blend(o: Vector3[], k: number) {
     const m = G.uMood.value; G.uWater.value.forEach((v, i) => v.lerp(o[i], k)); G.uSky.value.forEach((v, i) => v.lerp(o[3 + i], k)); G.uLand.value.forEach((v, i) => v.lerp(o[12 + i], k)); G.uAbsorb.value.lerp(o[7], k); G.uBeam.value.lerp(o[8], k); m.set(lerp(m.x, o[9].x, k), lerp(m.y, o[9].y, k), lerp(m.z, o[9].z, k), lerp(m.w, o[10].x, k)); G.uCloud.value = lerp(G.uCloud.value, o[10].y, k); turnSun(A.copy(G.uSun.value).lerp(o[11], k)); this.lent = true;
   }
+  private readonly skies = [0, 1, 2].map(() => Array.from({ length: LIGHT }, () => new Vector3())); private skyKey: Voyage | null = null;
+  /** The light of a sea; and between two of them, theirs, one giving way to the other so slowly that nobody could say when, with the deep blue of mid-ocean in the middle. */
+  private sky(id: RegionId) {
+    const V = this.lane, own = (k: RegionId) => setClimate(REGIONS[k].climate ?? this.g.country); if (id !== OPEN || !V) { own(id); return; } const [a, b, o] = this.skies; if (this.skyKey !== V) { this.skyKey = V; [V.from, V.to, OPEN].forEach((k, i) => { own(k as RegionId); this.read(this.skies[i]); }); }
+    const k = V.share; if (V.port) this.blend(a, 1); else this.blend(o, 1); this.blend(b, smooth(V.port ? 0.12 : 0.3, 0.92, k)); this.blend(o, 0.62 * smooth(0, 0.16, k) * smooth(1, 0.80, k));
+  }
   /** Set the light for a lens here: this sea's own, halfway to the next one's by the time the border is reached, eased in from the last one after it, then taken down through the depths. In place of the biomes' own lighting call. */
   light(eye: Vector3) {
-    const B = this.g.reef.biomes, away = this.abroad, r = this.region; if (away) { setClimate(r.climate!); this.lent = true; } else { if (this.lent) { this.lent = false; setClimate(this.g.country); } B.light(this.g.country, eye); }
+    const B = this.g.reef.biomes, away = this.abroad, r = this.region; if (away) { this.sky(this.here); this.lent = true; } else { if (this.lent) { this.lent = false; setClimate(this.g.country); } B.light(this.g.country, eye); }
     const W = G.uWater.value, M = G.uMood.value, w = G.uWild.value; if (this.fade < 1) { this.fade = Math.min(1, this.fade + Math.min(0.1, this.dt) / 2.4); const k = smooth(0, 1, this.fade); this.blend(this.from, 1 - k); }
-    const C = this.crossing, to = C.to; if (to && to !== this.here && C.haze > 0) { if (this.nextOf !== to) { this.nextOf = to; this.read(this.from2); setClimate(REGIONS[to].climate ?? this.g.country); this.read(this.next); setClimate(away ? r.climate! : this.g.country); this.blend(this.from2, 1); } this.blend(this.next, 0.5 * smooth(0, 1, C.haze)); } else this.nextOf = null; this.read(this.now); if (!away) B.wild(eye);
-    const T = this.tone(eye), ease = smooth(0, 1, this.fade), k = lerp(this.was.k, T.k, ease), m = T.m, dye = m.dye * k; if (k > 0) { W.forEach((v, i) => v.lerp(A.set(...m.water[i]), dye)); M.x *= lerp(1, m.beams, k); M.y *= lerp(1, m.beams, k); M.z += m.bio * k * 1.2; M.w *= lerp(1, m.clarity, k); w[0].x = Math.max(w[0].x, m.bio * k); w[0].y = Math.max(w[0].y, m.night * k); } const I = this.is; I.k = k; I.aurora = lerp(this.was.aurora, r.aurora ?? 0, ease); I.ice = lerp(this.was.ice, r.ice ?? 0, ease); if (I.aurora + I.ice > 0) { w[1].w = Math.max(w[1].w, I.aurora * (1 - m.night)); w[1].y = Math.max(w[1].y, I.ice * (1 - m.night)); }
+    const C = this.crossing, to = C.to; if (to && to !== this.here && C.haze > 0) { if (this.nextOf !== to) { this.nextOf = to; this.read(this.from2); this.sky(to); this.read(this.next); if (away) this.sky(this.here); else setClimate(this.g.country); this.blend(this.from2, 1); } this.blend(this.next, 0.5 * smooth(0, 1, C.haze)); } else this.nextOf = null; this.read(this.now); if (!away) B.wild(eye);
+    const T = this.tone(eye), ease = smooth(0, 1, this.fade), k = lerp(this.was.k, T.k, ease), m = T.m, dye = m.dye * k; if (k > 0) { W.forEach((v, i) => v.lerp(A.set(...m.water[i]), dye)); M.x *= lerp(1, m.beams, k); M.y *= lerp(1, m.beams, k); M.z += m.bio * k * 1.2; M.w *= lerp(1, m.clarity, k); w[0].x = Math.max(w[0].x, m.bio * k); w[0].y = Math.max(w[0].y, m.night * k); } const I = this.is, cold = this.sailing && this.lane ? this.lane.here.lat : 0; I.k = k; I.aurora = lerp(this.was.aurora, this.sailing ? 0.42 * smooth(63, 78, cold) : r.aurora ?? 0, ease); I.ice = lerp(this.was.ice, this.sailing ? 0.3 * smooth(58, 72, Math.abs(cold)) : r.ice ?? 0, ease); if (I.aurora + I.ice > 0) { w[1].w = Math.max(w[1].w, I.aurora * (1 - m.night)); w[1].y = Math.max(w[1].y, I.ice * (1 - m.night)); }
     /* and what a wonder does to the water around it */ const X = this.wonders.mood(eye), x = X ? X.k * ease : 0; w[2].w = X?.m.bio ? smooth(0, 0.25, x) : 0; if (X && x > 0) { W.forEach((v, i) => v.lerp(A.set(...X.m.water[i]), X.m.dye * x)); const b = lerp(1, X.m.beams, x); M.x *= b; M.y *= Math.min(1, b); M.z *= lerp(1, 0.5, X.m.night * x); w[0].x = Math.max(w[0].x, X.m.bio * x); w[0].y = Math.max(w[0].y, X.m.night * x); }
     this.bioK = m.bio * k; this.beamK = lerp(1, m.beams, k) * (X ? lerp(1, X.m.beams, x) : 1); this.lampK = m.lamp * k; this.shine(eye); this.dt = 0;
   }
@@ -224,13 +268,16 @@ export class WorldExplorer {
   private auto = 0; private get detail() { return this.save.quality === 'auto' ? STEPS[this.auto] : FIXED[this.save.quality]; } /** Most pixels to a point. */ get cap() { return this.detail.cap; }
   private get note() { return this.save.quality === 'auto' ? (this.auto ? `Eased down to keep ${Math.round(this.g.fps)} fps smooth` : 'Adjusts itself to stay smooth') : ''; }
   setQuality(q: Quality) { this.save.quality = q; this.save.write(); this.auto = this.slow = this.fine = this.rises = 0; this.apply(); this.g.resize(); this.map.state(this.here, q, this.note); return q; }
-  private apply() { const d = this.detail; this.seas.scene?.tune(d.density, d.reach); this.wonders.tune(d.density, d.reach); this.g.dirty = 3; }
+  /** A phone begins with the plain light it has always had, whatever is asked for, and is given the rest only after it has kept up its pace for a while; the moment that costs it any, it is taken back and not tried again. */
+  private gift = 0; private lag = 0; private get rich() { const T = this.g.tier, most = T === 'high' ? 2 : T === 'medium' || T === 'mobile' ? 1 : 0, d = this.detail.fx; return Math.min(most, T === 'mobile' && this.gift !== 1 ? 0 : d); }
+  private apply() { const d = this.detail; G.uFx.value.x = this.rich; G.uFx.value.y = still() ? 0.15 : 1; this.seas.scene?.tune(d.density, d.reach); this.wonders.tune(d.density, d.reach); this.g.dirty = 3; }
   private pace(dt: number) {
-    this.dt += dt; const g = this.g; if (this.save.quality !== 'auto' || g.review || g.sheet || g.busy || this.crossing.active || this.crossing.busy || document.hidden || g.frames < 90 || dt > 0.24) return; const f = g.fps; this.slow = f < SLOW ? this.slow + dt : Math.max(0, this.slow - dt); this.fine = f > FINE ? this.fine + dt : 0;
+    this.dt += dt; const g = this.g; const own = this.save.quality === 'auto', phone = g.tier === 'mobile'; if (!(own || phone) || g.review || g.sheet || g.busy || this.crossing.active || this.crossing.busy || document.hidden || g.frames < 90 || dt > 0.24) return; const f = g.fps; this.slow = f < SLOW ? this.slow + dt : Math.max(0, this.slow - dt); this.fine = f > FINE ? this.fine + dt : 0;
+    if (phone) { this.lag = this.gift === 1 && f < FINE - 3 ? this.lag + dt : 0; if (this.gift === 0 && this.detail.fx > 0 && this.fine > 15) { this.gift = 1; this.fine = 0; this.apply(); return; } if (this.lag > 1.5) { this.gift = 2; this.lag = this.slow = this.fine = 0; this.apply(); return; } if (!own) return; }
     if (this.slow > 2.5 && this.auto < STEPS.length - 1) { this.auto++; this.slow = this.fine = 0; this.apply(); g.resize(); } else if (this.fine > 20 && this.auto > 0 && this.rises < 2) { this.auto--; this.rises++; this.fine = 0; this.apply(); g.resize(); }
   }
 
   stats(): WorldStats {
-    const g = this.g, m = g.r.info.memory, depth = this.sea ? depthOf(g.body.pos.y) : 0, z = zoneAt(depth), t = this.tone(this.g.reef.cam.position), of = (v: number) => +(v * t.k).toFixed(3); return { region: this.here, regionName: this.region.name, visitedRegions: REGION_IDS.filter((r) => this.save.regions.has(r)), depth: +depth.toFixed(2), depthZone: z.id, depthZoneName: z.name, discoveredCount: this.log.count, totalDiscoveries: DISCOVERIES.length, discoveredIds: this.log.ids, loadedRegions: this.seas.loaded, crossing: this.crossing.state, heading: this.course && { ...this.course, metres: Math.round(this.course.metres) }, drawCalls: this.tally.calls, triangles: this.tally.triangles, geometries: m.geometries, textures: m.textures, qualityTier: this.save.quality, detail: { ...this.detail }, fps: Math.round(g.fps), light: { night: of(t.m.night), bio: of(t.m.bio), lamp: of(t.m.lamp), beams: +lerp(1, t.m.beams, t.k).toFixed(3), water: this.now[1].toArray().map((c) => +c.toFixed(4)) } };
+    const g = this.g, m = g.r.info.memory, depth = this.sea ? depthOf(g.body.pos.y) : 0, z = zoneAt(depth), t = this.tone(this.g.reef.cam.position), of = (v: number) => +(v * t.k).toFixed(3); return { region: this.here, regionName: this.region.name, visitedRegions: REGION_IDS.filter((r) => this.save.regions.has(r)), depth: +depth.toFixed(2), depthZone: z.id, depthZoneName: z.name, discoveredCount: this.log.count, totalDiscoveries: DISCOVERIES.length, discoveredIds: this.log.ids, loadedRegions: this.seas.loaded, crossing: this.crossing.state, voyage: this.sailing && this.lane ? this.lane.state : null, heading: this.course && { ...this.course, metres: Math.round(this.course.metres) }, drawCalls: this.tally.calls, triangles: this.tally.triangles, geometries: m.geometries, textures: m.textures, qualityTier: this.save.quality, detail: { ...this.detail }, fps: Math.round(g.fps), light: { night: of(t.m.night), bio: of(t.m.bio), lamp: of(t.m.lamp), beams: +lerp(1, t.m.beams, t.k).toFixed(3), water: this.now[1].toArray().map((c) => +c.toFixed(4)) } };
   }
 }

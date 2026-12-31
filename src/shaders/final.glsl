@@ -1,5 +1,5 @@
 /* Grade: bloom, wet lens after a breach, neutral highlight roll-off, grain. */
-varying vec2 vUv; uniform sampler2D tC, tBloom; uniform float uExp, uWet, uTime, uAsp, uBloom, uRush, uLook;
+varying vec2 vUv; uniform sampler2D tC, tBloom; uniform float uExp, uWet, uTime, uAsp, uBloom, uRush, uLook; uniform vec3 uLow, uHigh; uniform float uGrade;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec3 lens(vec2 uv, float sc){
   vec2 g = uv * vec2(uAsp, 1.) * sc, id = floor(g), f = fract(g) - .5; float n = h21(id), n2 = h21(id + 7.1), life = fract(uTime * (.14 + .2 * n) + n2);
@@ -21,7 +21,9 @@ void main(){
   vec2 q = uv - .5; float rr = dot(q, q); vec3 c = texture(tC, uv).rgb;
   if (uRush > .02) { vec3 s = c; for (int i = 1; i < 5; i++) s += texture(tC, uv - q * rr * uRush * .10 * float(i)).rgb; c = s / 5.; }
   c = sane(c) + sane(texture(tBloom, uv).rgb) * uBloom; c *= uExp * (1. - .55 * rr);
-  c = neutral(max(c, 0.)); float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, 1.09), 0.); if (uLook > .5) c = min(look(c, rr), vec3(1.));
+  c = neutral(max(c, 0.)); float l = dot(c, vec3(.2126, .7152, .0722));
+  /* graded like film: cool in the shadows, warm in the lights, the paler colours lifted more than the strong ones, and a soft shoulder at each end */
+  vec3 tint = mix(uLow, uHigh, smoothstep(.04, .62, l)); c *= mix(vec3(1.), tint, uGrade); float dull = 1. - clamp((max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * 1.6, 0., 1.); c = max(mix(vec3(l), c, 1.09 + .13 * dull * uGrade), 0.); vec3 k01 = min(c, vec3(1.)); c = mix(c, k01 * k01 * (3. - 2. * k01), .11 * uGrade); if (uLook > .5) c = min(look(c, rr), vec3(1.));
   c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (h21(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * .012;
   gl_FragColor = vec4(clamp(sane(c), 0., 1.), 1.);
 }

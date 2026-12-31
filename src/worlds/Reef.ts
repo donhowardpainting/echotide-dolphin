@@ -27,6 +27,7 @@ import { Streaks } from './Streaks';
 import { Thermals, type Column } from './Thermals';
 import { channelX, REEF_C, Terrain, type Bed, TIDE } from './Terrain';
 import type { WorldRegion } from './WorldRegions';
+import { OPEN } from '../core/regions';
 
 type Home = [x: number, z: number, orbit: number, depth: number];
 /** Where each species lives. Entries past the end wrap around with an offset. Flyers read depth as height above ground. */
@@ -106,7 +107,7 @@ export class Reef implements Habitat {
     const r = this.r, s = new Scene(), bed = yield* this.ter.dredge(p.ground!), shade = this.newShade(this.homeShade.rt.width), c = sunCam(sunUnder(sky)), land = new Mesh(bed.g), all: Mesh[] = [], n = bed.g.index!.count, part = Math.ceil(n / 18) * 3; let done = false; shade.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); land.frustumCulled = false; s.overrideMaterial = this.dark; s.add(land);
     const shoot = (clear = false) => { const was = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(shade.rt); r.autoClear = false; if (clear) r.clear(); r.render(s, c); r.autoClear = ac; r.setRenderTarget(was); };
     try {
-      r.initTexture(bed.tex); yield 'gpu'; for (let i = 0; i < n; i += part) { bed.g.setDrawRange(i, part); shoot(i === 0); yield 'gpu'; } bed.g.setDrawRange(0, Infinity); land.visible = false;
+      r.initTexture(bed.tex); yield 'gpu'; if (p.id === OPEN) { /* too deep and too wide for a photograph: everything out there stands in the light */ land.visible = false; shoot(true); done = true; return { bed, shade }; } for (let i = 0; i < n; i += part) { bed.g.setDrawRange(i, part); shoot(i === 0); yield 'gpu'; } bed.g.setDrawRange(0, Infinity); land.visible = false;
       p.cast(); yield; s.add(p.solid); p.solid.traverse((o) => { if ((o as Mesh).isMesh && o.visible) all.push(o as Mesh); }); for (const m of all) m.visible = false; for (const m of all) { m.visible = true; shoot(); m.visible = false; yield 'gpu'; } done = true; return { bed, shade };
     } finally { for (const m of all) m.visible = true; p.solid.removeFromParent(); if (!done) for (const _ of this.drain({ bed, shade })); }
   }
@@ -116,7 +117,7 @@ export class Reef implements Habitat {
    * @param basin what `survey` made of it; the home reef has its own. @returns the basin that was in use, to be given back.
    */
   wander(p: WorldRegion, sky: Climate | null, absent: readonly OceanForm[] = [], basin: Basin | null = null): Basin | null {
-    const was = this.abroad, old = this.region; if (old) { old.solid.removeFromParent(); old.glow.removeFromParent(); } this.region = p; const away = (TIDE.abroad = this.abroad); setClimate(sky ?? this.country); const spent = this.basin; this.basin = basin; if (away || was) { this.ter.lay(basin?.bed ?? null); this.shade = basin?.shade ?? this.homeShade; this.shadeIn(); }
+    const was = this.abroad, old = this.region; if (old) { old.solid.removeFromParent(); old.glow.removeFromParent(); } this.region = p; const away = (TIDE.abroad = this.abroad); TIDE.free = p.id === OPEN; this.ter.mesh.visible = !TIDE.free; if (!TIDE.free) this.school.settle(); setClimate(sky ?? this.country); const spent = this.basin; this.basin = basin; if (away || was) { this.ter.lay(basin?.bed ?? null); this.shade = basin?.shade ?? this.homeShade; this.shadeIn(); }
     for (const o of [this.root, ...this.statics.children, ...Object.values(this.biomes['groups'])]) { if (o === this.ter.mesh) continue; if (away) { o.userData.home ??= o.visible; o.visible = false; } else if ('home' in o.userData) { o.visible = o.userData.home as boolean; delete o.userData.home; } }
     if (p) { this.statics.add(p.solid); this.scene.add(p.glow); } this.env.flora = p ? Object.create(this.flora, { near: { value: away ? p.near : (x: number, z: number) => { const a = this.flora.near(x, z), b = p.near(x, z); return a && b ? [...a, ...b] : a ?? b; } }, arches: { value: away ? p.arches : [...this.flora.arches, ...p.arches] } }) as Flora : this.flora;
     if (away || was) { this.elements.place(); this.creatures = this.pool.filter((k) => k.active && (k.player || !away || !(LOCAL.has(k.form) || absent.includes(k.form)))); for (const k of this.pool) { k.skin.mesh.visible = this.creatures.includes(k); if (!k.active) continue; k.mind.rest(); k.perch = null; if (k.form === 'octopus' || !k.flyer) k.pos.y = Math.max(k.pos.y, this.ter.height(k.pos.x, k.pos.z) + k.m.clear * k.scale + 0.3); if (away) this.solids.free(k.pos, k.m.radius * k.scale + 0.2); loosen(k); } this.biomes.here = 'shallows'; } if (!away && (!was || this.faded)) this.bakeShadow(); return spent;

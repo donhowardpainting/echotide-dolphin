@@ -26,6 +26,9 @@ export class School {
     this.mesh = new InstancedMesh(g, m, n); this.mesh.frustumCulled = false; const c = new Color(); for (let i = 0; i < n; i++) { this.mesh.setColorAt(i, c.setScalar(0.8 + R() * 0.35)); this.ph.setX(i, R() * 6); } scene.add(this.mesh); this.reset();
   }
   reset() { const R = rng(911); this.centre.copy(this.home); this.herd = null; this.burst = 0; this.t = 0; this.gone.fill(0); this.cut.set(0, 0, 0); for (let i = 0; i < this.n; i++) { const a = R() * 6.28, r = 1 + R() * 2.4, y = (R() - 0.5) * 3.4; this.pos.set([this.centre.x + Math.cos(a) * r, this.centre.y + y, this.centre.z + Math.sin(a) * r], i * 3); this.vel.set([-Math.sin(a) * 1.6, 0, Math.cos(a) * 1.6], i * 3); } }
+  /** Carry the whole school, and its round, to somewhere else: for keeping company with somebody crossing an ocean. */
+  shift(x: number, z: number) { const dx = x - this.centre.x, dz = z - this.centre.z; this.centre.x += dx; this.centre.z += dz; this.home.x = x; this.home.z = z; this.herd = null; for (let i = 0; i < this.n; i++) { this.pos[i * 3] += dx; this.pos[i * 3 + 2] += dz; } }
+  /** And back to where it lives. */ settle() { if (this.home.x !== 6 || this.home.z !== -7) this.shift(6, -7); }
   step(dt: number, ter: Terrain, threats: { p: Vector3; r: number }[], solids: Solids) {
     const p = this.pos, v = this.vel, n = this.n; this.t += dt; this.tick++; this.burst = Math.max(0, this.burst - dt * 0.7);
     const goal = this.leader ?? P.set(this.home.x + 9 * Math.sin(this.t * 0.07), this.home.y + 1.2 * Math.sin(this.t * 0.11), this.home.z + 9 * Math.cos(this.t * 0.05) - 9);

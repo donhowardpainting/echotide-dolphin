@@ -4,7 +4,7 @@ import { CUSTOM, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi } from '../core/math';
 import type { Creature, Env } from '../creatures/Creature';
 import { restNear } from './Solidity';
-import { afar, REEF_C, REEF_R } from '../worlds/Terrain';
+import { afar, REEF_C, REEF_R, TIDE } from '../worlds/Terrain';
 
 /**
  * How a body gets about. `swim` and the two kinds of wings were here before; `crab` walks and, since this update, swims; `foot` goes on
@@ -47,7 +47,7 @@ export function walk(b: Creature, dt: number, c: Ctl, e: Env, mine: boolean) {
 /** Legs, ground and gravity. Blocked one way, it slides along the other. */
 function tread(b: Creature, dt: number, e: Env, F: Foot, k: number, led = false) {
   const p = b.pos, v = b.vel, h = F.h * k, nx = p.x + v.x * dt, nz = p.z + v.z * dt, foot = p.y - h + F.step * 0.5 + 0.04, G = (x: number, z: number) => e.ground(x, z, foot), leave = (b.player || b.gait === 'both') && (!!b.deck || b.off > 0) || /* afloat, how far down the bottom is does not matter */ (!b.grounded && !F.wade && F.dry === undefined && !e.solids().paved), g0 = Math.max(G(p.x, p.z), p.y - h), rise = F.step + Math.hypot(v.x, v.z) * dt * 2.5, low = b.grounded ? F.deep : F.deep - (b.flutter > 0 || !F.wade ? 1.6 : 0.6), was = G(p.x, p.z);
-  const open = (x: number, z: number) => { const g = G(x, z); return g - g0 <= rise && Math.hypot(x - REEF_C.x, z - REEF_C.z) < REEF_R && (leave || g > low || g > was) && (F.dry === undefined || g < F.dry || g < was); };
+  const open = (x: number, z: number) => { const g = G(x, z); return g - g0 <= rise && (TIDE.free || Math.hypot(x - REEF_C.x, z - REEF_C.z) < REEF_R) && (leave || g > low || g > was) && (F.dry === undefined || g < F.dry || g < was); };
   if (open(nx, nz)) { p.x = nx; p.z = nz; } else if (open(nx, p.z)) { p.x = nx; v.z *= 0.5; } else if (open(p.x, nz)) { p.z = nz; v.x *= 0.5; } else { v.x *= 0.5; v.z *= 0.5; }
   const gy = G(p.x, p.z) + h, surf = e.surf(p.x, p.z), afloat = !F.wade && F.dry === undefined && surf - 0.02 > gy + h * 0.6 && !(b.deck && surf - gy < 1.1); /* a wave over the ice is held on through */ b.flutter = Math.max(0, b.flutter - dt); b.aloft = b.grounded ? 0 : b.aloft + dt;
   if (b.grounded) { if (p.y - gy > Math.max(0.10, h * 0.6)) { b.grounded = false; b.vy = 0; } else p.y = damp(p.y, gy, 22, dt); }
@@ -71,7 +71,7 @@ export function paddle(b: Creature, dt: number, c: Ctl, e: Env, mine = true) {
   const m = b.m, v = b.vel, p = b.pos, D2 = b.burst, w = mine ? b.wish(c, e) : { yaw: Math.atan2(p.x - b.anchor.x, p.z - b.anchor.z) + 1.3, pitch: 0, go: 1 }, push = mine ? Math.min(1, Math.hypot(c.x, c.y)) : 0.8, lift = c.lift ?? 0, go = push > 0.06 ? push : c.boost && !lift ? 1 : 0, fast = boostOf(c), k = 1 - Math.exp(-(D2.active ? 14 : 3.6) * dt), top = D2.active ? D2.def.burst * 1.25 : lerp(m.cruise * 1.7, m.boost * 1.6, fast) * go; if (D2.active && !go) w.yaw = b.course;
   const flat = Math.cos(w.pitch * 0.8), climb = clamp(lift + (go ? Math.sin(w.pitch) * go * (c.direct ? 0 : 1) : 0), -1, 1) * lerp(0.8, 1.5, fast); v.x += (-Math.sin(w.yaw) * top * flat - v.x) * k; v.z += (-Math.cos(w.yaw) * top * flat - v.z) * k; v.y += (climb + (climb ? 0 : -0.012 + 0.03 * Math.sin(e.t * 1.6)) - v.y) * (1 - Math.exp(-4.5 * dt));
   if (go > 0.05) { const L = w.yaw + 1.2, R = w.yaw - 1.2; b.steer(dt, Math.abs(wrapPi(L - b.yaw)) < Math.abs(wrapPi(R - b.yaw)) ? L : R, 1, 5, 6); } else b.steer(dt, b.yaw, 1, 4, 6); b.boostK = damp(b.boostK, go ? fast : 0, 6, dt);
-  const nx = p.x + v.x * dt, nz = p.z + v.z * dt; const h = 0.034 * b.unitScale; if (e.ground(nx, nz) + h < p.y + 0.05 && Math.hypot(nx - REEF_C.x, nz - REEF_C.z) < REEF_R) { p.x = nx; p.z = nz; } else { v.x *= 0.4; v.z *= 0.4; v.y = Math.max(v.y, 0.5); } p.y += v.y * dt; const roof = e.surf(p.x, p.z) - 0.10; if (p.y > roof) { p.y = damp(p.y, roof, 12, dt); v.y = Math.min(0, v.y); }
+  const nx = p.x + v.x * dt, nz = p.z + v.z * dt; const h = 0.034 * b.unitScale; if (e.ground(nx, nz) + h < p.y + 0.05 && (TIDE.free || Math.hypot(nx - REEF_C.x, nz - REEF_C.z) < REEF_R)) { p.x = nx; p.z = nz; } else { v.x *= 0.4; v.z *= 0.4; v.y = Math.max(v.y, 0.5); } p.y += v.y * dt; const roof = e.surf(p.x, p.z) - 0.10; if (p.y > roof) { p.y = damp(p.y, roof, 12, dt); v.y = Math.min(0, v.y); }
   const floor = e.ground(p.x, p.z) + h; b.speed = Math.hypot(v.x, v.y, v.z); b.phase += dt * (20 + 16 * Math.min(1, b.speed / Math.max(0.1, m.boost)) + (D2.active ? 14 : 0)); b.normal.lerp(UP, 1 - Math.exp(-5 * dt)).normalize(); b.grounded = false; b.vy = 0; b.aloft += dt;
   const s = Math.sin(b.yaw), kk = Math.cos(b.yaw), inv = 1 / Math.max(b.speed, 0.05), sd = b.skin.dir; sd.x = damp(sd.x, (v.x * kk - v.z * s) * inv, 6, dt); sd.y = damp(sd.y, (-v.x * s - v.z * kk) * inv, 6, dt);
   if (p.y <= floor + 0.004) { p.y = floor; if (b.aloft > 0.45 && climb <= 0) { b.paddling = false; b.grounded = true; e.moment(b, 'settle', 1); e.splash(b, 0.5, false); } else v.y = Math.max(v.y, 0); }

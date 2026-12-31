@@ -20,7 +20,7 @@ export class PadNav {
   move(b: number) {
     const s = this.sheet, a = this.at; if (!s || !a) return; const dx = b === B.Left ? -1 : b === B.Right ? 1 : 0, dy = b === B.Up ? -1 : b === B.Down ? 1 : 0;
     if (dx && a instanceof HTMLInputElement && a.type === 'range') { a.value = String(Number(a.value) + dx * Number(a.step) * Number(a.dataset.nudge ?? 2)); a.dispatchEvent(new Event('input', { bubbles: true })); return; }
-    if (this.slide(s, a, dy)) return; /* where a neighbour is not the nearest thing but the obvious one, it is named */ const named = dx > 0 && a.dataset.navRight ? s.querySelector<HTMLElement>(a.dataset.navRight) : null, best = named && named.offsetWidth > 0 ? named : this.next(s, a, dx, dy); if (best) this.mark(best); else if (dy) this.scroll(dy * 120);
+    if (this.slide(s, a, dy)) return; /* where a neighbour is not the nearest thing but the obvious one, it is named */ const wide = matchMedia('(min-width: 800px)').matches, target = dx > 0 ? ((wide && a.dataset.navRightWide) || a.dataset.navRight) : dx < 0 && wide ? a.dataset.navLeftWide : undefined; const named = target ? s.querySelector<HTMLElement>(target) : null, best = named && named.offsetWidth > 0 ? named : this.next(s, a, dx, dy); if (best) this.mark(best); else if (dy) this.scroll(dy * 120);
   }
   /** Below a row of tabs there may be a list with nothing in it to press: up and down read through it instead. */
   private slide(s: HTMLElement, a: HTMLElement, dy: number) { const l = s.querySelector<HTMLElement>('[data-scroll]'); if (!dy || !l || !a.closest('[role=tablist]') || l.scrollHeight <= l.clientHeight + 2 || (dy < 0 && l.scrollTop <= 0)) return false; l.scrollTop += dy * 110; return true; }

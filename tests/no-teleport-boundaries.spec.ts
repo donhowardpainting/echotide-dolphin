@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** No edge of any sea is a wall, and none is a surprise: the way on is said first, and then swum or flown without a jump in the body or the lens. */
 type Snap = Record<string, any>;
-const SHOTS = process.env.SHOTS_BOUNDARIES ?? '/workspace/shots/echotide-boundaries', SMALL = { width: 480, height: 300 }, HOME = 'caribbean';
+const SHOTS = process.env.SHOTS_BOUNDARIES ?? '/workspace/shots/echotide-boundaries', SMALL = { width: 480, height: 300 }, HOME = 'caribbean', OPEN = 'open-ocean';
 /** A shared machine can take seconds over one picture. */ test.describe.configure({ timeout: 600_000 });
 let errors: string[];
 test.beforeEach(async ({ page }) => { errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' || /skipped a frame/.test(m.text())) errors.push(m.text().slice(0, 400)); }); });
@@ -32,7 +32,7 @@ const EDGES = [
 ] as const;
 
 function smoothly(L: Snap[], to: string, what: string) {
-  const at = L.findIndex((f) => f.region === to), way = (f: Snap) => f.heading?.kind === 'on' && f.heading.to === to; expect(at, `${what}: ${to} is reached, and nowhere else; last seen ${JSON.stringify(L[L.length - 1])}`).toBeGreaterThan(0); expect(L.slice(0, at).every((f) => f.region === L[0].region)).toBe(true);
+  /* the open ocean is what lies over an edge, and `to` is where the lane across it leads */ const at = L.findIndex((f) => f.region === OPEN), way = (f: Snap) => f.heading?.kind === 'on' && f.heading.to === to; expect(at, `${what}: the open ocean is reached, and nowhere else; last seen ${JSON.stringify(L[L.length - 1])}`).toBeGreaterThan(0); expect(L.slice(0, at).every((f) => f.region === L[0].region)).toBe(true);
   /* told, and told in time */ const said = L.findIndex(way), hazy = L.findIndex((f) => f.haze > 0); expect(said, `${what}: the hint comes`).toBeGreaterThanOrEqual(0); expect(hazy - said, `${what}: in good time`).toBeGreaterThan(0); const room = Math.hypot(L[hazy].pos[0] - L[said].pos[0], L[hazy].pos[2] - L[said].pos[2]); expect(room, `${what}: metres swum between the first word and the first haze`).toBeGreaterThan(20); expect(L[hazy].hint).toContain('Heading to'); expect(L[hazy].hint).toContain(NAMES[to]);
   /* never stopped, slowed or turned */ const go = L.slice(20), pace = go[0].speed; for (const f of go) { expect(turn(f.yaw, L[0].yaw), `${what}: heading at ${f.pos.map(Math.round)}`).toBeLessThan(0.12); expect(f.speed, `${what}: pace at ${f.pos.map(Math.round)}`).toBeGreaterThan(pace * 0.8); }
   expect(L[at].haze, `${what}: changed out of sight`).toBeGreaterThan(0.9); expect(apart(L[at].v, L[at - 1].v), `${what}: the same stroke`).toBeLessThan(1.2);
@@ -51,9 +51,9 @@ test('the kelp, the abyss and the wreck are places, not edges', async ({ page })
 });
 
 test('straight back over the edge just crossed: no wall while the way is still closed', async ({ page }) => {
-  await open(page); await put(page, 'chesapeake', 'dolphin'); let L = await run(page, [14, -6, 60, Math.PI], 20, 0); expect(L[L.length - 1].region).toBe(HOME); const [x, y, z] = L[L.length - 1].pos;
-  L = await run(page, [x, y, z, 0], 24, 1); const at = L.findIndex((f) => f.region !== HOME); expect(at).toBeGreaterThan(0); expect(L[at].region).toBe('chesapeake'); for (const f of L) expect(turn(f.yaw, 0), `heading at ${f.pos.map(Math.round)}`).toBeLessThan(0.12);
-  /* abroad the edge is nearer: turn about on arrival and it is reached at once */ const p = L[L.length - 1].pos; const B = await run(page, [p[0], p[1], p[2], Math.PI], 24, 1); for (const f of B) expect(turn(f.yaw, Math.PI), `heading at ${f.pos.map(Math.round)}`).toBeLessThan(0.12); expect(B[B.length - 1].region).toBe(HOME); expect(B.filter((f) => f.region === 'chesapeake').slice(4, -1).every((f) => f.heading?.kind === 'on' && f.hint.includes('Heading to')), 'and it says so all the way').toBe(true);
+  await open(page); await put(page, 'chesapeake', 'dolphin'); let L = await run(page, [14, -6, 60, Math.PI], 20, 0); expect(L[L.length - 1].region).toBe(OPEN); const [x, y, z] = L[L.length - 1].pos;
+  L = await run(page, [x, y, z, 0], 24, 1); const at = L.findIndex((f) => f.region !== OPEN); expect(at).toBeGreaterThan(0); expect(L[at].region).toBe('chesapeake'); for (const f of L) expect(turn(f.yaw, 0), `heading at ${f.pos.map(Math.round)}`).toBeLessThan(0.12);
+  /* abroad the edge is nearer: turn about on arrival and it is reached at once */ const p = L[L.length - 1].pos; const B = await run(page, [p[0], p[1], p[2], Math.PI], 24, 1); for (const f of B) expect(turn(f.yaw, Math.PI), `heading at ${f.pos.map(Math.round)}`).toBeLessThan(0.12); expect(B[B.length - 1].region).toBe(OPEN); expect(B.filter((f) => f.region === 'chesapeake').slice(4, -1).every((f) => f.heading?.kind === 'on' && f.hint.includes('Heading to')), 'and it says so all the way').toBe(true);
 });
 
 test('letting go near an edge is a drift with a reason, and small bodies are told, not swapped', async ({ page }) => {
@@ -74,7 +74,7 @@ const shot = async (p: Page, name: string) => { mkdirSync(SHOTS, { recursive: tr
 test('desktop: the hint, the crossing and the far side', async ({ page }) => {
   await open(page, { width: 1280, height: 720 }); await put(page, HOME, 'dolphin'); await upTo(page, WEST, 32); await clear(page, 'at home'); await expect(page.locator('#heading-hint')).toContainText('Heading to Pacific Open Ocean'); await shot(page, '01-edge-hint-desktop');
   await api(page, 'resume'); await page.evaluate(async () => { const e = (window as any).__echotide; for (let i = 0; i < 600 && e.worldStats().crossing.haze < 0.55; i++) { e.step(2, { boost: true }); await new Promise((r) => requestAnimationFrame(r)); } e.freeze(); }); expect((await stats(page)).region).toBe(HOME); await shot(page, '02-mid-crossing');
-  if ((await stats(page)).region === HOME) { const now = await api(page, 'snapshot') as Snap, L = await run(page, [...now.position, now.heading], 20, 0.2); expect(L[L.length - 1].region).toBe('pacific'); } else { expect((await stats(page)).region).toBe('pacific'); } await api(page, 'resume'); await expect(page.locator('#region-pill')).toContainText('Pacific Open Ocean'); await expect.poll(async () => (await stats(page)).crossing.active, { timeout: 60_000 }).toBe(false); await api(page, 'freeze'); await shot(page, '03-after-crossing');
+  if ((await stats(page)).region === HOME) { const now = await api(page, 'snapshot') as Snap, L = await run(page, [...now.position, now.heading], 20, 0.2); expect(L[L.length - 1].region).toBe(OPEN); } else { expect((await stats(page)).region).toBe(OPEN); } await api(page, 'resume'); await expect(page.locator('#region-pill')).toContainText(/ocean|sea|gulf/i); expect((await stats(page)).voyage.to).toBe('pacific'); await expect.poll(async () => (await stats(page)).crossing.active, { timeout: 60_000 }).toBe(false); await api(page, 'freeze'); await shot(page, '03-after-crossing');
 });
 test.describe('phones', () => {
   test.use({ hasTouch: true, isMobile: true });

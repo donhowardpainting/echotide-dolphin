@@ -9,6 +9,7 @@ import { LAMPS } from './lamps';
 import { corals, kelpField, OYSTER, sculpt, type Site } from './landmarks';
 import { arch, C, cluster, coralFrag, floePlate, Glints, iceFrag, LodField, mesh, releasing, ribbons, rock, shafts, solid, stoneFrag, strata, type Spot, type Stone, type Tuned } from './regionKit';
 import { BALL, floeRim, Lump, rockStar, Slab, Solids, strataStar, type SolidKind, type Star } from './Solids';
+import { openSea } from './OpenSea';
 import { groundOf, trenchX, type GroundFn } from './regionGround';
 
 export interface Lamp { p: Vector3; reach: number; colour: [number, number, number]; k: number }
@@ -48,7 +49,7 @@ export class WorldRegion implements RegionScene {
 }
 const EYE = V();
 
-interface Land { R: Rng; q: number; h: (x: number, z: number) => number; root: Group; glow: Group; tuned: Tuned[]; mat: Site['mat']; ball(x: number, y: number, z: number, r: number, as?: Lump | Slab): void; solids: Solids; stacks: Spot[]; seed: number; post(p: Vector3[], r: number, thread?: boolean): void; ice: Spot[]; motes(g: Glints): void }
+export interface Land { R: Rng; q: number; h: (x: number, z: number) => number; root: Group; glow: Group; tuned: Tuned[]; mat: Site['mat']; ball(x: number, y: number, z: number, r: number, as?: Lump | Slab): void; solids: Solids; stacks: Spot[]; seed: number; post(p: Vector3[], r: number, thread?: boolean): void; ice: Spot[]; motes(g: Glints): void }
 type Pick2 = (u: number, v: number, y: number) => boolean;
 /** Places to put things: `n` spots in a disc, on the ground, wherever `ok` allows. The order is random, so any first part of the list is spread evenly. */
 function spread(l: Land, id: RegionId, n: number, far: number, ok: Pick2, size: () => [number, number, number], cols?: string[], sink = 0.1, lean = 0): Spot[] {
@@ -97,6 +98,7 @@ const beams = (l: Land, at: [number, number, number][], tall: number, c: string,
 const DUST = 'mix(vec3(.12, .85, 1.), mix(vec3(.25, 1., .55), vec3(.95, .25, .9), step(.5, fract(s.x * 7.))), step(.45, s.z))';
 
 const SCENERY: Record<Exclude<RegionId, 'caribbean'>, (l: Land) => Generator<void, ((u: number, v: number) => number) | void>> = {
+  'open-ocean': openSea,
   *chesapeake(l) {
     const { R } = l, id = 'chesapeake'; l.tuned.push(new LodField(l.root, cluster(R, 26, 7, 1, 0.42, 0.2, false), cluster(R, 9, 4, 1, 0.45, 0.34, false), l.mat('oyster', () => solid({ noShadow: true, frag: OYSTER })), spread(l, id, 560, 96, (u, v, y) => y > -17.4 && y < -9 && noise2(u * 0.045 + 8, v * 0.06) > -0.02, even(R, 0.7, 2.1, 0.9), ['#a59c88', '#8b8574', '#bfb59d', '#77705f'], 0.05), { near: 22, far: 80 }));
     yield;

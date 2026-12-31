@@ -17,7 +17,7 @@ export class Online {
     const line = () => { signIn.online(accountLine(mp)); g.hud.root.classList.toggle('teamed', !!account.user); g.hud.bar.chat(!!account.user); }; mp.onStatusChange(line); mp.onPlayersChange(line); account.onChange(line); line();
   }
   /** The waters being swum in. The home sea is a different place off each country, so each has a room of its own. */
-  private get room() { const g = this.g, w = g.dir.world; return g.fungi.inside ? 'world:hollow' : w === 'ocean' ? (g.earth.abroad ? `ocean:${g.earth.here}` : `ocean:${g.earth.here}:${g.country.id}`) : g.eras.here ? `era:${w}` : `world:${w}`; }
+  private get room() { const g = this.g, w = g.dir.world; return g.fungi.inside ? 'world:hollow' : w === 'ocean' ? (g.earth.sailing ? `ocean:open:${g.earth.lanes}` : g.earth.abroad ? `ocean:${g.earth.here}` : `ocean:${g.earth.here}:${g.country.id}`) : g.eras.here ? `era:${w}` : `world:${w}`; }
   /** Bodies are met in the sea and in the eras. Among the stars and the atoms there is company, and nothing to see of it. */
   private get place() { const g = this.g; return g.fungi.inside || g.dir.busy || this.mp.room !== this.room ? null : g.eras.here ?? (g.dir.world === 'ocean' ? g.reef : null); }
   private here(): Here {
