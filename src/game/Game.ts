@@ -444,7 +444,22 @@ export class Game {
   private makeRoom(s: number) {
     const at = SHOVE.copy(this.body.pos).add(this.chase.offset), want = PUSH.set(0, 0, 0);
     if (this.dir.world === 'ocean' && !this.flight) for (const o of this.reef.creatures) { if (o === this.body || o.away > 0 || o.size < 1.5) continue; const reach = o.size * 0.5 + 1.4, d = at.distanceTo(o.pos); if (d < reach) want.addScaledVector(AWAY.copy(at).sub(o.pos).multiplyScalar(1 / Math.max(d, 0.2)), reach - d); }
-    /* a spring with a limit to its hurry: something crossing the lens at speed leans on it and never knocks it, but for a fight, where getting clear matters more */ const w = lerp(5, 9, this.chase.brawl), v = this.roomV.multiplyScalar(1 - Math.min(1, 2 * w * s)).addScaledVector(want.clampLength(0, 4).sub(this.room), w * w * s).clampLength(0, lerp(1.8, 12, this.chase.brawl)); this.room.addScaledVector(v, s); const k = this.sight(); this.arm += (k - this.arm) * (1 - Math.exp(-(k < this.arm ? 14 : 2.6) * s));
+    /* a spring with a limit to its hurry: something crossing the lens at speed leans on it and never knocks it, but for a fight, where getting clear matters more */ const w = lerp(5, 9, this.chase.brawl), v = this.roomV.multiplyScalar(1 - Math.min(1, 2 * w * s)).addScaledVector(want.clampLength(0, 4).sub(this.room), w * w * s).clampLength(0, lerp(1.8, 12, this.chase.brawl)); this.room.addScaledVector(v, s); this.giveWay(s); const k = this.sight(); this.arm += (k - this.arm) * (1 - Math.exp(-(k < this.arm ? 14 : 2.6) * s));
+  }
+  /**
+   * The other half of making room: wildlife between the lens and the body gives way a little, so nothing hangs huge and close behind the
+   * readouts. Straight out from the lens, so it only gets smaller. Hunters, prey, company and whatever is being looked at are left alone.
+   * `s` seconds of it, or on arriving somewhere (`null`) all at once, while nobody has seen it yet.
+   */
+  giveWay(s: number | null) {
+    if (this.dir.world !== 'ocean' || this.flight || this.body.flyer || this.reef.above) return; const b = this.body, R = this.reef, at = SHOVE.copy(b.pos).add(this.chase.offset), arm = this.chase.offset.length();
+    for (const o of R.creatures) {
+      if (o === b || o.player || o.away > 0 || o.air || o.flyer || o.afoot || o.gripping || o.size < 0.5 || o.size > 9 || o.pod === b || o.follow === b || (s !== null && o === this.target) || o.mind.urge) continue;
+      const room = Math.min(9, 1.2 + o.size * 3), near = s === null ? Math.min(14, room * 1.9) : Math.min(room, arm), d = at.distanceTo(o.pos); if (d >= near) continue;
+      AWAY.copy(o.pos).sub(at); if (d < 0.05) AWAY.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)); AWAY.normalize().multiplyScalar(s === null ? near - d : 4 * (1 - d / near) * s);
+      const p = o.pos, x = p.x + AWAY.x, z = p.z + AWAY.z, low = R.groundAt(x, z) + o.m.clear * o.scale + 0.3; if (low > -1) continue; p.set(x, clamp(p.y + AWAY.y, low, Math.max(low, Math.min(p.y, -0.8))), z); if (s === null) R.solids.free(p, o.m.radius * o.scale + 0.3);
+    }
+    if (s === null) this.target = this.findTarget();
   }
   /** How much of the camera's arm there is room for before something solid is in the way, and how much of it is being used. */
   private sight() { return this.dir.world === 'ocean' && !this.fungi?.inside ? this.reef.solids.sight(this.body.pos, this.chase.offset, 0.1 + 0.06 * Math.min(3, this.body.size)) : 1; } private arm = 1;
