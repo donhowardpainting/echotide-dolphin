@@ -2,7 +2,7 @@
  * The progress that follows an account. Nothing here belongs to one machine: settings, graphics, sound and the crash guard stay where they are.
  * Animals from the Lab are kept inside each save, and so travel with the slots.
  */
-export const PROFILE_KEYS = ['echotide.v1', 'echotide.world.v1', 'echotide.notes', 'echotide.mastery', 'echotide.collection', 'echotide.activities', 'echotide.trophies', 'echotide.micro.v1', 'echotide.tutorial.v1'] as const;
+export const PROFILE_KEYS = ['echotide.v1', 'echotide.world.v1', 'echotide.notes', 'echotide.mastery', 'echotide.collection', 'echotide.activities', 'echotide.trophies', 'echotide.micro.v1', 'echotide.tutorial.v1', 'echotide.microbe.v1', 'echotide.updates.v1'] as const;
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 const isMap = (v: unknown): v is { [k: string]: Json } => !!v && typeof v === 'object' && !Array.isArray(v);

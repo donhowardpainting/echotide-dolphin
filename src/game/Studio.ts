@@ -7,6 +7,9 @@ import { still } from '../core/motion';
 import { lightFur } from '../creatures/lod';
 import { beastSkin, type BeastSkin } from '../eras/beastSkin';
 import { chimera, stanceOf } from '../eras/chimera';
+import { microbe, type MicrobeId } from '../microbe/forms';
+import { IN } from '../microbe/matter';
+import { Body } from '../microbe/model';
 
 /** A strong warm key from the front left; the cyan rim and the warm kicker on the far side come from the skin itself. */
 const LIGHTS: Climate = {
@@ -34,6 +37,11 @@ export class Studio {
     const dust = new Points(g, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: G.uTime, uPx: this.px }, vertexShader: DUST, fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(.55, .85, .95) * vA * .5 * pow(max(1. - d, 1e-5), 2.), 1.); }' })); dust.position.y = FLOOR_Y; dust.frustumCulled = false; dust.renderOrder = 6; this.scene.add(dust);
   }
   show(g: Genome) { this.g = g; }
+  /** A microbe standing in for the animal, thousands of times life size. */ guest: MicrobeId | null = null; private body: Body | null = null;
+  private host(dt: number) {
+    if (this.body && this.body.id !== this.guest) { this.scene.remove(this.body.root); this.body.dispose(); this.body = null; } if (!this.guest) return; if (!this.body) { this.body = new Body(this.guest); this.scene.add(this.body.root); if (!still()) this.pop = 1; }
+    const b = this.body.root; IN.uT.value += dt; IN.uFogD.value = 0; IN.uPulseK.value = 0; IN.uMe.value.set(1.6, 2.6, 1.8, 1.1); IN.uMeC.value.set(microbe(this.guest).glow); IN.uRim.value.set('#9fe8ff'); IN.uCalm.value = still() ? 1 : 0; b.position.set(0, FLOOR_Y + 1.02 + (still() ? 0 : 0.05 * Math.sin(this.t * 1.1)), this.guest === 'bacterium' ? 0.35 : 0); b.scale.setScalar(1.25 * (1 - 0.12 * this.pop)); this.body.step(dt, 0.3); this.foot.z = 0.35;
+  }
   /** Drag to look round it; it starts turning again when you let go. */
   turn(dx: number, dy: number) { this.yaw -= dx * 0.009; this.lift = clamp(this.lift + dy * 0.005, -0.12, 0.85); this.hand = 1.6; }
   /** Nearer or further. */ zoom(k: number) { this.zoomed = clamp(this.zoomed * k, 0.55, 1.35); }
@@ -44,14 +52,14 @@ export class Studio {
     const M = chimera(g); this.skin = beastSkin(M.geo, M.bones, M.unit, M.look, 'studio'); this.scene.add(this.skin.mesh); this.skin.act.x = 0.8; this.builds++; if (!first && !still()) this.pop = 1; M.geo.computeBoundingBox(); const b = M.geo.boundingBox!, winged = b.max.x > 1; this.half = Math.max((b.max.z - b.min.z) / 2, b.max.x * (winged ? 0.95 : 0.8)); this.tall = Math.max((b.max.y - b.min.y) / 2, winged ? b.max.x * 0.5 : 0); this.mid = (b.max.z + b.min.z) / 2; this.foot.x = Math.min(1.6, 0.35 + b.max.x * 0.55); this.foot.y = this.half * 0.95;
   }
   step(dt: number) {
-    const g = this.g; if (!g) return; this.build(g); const quiet = still(); this.calm.value = Number(quiet); this.t += dt; G.uTime.value += dt; this.hand -= dt; if (this.hand < 0 && !quiet) this.yaw += dt * 0.42; const s = this.skin!, m: Mode = this.mode ?? (g.plan === 'flyer' ? 'fly' : g.plan === 'swimmer' ? 'swim' : 'walk'), air = m === 'fly' || m === 'glide', wet = m === 'swim' || m === 'dive', foot = m === 'walk', calm = quiet ? 0.35 : 1; this.size = damp(this.size, g.size, 8, dt); this.pop = damp(this.pop, 0, 7, dt);
+    const g = this.g; if (!g) return; this.build(g); this.host(dt); this.skin!.mesh.visible = !this.guest; const quiet = still(); this.calm.value = Number(quiet); this.t += dt; G.uTime.value += dt; this.hand -= dt; if (this.hand < 0 && !quiet) this.yaw += dt * 0.42; const s = this.skin!, m: Mode = this.mode ?? (g.plan === 'flyer' ? 'fly' : g.plan === 'swimmer' ? 'swim' : 'walk'), air = m === 'fly' || m === 'glide', wet = m === 'swim' || m === 'dive', foot = m === 'walk', calm = quiet ? 0.35 : 1; this.size = damp(this.size, g.size, 8, dt); this.pop = damp(this.pop, 0, 7, dt);
     const stand = stanceOf(g), h = foot ? stand : Math.max(stand + 0.2, air ? 1.15 : 0.95), size = this.size * (1 - 0.10 * this.pop); this.y = damp(this.y, h, 6, dt); s.mesh.scale.setScalar(size); s.mesh.rotation.x = damp(s.mesh.rotation.x, m === 'dive' ? -0.42 : m === 'fly' ? 0.10 : 0, 5, dt); s.mesh.rotation.z = damp(s.mesh.rotation.z, m === 'glide' && !quiet ? 0.14 * Math.sin(this.t * 0.7) : 0, 5, dt);
     s.mesh.position.set(0, FLOOR_Y + this.y * size + (foot || quiet ? 0 : Math.sin(this.t * 1.1) * 0.06), -this.mid * size); this.foot.z = damp(this.foot.z, foot ? 0.95 : 0.55, 5, dt); s.swim.set(s.swim.x + dt * calm * (air ? 5 : foot ? 3.2 : m === 'dive' ? 5 : 3.4), damp(s.swim.y, wet && g.plan === 'swimmer' ? 0.055 : wet ? 0.022 : 0, 6, dt), Math.sin(this.t * 0.5) * 0.35 * calm, damp(s.swim.w, m === 'fly' ? 0.62 : m === 'glide' ? 0.05 : wet && g.plan !== 'swimmer' ? 0.35 : 0.10, 6, dt));
     s.act.x = damp(s.act.x, 0, 1.2, dt); s.act.y = 0.10 + 0.05 * Math.sin(this.t) + s.act.x * 0.8; s.dir.set(damp(s.dir.x, foot ? 0.42 : wet ? 0.3 : 0.08, 6, dt), 0, 0, damp(s.dir.w, air ? 0.05 : m === 'dive' ? 0.75 : g.plan === 'flyer' && foot ? 0.9 : g.plan === 'swimmer' ? 0.2 : foot ? 0.8 : 0.5, 6, dt)); s.veil.x = damp(s.veil.x, g.parts.includes('chroma') && !quiet ? 0.42 * Math.max(0, Math.sin(this.t * 0.8 - 0.6)) : 0, 4, dt);
   }
   render(r: WebGLRenderer, rt: WebGLRenderTarget, W: number, H: number) {
     if (!this.g || !this.skin) return; if (G.host !== this) { G.host = this; setClimate(LIGHTS); G.uDusk.value = 0; G.uEchoK.value = 0; for (const b of G.uBlob.value) b.w = -1; for (const p of G.uPulse.value) p.w = -1; }
-    const c = this.cam, R = this.rect, grow = 0.43 + 0.786 * this.size, /* bigger designs fill more of the frame, but never spill out of it */ th = Math.tan((c.fov * Math.PI) / 360), need = Math.max((this.half * grow * 1.06) / ((th * R.w) / H), (this.tall * grow * 1.4) / ((th * R.h) / H)); this.far = (need + this.half * grow * 0.45) * this.zoomed; const at = new Vector3(0, FLOOR_Y + (this.skin.mesh.position.y - FLOOR_Y) * 0.92, 0), k = Math.cos(this.lift); this.px.value = rt.height * 0.022;
+    const c = this.cam, R = this.rect, tiny = this.guest !== null, wide = tiny ? 1.05 : this.half, high = tiny ? 0.62 : this.tall, grow = 0.43 + 0.786 * (tiny ? 1 : this.size), /* bigger designs fill more of the frame, but never spill out of it */ th = Math.tan((c.fov * Math.PI) / 360), need = Math.max((wide * grow * 1.06) / ((th * R.w) / H), (high * grow * 1.4) / ((th * R.h) / H)); this.far = (need + wide * grow * 0.45) * this.zoomed; const at = new Vector3(0, FLOOR_Y + (tiny ? 1.02 : (this.skin.mesh.position.y - FLOOR_Y) * 0.92), 0), k = Math.cos(this.lift); this.px.value = rt.height * 0.022;
     c.position.set(at.x + Math.sin(this.yaw) * k * this.far, Math.max(0.6, at.y + Math.sin(this.lift) * this.far), at.z + Math.cos(this.yaw) * k * this.far); c.lookAt(at); c.aspect = W / H; c.setViewOffset(W, H, W / 2 - (R.x + R.w / 2), H / 2 - (R.y + R.h / 2), W, H); c.updateProjectionMatrix(); c.updateMatrixWorld(); r.setRenderTarget(rt); r.render(this.scene, c);
   }
 }
