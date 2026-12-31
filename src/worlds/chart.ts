@@ -63,6 +63,6 @@ function edgesOf(id: RegionId): Chart['edges'] {
 }
 
 /** Straight on from here: which sea that leads to, and how far off it begins. */
-export function ahead(id: RegionId, x: number, z: number, yaw: number): { to: RegionId; metres: number } {
-  const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let d = 0; while (d < 420 && beyond(id, x + dx * d, z + dz * d) < 0) d += 3; return { to: REGIONS[id].next[compassOf(x + dx * d - CENTRE.x, z + dz * d - CENTRE.z)], metres: d };
+export function ahead(id: RegionId, x: number, z: number, yaw: number): { to: RegionId; way: Compass; metres: number } {
+  const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let d = 0; while (d < 420 && beyond(id, x + dx * d, z + dz * d) < 0) d += 3; const way = compassOf(x + dx * d - CENTRE.x, z + dz * d - CENTRE.z); return { to: REGIONS[id].next[way], way, metres: d };
 }

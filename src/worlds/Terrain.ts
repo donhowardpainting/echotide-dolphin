@@ -19,6 +19,8 @@ export function afar(x: number, z: number) { let d = Math.hypot(x - REEF_C.x, z 
 export function range(a: { x: number; z: number }, orbit: number, to: { x: number; z: number }) { const x = a.x - REEF_C.x, z = a.z - REEF_C.z, k = TIDE.abroad || afar(a.x, a.z) > REEF_R ? Math.min(1, Math.max(10, REEF_R - 18 - orbit) / Math.max(1, Math.hypot(x, z))) : 1; to.x = REEF_C.x + x * k; to.z = REEF_C.z + z * k; return to; }
 /** How far inside the edge of this sea a place is, metres, and in `to` the middle of the part of it that place belongs to. */
 export function haven(x: number, z: number, to: { x: number; z: number }) { let k = (TIDE.abroad ? 108 : REEF_R) - Math.hypot(x - REEF_C.x, z - REEF_C.z); to.x = REEF_C.x; to.z = REEF_C.z; if (!TIDE.abroad) for (const b of SITES) { const q = b.r + 4 - Math.hypot(x - b.x, z - b.z); if (q > k) { k = q; to.x = b.x; to.z = b.z; } } return k; }
+/** How far past the usual line the player may go before any current leans on them, metres. The next sea opens long before that, so it is only felt by somebody it cannot open for. */
+export const LEE = 60;
 export const channelX = (z: number) => 7 * Math.sin(z * 0.055 + 0.4) - 1;
 const islet = (x: number, z: number) => { const a = Math.hypot(x + 104, (z + 132) * 1.15), b = Math.hypot(x + 60, z + 176); return 17.5 * Math.exp(-((a / 31) ** 2)) + 13 * Math.exp(-((b / 17) ** 2)); };
 

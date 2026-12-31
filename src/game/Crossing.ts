@@ -24,6 +24,7 @@ export class Crossing {
   constructor(private readonly g: Game, private readonly here: () => RegionId, private readonly detail: () => { density: number; reach: number }) {}
   get active() { return this.rising || this.haze > 0 || this.old > 0; }
   /** Something is being built behind the scenes. */ get busy() { return !!this.job && !this.job.ready; }
+  /** A sea is being got ready, or is. */ get pending() { return !!this.job; }
   get state() { return { active: this.active, to: this.to, haze: +this.haze.toFixed(3), preparing: this.job?.id ?? null, ready: !!this.job?.ready, longest: Math.round(this.longest), took: Math.round(this.took), retiring: this.waste.length }; }
 
   // ------------------------------------------------------------ building ahead

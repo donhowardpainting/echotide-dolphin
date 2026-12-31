@@ -36,4 +36,6 @@
   #hud.compact:has(.toast.on, .trick.on) .ret, #hud.compact:not(.abroad):has(.xp-sonar.on) .ret { opacity: 0; }
 }
 /* with no depth beside it, it has the whole width */ @media (max-width: 359px) and (min-height: 481px) and (max-height: 610px) { #hud.compact .xp-banner { width: calc(100vw - var(--l) - var(--r)); } #hud.compact:not(.abroad) .xp-banner { top: calc(var(--t) + 142px); } #hud.compact:not(.abroad) .xp-banner b::after { display: none; } }
+/* short phones have no line to spare under the pill: where the current leads takes the goal's row for as long as it is said */ @media (min-height: 481px) and (max-height: 610px) { #hud.compact .xp-way { left: var(--l); top: calc(var(--t) + 146px); max-width: calc(100vw - var(--l) - var(--r)); white-space: nowrap; } #hud.compact .xp-way i { display: none; } .compact.bound #activity-pill { visibility: hidden; } }
+@media (max-width: 359px) and (min-height: 481px) and (max-height: 610px) { #hud.compact .xp-way { font-size: 11px; padding: 5px 9px; } #hud.compact.abroad .xp-way { white-space: normal; line-height: 1.25; } }
 @media (max-width: 299px) { #hud.compact.hunting .mm { display: none; } }
