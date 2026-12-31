@@ -27,6 +27,7 @@ export class AccountClient {
     saves.onWrite = (s) => { if (!this.user) return; this.due.add(s); this.plan(/\d/.test(s) ? SOON : Math.max(SOON, this.pushed + EVERY - Date.now())); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.due.size) void this.flush(true); }); addEventListener('online', () => { if (this.user && this.sync === 'offline') void this.syncWithCloud(); });
   }
+  /** What proves it is them, for the one other thing that talks to the server. */ get bearer() { return this.token; }
   onChange(f: () => void) { this.subs.add(f); return () => this.subs.delete(f); }
   private tell() { for (const f of this.subs) f(); }
   private state(s: SyncState, problem = '') { this.sync = s; this.problem = problem; if (s === 'synced') this.lastSync = Date.now(); this.tell(); }

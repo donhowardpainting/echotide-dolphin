@@ -18,6 +18,7 @@ interface Account { username: string; password: string; code: string; slots: Any
 /** A server small enough to hold in one hand: the same addresses and answers as `worker/`. */
 async function cloud(page: Page) {
   const users = new Map<string, Account>(), tokens = new Map<string, Account>(), calls: string[] = []; let n = 0;
+  /* whoever signs in goes online too, into a room with nobody else in it */ await page.routeWebSocket(/\/api\/ws/, (ws) => { ws.send(JSON.stringify({ t: 'welcome', selfId: 'me', room: 'ocean:home', capacity: 16, players: [] })); });
   await page.route('**/api/**', async (route) => {
     const q = route.request(), path = new URL(q.url()).pathname.replace(/^.*\/api/, ''), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type, Authorization', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
     if (q.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }

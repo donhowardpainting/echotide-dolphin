@@ -37,12 +37,13 @@ export class Input {
   /** Playing something with a bite: F strikes. */ hunter = () => false; onTap = (_x: number, _y: number) => {}; onGesture = () => {};
   onAbility = () => {}; onSlot = (_: 1 | 2) => {}; onStrike = () => {}; onBecome = () => {}; /** Space: out of the water, off the ground, or a flip. */ onJump = () => {}; /** C: down, or get low. */ onSink = () => {}; onSly = () => {}; onBreach = () => {}; onDash = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {};
   /** The travel key kept down. */ onWhistle = () => {}; onGod = () => {}; onAbyss = () => {}; onPossess = () => {}; /** `[` and `]`, `,` and `.`: along the deck, along the God bar. */ onDeck = (_: 1 | -1) => {}; onBar = (_: 1 | -1) => {}; onFire = () => {};
+  /** T: who is about, and what to say to them. */ onChat = () => {}; /** Signed in, so that T is for that. */ chatty = () => false;
   onLog = () => {}; onTrophies = () => {}; onSummon = () => {}; onLock = () => {}; onNews = () => {}; onLab = () => {}; onGuide = () => {}; onRail = () => {}; onAnimals = () => {}; onCamo = () => {}; onFeed = () => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onWorld = () => {}; /** Close what is open, or open the menu. */ onEscape = () => {};
-  private readonly keys = new Set<string>(); private stickId = -1; private lookId = -1; private lastX = 0; private lastY = 0; private readonly moved = new Map<number, number>(); private wheel = 0; private wheelAt = 0; private held = false; private boostAt = 0; private call = -1;
+  private readonly keys = new Set<string>(); private stickId = -1; private lookId = -1; private lastX = 0; private lastY = 0; private readonly moved = new Map<number, number>(); private wheel = 0; private wheelAt = 0; private held = false; private boostAt = 0; private call = -1; private tapAt = -1e9;
 
   constructor(private readonly el: HTMLElement) {
     addEventListener('keydown', (e) => this.key(e));
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === this.caller) { const tap = this.call >= 0; this.call = -1; if (tap && !this.blocked()) this.onWorld(); } });
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'KeyT') { const quick = performance.now() - this.tapAt < 220; this.tapAt = -1e9; if (quick && !this.blocked() && !typing(e.target)) this.onChat(); } if (e.code === this.caller) { const tap = this.call >= 0; this.call = -1; if (tap && !this.blocked()) this.onWorld(); } });
     addEventListener('blur', () => { this.keys.clear(); this.call = -1; this.dropStick(); this.dropLook(); this.held = false; });
     /* Ctrl dives and W climbs, and together they close a tab, which no page can prevent; it can only ask first. */ addEventListener('beforeunload', (e) => { if (this.keys.has('ControlLeft') || this.keys.has('ControlRight')) e.preventDefault(); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -63,7 +64,7 @@ export class Input {
     const up = (e: PointerEvent) => { const m = this.moved.get(e.pointerId); if (m === undefined) return; this.moved.delete(e.pointerId); const over = this.over; this.over = null; if (m < 0.14 && e.type === 'pointerup') { if (over) over(); else this.onTap(e.clientX, e.clientY); } if (e.pointerId === this.stickId) this.dropStick(); if (e.pointerId === this.lookId) this.dropLook(); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
     addEventListener('wheel', (e) => { // anywhere, including over the reticle; only the sheets keep their own scrolling
-      if ((e.target as Element | null)?.closest?.('.world, .book, .rail-list, .cf-log, #creature-lab, #field-guide, .sheet, .photo')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
+      if ((e.target as Element | null)?.closest?.('.world, .online, .book, .rail-list, .cf-log, #creature-lab, #field-guide, .sheet, .photo')) return; e.preventDefault(); this.onGesture(); this.touched = true; const now = performance.now(); if (now - this.wheelAt > 350) this.wheel = 0; this.wheelAt = now; this.wheel += e.deltaY;
       if (this.wheel < -90) { this.wheel = -1e9; this.onDive(); } else if (this.wheel > 90) { this.wheel = 1e9; this.onRise(); } // one shift per flick
     }, { passive: false });
     settings.onChange(() => { if (!settings.pointerLock) this.release(); this.keys.clear(); });
@@ -103,6 +104,7 @@ export class Input {
     if (this.blocked()) { if (a === 'menu') { if (!e.repeat) this.onEscape(); } else if (c === 'KeyL' && !e.repeat) this.onLab(); else if (this.onSheetKey(c)) e.preventDefault(); return; }
     if (a || c === 'Space' || c === 'Backspace' || c.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; this.touched = true; this.keys.add(c); if (a) { this.act(a); return; }
     const own = settings.simple ? this.simple(c) : this.classic(c), any: Record<string, (() => void) | undefined> = { KeyZ: this.onDive, KeyX: this.onRise, Backspace: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, Backquote: this.onGod, KeyB: this.onAbyss, KeyP: this.onPossess, KeyK: this.onTrophies, KeyY: this.onSummon, KeyU: this.onLock, KeyO: this.onNews, BracketLeft: () => this.onDeck(-1), BracketRight: () => this.onDeck(1), Comma: () => this.onBar(-1), Period: () => this.onBar(1), Enter: t instanceof HTMLButtonElement ? undefined : this.onFire, KeyL: this.onLab, KeyI: this.onGuide, KeyH: this.onRail, KeyV: this.onFeed, Slash: () => { e.preventDefault(); this.onAnimals(); }, NumpadDivide: this.onAnimals, Digit7: this.onCamo, Numpad7: this.onCamo };
+    /* in Classic a held T climbs, so there only a tap opens it */ if (c === 'KeyT' && !settings.simple && this.chatty()) this.tapAt = performance.now();
     if (c === this.caller) this.call = 0; else if (own) own(); else if (any[c]) any[c]!(); else { const m = /^(?:Digit|Numpad)([1-7])$/.exec(c); if (m) this.onRung(+m[1] - 1); }
   }
   /** One of the keys that can be moved. Out among the atoms and the stars Space is the power, and Q and T are the Moon. */
@@ -112,7 +114,7 @@ export class Input {
       case 'become': this.onBecome(); break; case 'log': this.onLog(); break; case 'menu': this.onEscape(); break;
     }
   }
-  private simple(c: string) { return ({ KeyF: this.hunter() ? this.onStrike : this.kit ? () => this.onSlot(2) : undefined, KeyR: this.kit ? () => this.onSlot(1) : undefined, KeyT: this.kit ? () => this.onSlot(2) : undefined } as Record<string, (() => void) | undefined>)[c]; }
+  private simple(c: string) { return ({ KeyF: this.hunter() ? this.onStrike : this.kit ? () => this.onSlot(2) : undefined, KeyR: this.kit ? () => this.onSlot(1) : undefined, KeyT: this.chatty() ? this.onChat : this.kit ? () => this.onSlot(2) : undefined, Digit8: this.kit && this.chatty() ? () => this.onSlot(2) : undefined } as Record<string, (() => void) | undefined>)[c]; }
   private classic(c: string) { return ({ Space: this.onAbility, KeyF: this.hunter() ? this.onStrike : undefined, KeyQ: this.kit ? () => this.onSlot(1) : undefined, KeyR: this.kit ? () => this.onSlot(2) : undefined, KeyN: this.sly ? this.onSly : undefined } as Record<string, (() => void) | undefined>)[c]; }
 
   private dropStick() { this.stickId = -1; this.stick.on = false; this.stick.dx = this.stick.dy = 0; }

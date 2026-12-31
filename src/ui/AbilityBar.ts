@@ -32,7 +32,7 @@ export const KIT_ICON: Record<Exclude<KitIcon, 'signature'>, string> = {
 };
 export const kitIcon = (i: KitIcon, f: FormId) => svg(i === 'signature' ? ABILITY_GLYPH[f] : KIT_ICON[i]);
 /** Where each lives on a keyboard now, and on a controller: X alone, or with a bumper held. */
-const keys = () => (settings.simple ? [keyFor('ability'), 'R', 'T'] : ['Space', 'Q', 'R']), PAD = ['X', 'LB', 'RB'];
+const keys = (chatty = false) => (settings.simple ? [keyFor('ability'), 'R', /* T is for the other players, when there are any */ chatty ? '8' : 'T'] : ['Space', 'Q', 'R']), PAD = ['X', 'LB', 'RB'];
 
 /** Three abilities, how long until each is back, and the passive over them. Nothing here is touched unless it changed. */
 export class AbilityBar {
@@ -42,9 +42,11 @@ export class AbilityBar {
     const e = this.el; e.className = 'kit'; e.id = 'ability-bar'; e.setAttribute('aria-label', 'Abilities');
     e.innerHTML = `<header><p class="kit-rank" data-b="rank" title="Species mastery"><b data-b="rankN"></b><i><u></u></i></p><p class="kit-pass" data-b="pass"><i></i><span>Passive</span><b data-b="passN"></b></p><p class="kit-chain" data-b="chain"></p></header><div class="kit-row">${keys().map((k, i) => `<button class="kit-slot" data-slot="${i + 1}"><i class="kit-ring"><i class="kit-art"></i><em></em></i><b></b><span class="kit-key"><kbd data-pad="${PAD[i]}">${k}</kbd>${i ? '<small>+ X</small>' : ''}</span></button>`).join('')}</div>`;
     root.append(e); e.querySelectorAll<HTMLElement>('[data-b]').forEach((n) => (this.$[n.dataset.b!] = n)); this.slots = [...e.querySelectorAll<HTMLButtonElement>('.kit-slot')];
-    settings.onChange(() => { const k = keys(); this.slots.forEach((b, i) => { const e = b.querySelector('kbd')!; if (e.dataset.key !== undefined) e.dataset.key = k[i]; else e.textContent = k[i]; }); });
+    settings.onChange(() => this.label());
     this.slots.forEach((b, i) => { b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.onGesture(); this.onUse(i); }); b.addEventListener('click', (ev) => { if (ev.detail === 0) { this.onGesture(); b.blur(); this.onUse(i); } }); });
   }
+  private chatty = false; /** Signed in or out, which moves the third key. */ chat(on: boolean) { if (on === this.chatty) return; this.chatty = on; this.label(); }
+  private label() { const k = keys(this.chatty); this.slots.forEach((b, i) => { const e = b.querySelector('kbd')!; if (e.dataset.key !== undefined) e.dataset.key = k[i]; else e.textContent = k[i]; }); }
   private is(k: string, v: string) { if (this.last[k] === v) return true; this.last[k] = v; return false; }
   frame(m: KitModel | null) {
     if (!m) return; const $ = this.$;
