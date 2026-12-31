@@ -39,6 +39,6 @@ export const FEEL: Record<OceanForm, Feel> = {
 };
 
 /** What a body is doing with itself, in a word: for tests, and for anyone who wants to say it aloud. */
-export type Verb = 'swim' | 'glide' | 'burst' | 'porpoise' | 'breach' | 'wake-surf' | 'crawl' | 'jet' | 'camouflage' | 'paddle' | 'fresh-breath' | 'scuttle' | 'burrow' | 'ambush' | 'fly' | 'flap' | 'soar' | 'dive-bomb' | 'pull-up' | 'perch' | 'hop' | 'walk' | 'run' | 'stalk' | 'pounce' | 'swoop' | 'drift' | 'flutter' | 'haul-out' | 'crab-swim' | 'creep' | 'cocoon' | 'climb' | 'rest';
+export type Verb = 'swim' | 'glide' | 'burst' | 'porpoise' | 'breach' | 'wake-surf' | 'crawl' | 'jet' | 'camouflage' | 'paddle' | 'fresh-breath' | 'scuttle' | 'burrow' | 'ambush' | 'fly' | 'flap' | 'soar' | 'dive-bomb' | 'plunge-dive' | 'struggle' | 'pull-up' | 'perch' | 'hop' | 'walk' | 'run' | 'stalk' | 'pounce' | 'swoop' | 'drift' | 'flutter' | 'haul-out' | 'crab-swim' | 'creep' | 'cocoon' | 'climb' | 'rest';
 /** Things the player's own body does that the water, the lens and the ear should answer. */
-export type Moment = 'leap' | 'splashdown' | 'ride' | 'coast' | 'jet' | 'vanish' | 'breath' | 'burrow' | 'ambush' | 'soar' | 'dive' | 'plunge' | 'haul-out' | 'launch' | 'paddle' | 'settle' | 'low-breath' | 'air';
+export type Moment = 'leap' | 'splashdown' | 'ride' | 'coast' | 'jet' | 'vanish' | 'breath' | 'burrow' | 'ambush' | 'soar' | 'dive' | 'plunge' | 'haul-out' | 'launch' | 'paddle' | 'settle' | 'low-breath' | 'air' | 'free';
