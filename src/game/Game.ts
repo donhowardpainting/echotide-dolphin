@@ -208,7 +208,7 @@ export class Game {
     const R = this.reef, m = R.island.meadow; if (c.form === 'bird' || (c.form === 'custom' && c.flyer)) c.place(-26, 13, 6, 1.42); else if (isInsect(c.form)) c.place(m.x + 5, R.groundAt(m.x + 5, m.z) + 0.8, m.z, 1.5); else if (c.form === 'whale') c.place(47, -14, 12, 0.1); else if (c.form === 'giant-squid') c.place(62, -32, 4, 0.1); else if (c.form === 'octopus') c.place(1, R.groundAt(1, 8) + 0.6, 8, 0.1); else if (c.form === 'sardine') { const h = R.school.centre; c.place(h.x + 2, Math.max(h.y, R.groundAt(h.x + 2, h.z + 6) + 1), h.z + 6, 0.2); } else if (!LOCAL.has(c.form)) c.place(1.5, c.form === 'human' ? -2.4 : c.form === 'jellyfish' ? -3.4 : -5.6, 17, 0.02);
     for (const o of R.creatures) if (o.pod === c) R.fallIn(o); return c;
   }
-  snapCam() { const c = this.body; this.chase.snap(rigOf(c), c.yaw, c.pitch * 0.8); this.room.set(0, 0, 0); this.arm = this.sight(); this.poseOcean(); }
+  snapCam() { const c = this.body; this.chase.snap(rigOf(c), c.yaw, c.pitch * 0.8); this.room.set(0, 0, 0); this.roomV.set(0, 0, 0); this.arm = this.sight(); this.poseOcean(); }
   private get portrait() { return clamp((1.25 - innerWidth / innerHeight) / 0.8, 0, 1); }
   /** Compile every shader up front so no scale change ever hitches. */
   private warm() { const w = this.canvas.width, h = this.canvas.height; this.post.setSize(16, 16); this.bakes.caustics(); for (const id of ['star', 'planet', 'micro', 'atom', 'ocean'] as WorldId[]) this.draw(id, this.post.rtA, 1.6); for (const l of [false, true]) this.post.compose({ on: l, cx: 0.5, cy: 0.5, p: 0.5, inner: 'ocean' }, { exposure: 1, bloom: 0.3, wet: 0, rush: 0 }); this.post.setSize(w, h); }
@@ -443,12 +443,12 @@ export class Game {
   /** A big animal passing through the lens eases it aside, so a ramming orca is something you see and not something you are inside. */
   private makeRoom(s: number) {
     const at = SHOVE.copy(this.body.pos).add(this.chase.offset), want = PUSH.set(0, 0, 0);
-    if (this.dir.world === 'ocean' && !this.flight) for (const o of this.reef.creatures) { if (o === this.body || o.away > 0 || o.size < 1.5) continue; const reach = o.size * 0.5 + 0.9, d = at.distanceTo(o.pos); if (d < reach) want.addScaledVector(AWAY.copy(at).sub(o.pos).multiplyScalar(1 / Math.max(d, 0.2)), reach - d); }
-    this.room.lerp(want.clampLength(0, 4), 1 - Math.exp(-9 * s)); const k = this.sight(); this.arm += (k - this.arm) * (1 - Math.exp(-(k < this.arm ? 14 : 2.6) * s));
+    if (this.dir.world === 'ocean' && !this.flight) for (const o of this.reef.creatures) { if (o === this.body || o.away > 0 || o.size < 1.5) continue; const reach = o.size * 0.5 + 1.4, d = at.distanceTo(o.pos); if (d < reach) want.addScaledVector(AWAY.copy(at).sub(o.pos).multiplyScalar(1 / Math.max(d, 0.2)), reach - d); }
+    /* a spring with a limit to its hurry: something crossing the lens at speed leans on it and never knocks it, but for a fight, where getting clear matters more */ const w = lerp(5, 9, this.chase.brawl), v = this.roomV.multiplyScalar(1 - Math.min(1, 2 * w * s)).addScaledVector(want.clampLength(0, 4).sub(this.room), w * w * s).clampLength(0, lerp(1.8, 12, this.chase.brawl)); this.room.addScaledVector(v, s); const k = this.sight(); this.arm += (k - this.arm) * (1 - Math.exp(-(k < this.arm ? 14 : 2.6) * s));
   }
   /** How much of the camera's arm there is room for before something solid is in the way, and how much of it is being used. */
   private sight() { return this.dir.world === 'ocean' && !this.fungi?.inside ? this.reef.solids.sight(this.body.pos, this.chase.offset, 0.1 + 0.06 * Math.min(3, this.body.size)) : 1; } private arm = 1;
-  private readonly room = new Vector3();
+  private readonly room = new Vector3(); private readonly roomV = new Vector3();
   /** How near the ground the lens may come: lower for the small. */ private overGround(b: Creature) { return b.stage?.body || b.form in NEWCOMERS ? clamp(0.022 + b.size * 0.24, 0.026, 0.42) : b.gait === 'crab' ? 0.075 : isInsect(b.form) ? 0.06 : 0.42; }
   poseOcean() {
     const R = this.reef, cam = R.cam, b = this.body, rig = rigOf(b); this.chase.apply(cam, b.pos); cam.position.add(this.room); if (this.arm < 0.995) cam.position.lerp(b.pos, 1 - this.arm); cam.near = rig.near; G.uLens.value = clamp(this.chase.offset.length() * 0.34, 0.04, 3.2); const fl = this.flight;
