@@ -33,7 +33,7 @@ export class Life {
   frame(dt: number) {
     const g = this.g, S = this.survival, place = g.dir.world === 'ocean' || !!g.eras.here, t = S.threat; this.saves.frame(dt);
     /* It waits for whatever else is open, and comes back if that is closed without a way on being chosen. */ if (S.death && !this.summary.open && !this.modal.open && !g.sheet) this.summary.show(S.death);
-    this.hud.frame({ shown: S.on && !S.death && place && !world.god, vitals: S.vitals.signs, winded: S.vitals.winded, grace: S.grace, eating: S.eating, time: S.run.time, threat: t && t.state !== 'unnoticed' ? { name: t.predatorName, chance: t.chance, state: t.state, tip: t.escapeTip, distance: t.distance, bearing: this.bearing(t.at), incoming: t.phase === 'strike' } : null });
+    this.hud.frame({ shown: S.on && !S.death && place && !world.god, vitals: S.vitals.signs, winded: S.vitals.winded, grace: S.grace, eating: S.eating, time: S.run.time, threat: t && t.state !== 'unnoticed' ? { name: t.level > 1 ? `${t.predatorName} Lv ${t.level}` : t.predatorName, chance: t.chance, state: t.state, tip: t.escapeTip, distance: t.distance, bearing: this.bearing(t.at), incoming: t.phase === 'strike' } : null });
   }
   /** Which way to look for it. Straight up and down count too: a bird overhead is up. */
   private bearing(at: Vector3) { const g = this.g, cam = (g.eras.here ?? g.reef).cam; V.copy(at).applyMatrix4(cam.matrixWorldInverse); return Math.abs(V.y) > 1.2 * Math.hypot(V.x, V.z) ? (V.y > 0 ? 0 : Math.PI) : Math.atan2(V.x, -V.z); }

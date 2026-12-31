@@ -1,3 +1,6 @@
+import type { BoardTab } from '../progression/Board';
+import { METRICS, type Metric } from '../progression/quests';
+import { effectivePower, harm, levelCost, powerOf, speciesOf, statsAt } from '../progression/stats';
 import { BREATH } from '../animals/Locomotion';
 import type { CamoInput } from '../animals/OctopusCamo';
 import { FOOD_CHAIN } from '../core/foodChain';
@@ -38,6 +41,7 @@ import { evaluatePredationRisk, type PredationContext } from '../survival/Predat
 import type { VitalSigns } from '../survival/Vitals';
 
 /** Friendly aliases so a reviewer can ask for what they see. */
+const isFormId = (v: unknown): v is FormId => ALL_FORMS.includes(v as FormId);
 const ALIAS: Record<string, FormId> = { insect: 'butterfly', killerwhale: 'orca', seabird: 'bird', giantSquid: 'giant-squid', giantsquid: 'giant-squid', kraken: 'giant-squid', seaTurtle: 'turtle', humpback: 'whale', plankton: 'micro', tyrannosaurus: 'trex', 't-rex': 'trex', tRex: 'trex', raptor: 'velociraptor', pterodactyl: 'pteranodon', mosasaur: 'mosasaurus', lab: 'custom', diver: 'human', swimmer: 'human', 'free-diver': 'human', jelly: 'jellyfish', 'sea-urchin': 'urchin', seaLion: 'sea-lion', sealion: 'sea-lion', hen: 'chicken', 'blue-crab': 'crab' };
 
 /** The player's settings, to read or to assign to one at a time; `set`, `bind`, `resetBindings` and `reset` do what the sheet does. */
@@ -195,6 +199,13 @@ export function expose(g: Game) {
     /** Say how well the body is blended in, 0..1, or null to go by what it is doing. */ setCamouflage(k: number | null) { g.survival.hooks.camouflage = () => (k === null ? g.camo.factor : k); }, setLifeStage(s: LifeStage | null) { return lifeStages.set(s); },
     saveToSlot(n: number | string) { const s = SLOTS.find((k) => k === String(n)); return s ? g.saves.save(s) : { ok: false, error: 'There is no such slot' }; }, loadFromSlot(n: number | string) { const s = SLOTS.find((k) => k === String(n)), r = s ? g.saves.load(s) : { ok: false as const, error: 'There is no such slot' }; g.dirty = 3; return r; }, readSlot(n: number | string) { const s = SLOTS.find((k) => k === String(n)), p = s ? g.saves.read(s) : null; return p?.ok ? p.data : null; },
     exportSaveCode() { return g.saves.export(); }, importSaveCode(code: string) { const r = g.saves.import(code); g.dirty = 3; return r; }, autosave() { return g.saves.auto(); }, openSaveModal() { g.life.modal.toggle(true); }, closeSaveModal() { g.life.modal.toggle(false); }, clearSlot(n: number | string) { const s = SLOTS.find((k) => k === String(n)); if (s) g.saves.remove(s); }, openAccount() { g.openAccount(); }, /** The others: whether there is a line to them, who they are, and exactly where each is drawn. */ get mp() { return g.online.state; }, get account() { const A = g.life.account; return { username: A.user?.username ?? null, sync: A.sync, lastSync: A.lastSync }; },
+
+    // ---- quests, levels and the den
+    /** Player and animal levels, quests, badges, what is worn, and the den. */ get progression() { return g.progress.state; },
+    creatureLevel(id?: string) { const f = isFormId(id) ? id : g.form; return { form: f, ...g.progress.levels.of(f), power: powerOf(f, g.progress.level(f)), stats: statsAt(f, g.progress.level(f)), signature: speciesOf(f).signature.name }; }, setCreatureLevel(id: string, level: number) { if (!isFormId(id)) return null; g.progress.levels.set(id, level); g.dirty = 3; return d.creatureLevel(id); },
+    /** base * (1 + 0.03 * level) */ effectivePower(base: number, level: number) { return effectivePower(base, level); }, /** The power of any animal, wild ones too, at a level. */ powerOf(id: string, level: number) { return powerOf(id, level); }, levelCost(level: number) { return levelCost(level); }, /** Times what a landed strike costs. */ strikeHarm(predator: string, predatorLevel: number, prey: string, preyLevel: number) { return harm(predator, predatorLevel, prey, preyLevel); }, wildLevel(id = 0) { return g.progress.wild(id); },
+    /** Experience for the animal you are, and for you. */ earnXp(n: number) { g.progress.earn(n); g.dirty = 3; return g.progress.state; }, /** Count something towards the quests, as if it had just happened. */ noteQuest(m: string, n = 1, key?: string) { if (METRICS.includes(m as Metric)) g.progress.note(m as Metric, n, key); return g.progress.state.quests; }, claimQuest(id: string) { return g.progress.claim(id); }, /** Be another day, YYYY-MM-DD, or today again. */ setQuestDay(day: string | null) { return g.progress.setDay(day); },
+    openBoard(tab: BoardTab = 'quests') { g.progress.open(tab); }, decorateDen(id: string, x: number, y: number) { return g.progress.decorate(id, x, y); }, clearDen() { g.progress.den.clear(); }, wearUnlock(kind: 'skin' | 'trail', id: string) { return g.progress.wear(kind, id); }, /** Show the next message now. @returns its title. */ nextPopup() { return g.progress.speak(); },
     snapshot() { return Object.fromEntries(Object.entries(d as Record<string, unknown>).filter(([, v]) => typeof v !== 'function')); },
   };
   window.__GAME_DEBUG__ = window.__ECHOTIDE__ = window.__echotide = d;

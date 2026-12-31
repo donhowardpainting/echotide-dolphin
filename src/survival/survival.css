@@ -44,3 +44,6 @@
 @media (max-width: 359px) { .mode-hard > small { display: none; } .mode-hard .set-seg { flex: 1; } .mode-hard .set-seg button { flex: 1; } }
 /* one row of many in the settings, so it says less there */ .set-main .mode-pick small { display: none; } .set-main .mode-pick button { min-height: 42px; } .set-main .mode-box { padding: 8px 10px; }
 @media (prefers-reduced-motion: reduce) { .sv-m.low svg, .sv-threat { animation: none; } }
+
+/* a hunt on a narrow phone: the name of the sea sits under the threat, not across it */
+@media (max-width: 480px) and (min-height: 481px) { .compact.threatened .xp-top { top: calc(var(--t) + 206px); } }

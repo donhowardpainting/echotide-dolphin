@@ -27,15 +27,17 @@ export const spine = (z0: number, L: number, ax: 'x' | 'y', k: string, amp: stri
 /** uSwim: x phase, y amplitude, z turn flex, w bank. uAct: x ability 0..1, y snap, jaw or wing tuck, z energised, w wetness (crab: stride). */
 export const HEAD = `uniform vec4 uSwim; uniform vec4 uAct;`;
 export const flap = (up: string) => `if (aPart.x > .5 && aPart.x < 1.5) { float s = aPart.y; ${up} }`;
-/** uVeil: x how far the body has taken on the colours behind it, y the sheen of a well-known animal, z which aura is worn (1 tidal, 2 ember, 3 biolume, 4 starlight, 5 compass) and w how strongly. */
+/** uVeil: x how far the body has taken on the colours behind it, y the sheen of a well-known animal, z which aura is worn (1 tidal, 2 ember, 3 biolume, 4 starlight, 5 compass; and ten times the colour of skin on top: 1 coral, 2 midnight, 3 pearl, 4 gold) and w how strongly. */
 export const VEIL = 'uniform vec4 uVeil;';
 export const AURA = `if (uVeil.x > .001) { vec4 q = texture(uNoise, vW.xz * .23 + vW.y * .31), q2 = texture(uNoise, vO.zy * 2.7 + vO.x * 1.3); vec3 reef = mix(vec3(.50, .38, .24), vec3(.12, .24, .20), smoothstep(.36, .64, q.r)); reef = mix(reef, vec3(.62, .55, .44), smoothstep(.58, .72, q2.g)) * (.7 + .6 * q2.r); alb = mix(alb, reef, uVeil.x * .94); emis = mix(emis, reef * .10, uVeil.x) + vec3(.55, .42, .22) * uVeil.x * (.10 + .10 * sin(uTime * 5. + vW.y * 14.)) * pow(max(1. - max(dot(N, V), 0.), 1e-5), 3.); gloss *= 1. - uVeil.x * .8; }
   if (uVeil.y > .001) { float rim = 1. - max(dot(N, V), 0.); emis += (.5 + .5 * cos(6.283 * (vec3(.0, .33, .67) + rim * 1.2 + uTime * .09))) * uVeil.y * .55 * pow(max(rim, 1e-5), 2.6); }
-  if (uVeil.w > .001) { float ed = 1. - max(dot(N, V), 0.), rm = pow(max(ed, 1e-5), 2.1), fl = texture(uNoise, vO.zy * .8 + vec2(uTime * .06, vO.x)).g; vec3 au = vec3(0.);
-    if (uVeil.z < 1.5) au = vec3(.16, .92, 1.) * (rm * .8 + .30 * smoothstep(.62, .82, fl)) * (.8 + .3 * sin(uTime * 1.4 + vW.x * 3.));
-    else if (uVeil.z < 2.5) au = mix(vec3(1.3, .22, .03), vec3(1.4, .85, .18), fl) * (rm * 1.1 + .55 * smoothstep(.66, .86, fl)) * (.8 + .25 * sin(uTime * 7. + vW.y * 9.));
-    else if (uVeil.z < 3.5) au = mix(vec3(1., .22, .80), vec3(.20, .90, 1.), .5 + .5 * sin(uTime * 1.1 + vO.x * 6. + vO.y * 4.)) * (rm + .45 * smoothstep(.58, .74, fl)) * (.45 + .85 * pow(max(.5 + .5 * sin(uTime * 2.6), 1e-5), 3.));
-    else if (uVeil.z > 4.5) { float an = atan(vO.x, vO.z) + uTime * .35, pt = pow(max(.5 + .5 * cos(an * 4.), 1e-5), 9.), ln = smoothstep(.90, .98, sin((vO.z + vO.y * .4) * 7. - uTime * 1.1)); au = mix(vec3(.05, .62, .58), vec3(1.25, .86, .32), clamp(pt + ln, 0., 1.)) * (rm * .95 + .55 * pt * (.3 + ed) + .22 * ln); }
+  if (uVeil.z > 9.5) { float sk = floor(uVeil.z * .1 + .01), lum = dot(alb, vec3(.30, .59, .11)), rim = pow(max(1. - max(dot(N, V), 0.), 1e-5), 2.4), keep = 1. - uVeil.x * .94; vec3 tint = sk < 1.5 ? vec3(1.15, .36, .38) : sk < 2.5 ? vec3(.10, .13, .42) : sk < 3.5 ? .82 + .22 * cos(6.283 * (vec3(.0, .33, .67) + rim + vO.z * .6)) : vec3(1.25, .74, .14);
+    alb = mix(alb, tint * (.16 + .80 * lum), .78 * keep); emis += tint * rim * (sk > 3.5 ? .26 : .18) * keep; gloss = mix(gloss, max(gloss, sk > 2.5 ? .85 : .5), keep); }
+  if (uVeil.w > .001) { float ed = 1. - max(dot(N, V), 0.), rm = pow(max(ed, 1e-5), 2.1), fl = texture(uNoise, vO.zy * .8 + vec2(uTime * .06, vO.x)).g; vec3 au = vec3(0.); float az = mod(uVeil.z, 10.);
+    if (az < 1.5) au = vec3(.16, .92, 1.) * (rm * .8 + .30 * smoothstep(.62, .82, fl)) * (.8 + .3 * sin(uTime * 1.4 + vW.x * 3.));
+    else if (az < 2.5) au = mix(vec3(1.3, .22, .03), vec3(1.4, .85, .18), fl) * (rm * 1.1 + .55 * smoothstep(.66, .86, fl)) * (.8 + .25 * sin(uTime * 7. + vW.y * 9.));
+    else if (az < 3.5) au = mix(vec3(1., .22, .80), vec3(.20, .90, 1.), .5 + .5 * sin(uTime * 1.1 + vO.x * 6. + vO.y * 4.)) * (rm + .45 * smoothstep(.58, .74, fl)) * (.45 + .85 * pow(max(.5 + .5 * sin(uTime * 2.6), 1e-5), 3.));
+    else if (az > 4.5) { float an = atan(vO.x, vO.z) + uTime * .35, pt = pow(max(.5 + .5 * cos(an * 4.), 1e-5), 9.), ln = smoothstep(.90, .98, sin((vO.z + vO.y * .4) * 7. - uTime * 1.1)); au = mix(vec3(.05, .62, .58), vec3(1.25, .86, .32), clamp(pt + ln, 0., 1.)) * (rm * .95 + .55 * pt * (.3 + ed) + .22 * ln); }
     else { au = (.5 + .5 * cos(6.283 * (vec3(.0, .33, .67) + ed * 1.5 + uTime * .13))) * rm * 1.25; au += vec3(1., .96, .86) * smoothstep(.86, .95, texture(uNoise, vO.zy * 5.3 + vO.x * 3.1).g) * (.5 + .5 * sin(uTime * 5. + vO.x * 90.)) * 1.6; }
     emis += au * uVeil.w * (1. - uVeil.x * .94); }`;
 /** A body charged with energy. In the sea it burns cyan and gold; on land it is only a warm light along the edges. */

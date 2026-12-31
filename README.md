@@ -145,6 +145,7 @@ These are the defaults (the *Simple* scheme). The first eleven actions can be re
 | `8` | Micro-Lens |
 
 While you are signed in, `T` opens Online & Quick-Chat and the ultimate ability moves to `8`.
+|  / the level under your name | Quest Board: quests, creature levels, badges, collection and the Home Den |
 | `9` | Photo Mode |
 | `0` | Sound on or off |
 | `M` | World Map |
@@ -467,6 +468,20 @@ The numbers are in `src/core/abilities.ts`, what they do is in `src/game/Kits.ts
 
 `src/animals` holds the new models, how they get about, the camouflage and the life stages; `src/core/foodChain.ts` says who eats whom.
 
+## Quests, levels and the Home Den
+
+The level beside your size opens the **Quest Board** (`+`, or *Quest Board*, *Creature Levels* and *Home Den* in the menu). It is ringed in gold when something is waiting to be collected.
+
+- **Quests.** Three a day, the same for everyone on the same date: somewhere to go, something to be good at, something to wonder at. Beside them are nine adventures that wait as long as you like. A reward is experience for you and for the animal you are. A daily quest that was finished and not collected is collected for you the next day.
+- **Creature levels.** Every animal has its own, 1 to 100, earned by anything it does well. Each has a base power, five stats and a signature strength. All of them grow by one formula, `effectivePower = base * (1 + 0.03 * level)`, so a tuna (4) at level 100 equals a shark (10) at level 20, at 16.
+- **What a level is worth.** In Survival the odds of a strike are multiplied by `powerFactor`, which compares the two effective powers and is exactly 1 when both are at level 1. A landed strike costs a stronger animal less. Counter-strikes and bites hit harder, a dodge stays good for longer, and boosting takes less breath. The signature adds up to 40% to what the animal is known for. Wild animals level up behind you, more slowly on Chill than on Apex.
+- **Badges, skins and trails** open as you go. Every animal can still be played from the start; the collection only remembers which you have been.
+- **Home Den.** Pick something from the box, then a spot, or drag. Treasures from the Explorer's Log and a trophy for each badge turn up in the box by themselves.
+
+Everything is kept in the browser (`echotide.levels.v1`, `echotide.progress.v1`, `echotide.den.v1`) and goes into save slots and save codes, as do Micro-Lens finds. Loading a save adds to what you have; only the den's arrangement is replaced. Older codes still load.
+
+`src/progression` holds it all: `stats.ts` is the numbers and the formula, `quests.ts` the quests, badges and unlocks, `den.ts` the den.
+
 ### Controller notes
 
 In every menu: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
@@ -529,6 +544,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `openPhoto()`, `closePhoto()`, `setPhotoFilter('natural'|'vivid'|'golden'|'noir'|'neon')`, `swingPhoto(yaw, pitch, zoom)`, `snapPhoto()`; read `photo`
 - `become(formId)`, `getReticleLabel()`, `openAnimals(on?)`; `setOctopusCamo({ sample | on | color, color2, pattern, papillae })`, `getOctopusCamo()`, `openCamoPicker()`; read `playerCamouflageFactor`, `foodChain`
 - `startLifeStage(line)`, `advanceLifeStage()`, `getLifeStageState()`, `setLifeStageState(state)`, `growLifeStage(k)`; read `predatorRiskMultiplier`; `getCrabSwimState()`, `getHumanBreath()`, `setHumanBreath(0..1)`
+- `creatureLevel(formId?)`, `setCreatureLevel(formId, 1..100)`, `effectivePower(base, level)`, `powerOf(id, level)`, `strikeHarm(predator, level, prey, level)`, `wildLevel(id)`, `earnXp(n)`, `noteQuest(metric, n?, key?)`, `claimQuest(id)`, `setQuestDay('YYYY-MM-DD'|null)`, `openBoard('quests'|'creature'|'badges'|'collection'|'den')`, `decorateDen(id, x, y)`, `clearDen()`, `wearUnlock('skin'|'trail', id)`, `nextPopup()`; read `progression`
 - `openHub()`, `openSettings()`, `closeMenus()`, `startTutorial()`, `settings.set({ ... })`, `settings.bind(action, code)`, `settings.reset()`; read `settings`, `steering`, `menus`
 - `openAccount()`, `clearSlot(n)`; read `account`, and `mp` for multiplayer: `status`, `room`, `count`, `players`, `feed`, and `remotes` with where each is drawn
 - `openNews()`, `closeNews()`, `setMuted(on)`; read `newsOpen`, `muted`
@@ -541,6 +557,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `src/animals` the newer animals: models, gaits, octopus camouflage, life stages
 - `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod hunting and defence
 - `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
+- `src/progression` quests, player and creature levels, power scaling, badges, unlocks, the Home Den
 - `src/worlds` reef, biomes, Leviathan models, cosmetics, island and landmarks, star, planet, plankton, atom
 - `src/wonders` natural wonders: their facts and light, ground, living parts, and the manager that builds and frees them
 - `src/net` accounts, cloud saves and multiplayer

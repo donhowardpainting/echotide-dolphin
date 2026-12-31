@@ -69,19 +69,19 @@ export class Expedition {
   step(dt: number) {
     const g = this.g, B = g.reef.biomes, sea = g.dir.world === 'ocean'; this.age += dt; if (!g.staging && !this.trophies.biomes.length && sea) { this.silent = true; this.trophies.biome('shallows'); this.silent = false; } this.hunt.step(dt, g.review || g.staging);
     if (sea && B.riding) { const r = B.riding; if (r === 'vent') g.kits.refresh(dt * 3); if (!this.rode[r] && !g.staging) { this.rode[r] = true; if (r === 'vent') g.hud.toast('Riding a thermal vent', 'It lifts you, and brings back strength and abilities'); else g.hud.toast('In the fast current', 'Let it carry you down the canyon'); g.audio.tide(1); g.feel('tide'); } }
-    const a = this.dress(); if (a) a.step(dt, g.me, this.trophies.worn.trail);
+    const a = this.dress(); if (a) a.step(dt, g.me, g.progress.trail);
   }
   /** What is worn follows you from scene to scene. */
   private dress() { const g = this.g, e = g.eras.here; if (!e && g.dir.world !== 'ocean') return null; const s = (e ?? g.reef).scene; let a = this.wear.get(s); if (!a) this.wear.set(s, (a = new Adorn(s))); return a; }
   /** Just before drawing, once every body has been posed. */
-  prepare() { const a = this.dress(), W = this.trophies.worn; for (const o of this.wear.values()) if (o !== a) o.bare(); a?.wear(this.g.me, W.aura, W.crown); }
+  prepare() { const a = this.dress(), W = this.trophies.worn; for (const o of this.wear.values()) if (o !== a) o.bare(); a?.wear(this.g.me, W.aura, W.crown, this.g.progress.skin); }
   /** Once a frame, by the clock on the wall. */
   frame(dt: number) {
-    const g = this.g, w = g.dir.world, sea = w === 'ocean', living = sea || !!g.eras.here; this.crest.frame({ living, here: sea ? g.reef.biomes.here : null, found: this.wild.fresh, boss: this.hunt.model }); g.hud.world.biome(sea ? g.reef.biomes.here : null); g.hud.title(this.trophies.item('title').name); g.hud.fresh(this.fresh); this.settings.device(g.input.pad.device, g.input.pad.name); this.hub.frame({ who: g.nameOf(g.form), where: sea ? g.country.name : ERAS[eraOfWorld(w)].name, score: g.journal.score, pct: this.wild.panel.pct, muted: g.audio.muted, god: world.god, dark: world.abyss }); if (this.open) return;
+    const g = this.g, w = g.dir.world, sea = w === 'ocean', living = sea || !!g.eras.here; this.crest.frame({ living, here: sea ? g.reef.biomes.here : null, found: this.wild.fresh, boss: this.hunt.model }); g.hud.world.biome(sea ? g.reef.biomes.here : null); g.hud.title(this.trophies.item('title').name); g.hud.fresh(this.fresh); this.settings.device(g.input.pad.device, g.input.pad.name); this.hub.frame({ who: g.nameOf(g.form), where: sea ? g.country.name : ERAS[eraOfWorld(w)].name, score: g.journal.score, pct: this.wild.panel.pct, muted: g.audio.muted, god: world.god, dark: world.abyss, ready: g.progress.waiting }); if (this.open) return;
     if (this.calm > 0) this.calm -= dt; else if (this.due.length && !g.hud.speaking) { const { m, opened } = this.due.shift()!, got = opened.map((o) => o.item.name); this.calm = 2.8; this.fresh = this.fresh || got.length > 0; g.hud.toast(`Trophy: ${m.name}`, got.length ? `${got.slice(0, 2).join(' and ')} unlocked${got.length > 2 ? `, and ${got.length - 2} more` : ''}` : m.does); g.audio.fanfare(got.length); g.feel('rank'); }
   }
   /** The lowest line of anything new at the top of the screen, so the reticle can keep below it. */
   get floor() { return this.hunt.model ? (this.g.hud.rail.compact ? 236 : 186) : 0; }
   get pace() { return this.g.dir.world === 'ocean' ? clamp(this.g.reef.biomes.pace, 0, 1) : 0; }
-  get state() { const a = this.dress(); return { ...this.trophies.state, title: this.trophies.item('title').name, open: this.panel.open, crown: a?.crown ?? 'none', motes: a?.motes ?? 0, aura: this.g.me.skin.veil.z, form: FORMS[this.g.form].name }; }
+  get state() { const a = this.dress(); return { ...this.trophies.state, title: this.trophies.item('title').name, open: this.panel.open, crown: a?.crown ?? 'none', motes: a?.motes ?? 0, aura: this.g.me.skin.veil.z % 10, form: FORMS[this.g.form].name }; }
 }

@@ -56,7 +56,7 @@ export class Kits {
     g.audio.kit(f.sound, clamp(Math.log10(g.me.size * 10) / 2.2, 0, 1)); g.feel(f.feel); this.done(i, s, this.apply(f, true)); return true;
   }
   private done(i: number, s: Ability, hits: number, echo = 0) {
-    const g = this.g; this.uses[i]++; this.last = { form: g.form, slot: i, name: s.name, hits }; const chained = this.combo.t > 0 && this.combo.slot !== i; this.chain = chained ? this.chain + 1 : 1; this.best = Math.max(this.best, this.chain); this.combo = { slot: i, t: CHAIN };
+    const g = this.g; this.uses[i]++; this.last = { form: g.form, slot: i, name: s.name, hits }; const chained = this.combo.t > 0 && this.combo.slot !== i; g.progress.note('ability'); this.chain = chained ? this.chain + 1 : 1; this.best = Math.max(this.best, this.chain); this.combo = { slot: i, t: CHAIN };
     if (i) { g.journal.add(12 + 4 * hits); g.hud.toast(s.name, hits && s.fx?.r ? `${hits} ${hits === 1 ? 'animal' : 'animals'} caught in it` : s.does); }
     this.earn((i ? XP.ability : XP.signature) + (i ? Math.min(8, hits) * XP.touched : 0) + (chained ? XP.combo * Math.min(3, this.chain - 1) : 0)); g.quest.landed(i, hits + echo);
   }
@@ -64,7 +64,7 @@ export class Kits {
   /** Bring every ability back sooner. */ refresh(s: number) { for (const i of [1, 2]) { const w = this.wait.get(this.key(i)); if (w) w.left -= s; } this.g.chill(s); }
   /** Know this animal a little better. */
   earn(n: number) {
-    const g = this.g; if (g.staging || !this.living) return; const r = this.mastery.earn(g.form, n); if (!r) return; g.quest.trophies.rank(r); g.hud.toast(`${g.nameOf(g.form)} mastery, rank ${r}`, perkLine(r)); g.audio.rankUp(r); g.feel('rank'); g.me.glow = 1; const F = this.fx, z = g.me.size; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, z * 0.3, z * (0.9 + i * 0.5), 1.1, ['#6CF6FF', '#FFD75E', '#B78CFF'][i], i * 0.14, 0.9);
+    const g = this.g; if (g.staging || !this.living) return; g.progress.earn(n); const r = this.mastery.earn(g.form, n); if (!r) return; g.quest.trophies.rank(r); g.hud.toast(`${g.nameOf(g.form)} mastery, rank ${r}`, perkLine(r)); g.audio.rankUp(r); g.feel('rank'); g.me.glow = 1; const F = this.fx, z = g.me.size; for (let i = 0; i < 3; i++) F.rings.fire(1, g.me.pos, UP, 0, z * 0.3, z * (0.9 + i * 0.5), 1.1, ['#6CF6FF', '#FFD75E', '#B78CFF'][i], i * 0.14, 0.9);
   }
 
   /** Those an ability can touch, nearest first: not your own kind, and nobody already eaten. */
