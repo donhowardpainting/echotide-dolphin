@@ -23,8 +23,8 @@ This takes a few minutes and proves that everything works. The policies it makes
 
 ## Real training on Colab
 
-1. Push this branch to GitHub. The notebook clones it from there.
-2. Open `echotide_creature_ai_colab.ipynb` in Colab and choose an L4, or an A100 with High-RAM.
+1. Merge your training changes into `main` on GitHub. The notebook clones `main`; to train from another branch, change `BRANCH` in cell 3.
+2. Open the current `echotide_creature_ai_colab.ipynb` from `main` in Colab, not an old copy saved in Drive, which may clone an old branch, and choose an L4, or an A100 with High-RAM.
 3. *Runtime > Run all*, and allow access to Drive.
 
 Everything is saved in `MyDrive/ECHOTIDE Training/`: `checkpoints`, `policies`, `benchmarks`.
@@ -33,7 +33,15 @@ Everything is saved in `MyDrive/ECHOTIDE Training/`: `checkpoints`, `policies`, 
 
 ## Put the policies in the game
 
-Copy the three `.onnx` files **and** `manifest.json` from `ECHOTIDE Training/policies` to `public/ai/policies/`. Before committing, check that the manifest says `"trainedOn": "colab-gpu"` and that no policy is a placeholder.
+Copy the three `.onnx` files **and** `manifest.json` from `ECHOTIDE Training/policies` to `public/ai/policies/`. Before committing, check that the manifest lists all three, says `"trainedOn": "colab-gpu"`, and has no placeholder.
+
+If only the export failed, there is no need to train again. Put `<scenario>_latest.pt` and `<scenario>_eval.json` from `checkpoints` in a folder and export on a CPU, which adds the policy to the manifest already there:
+
+```bash
+python training/export_onnx.py --scenario fish_schooling --checkpoint-dir path/to/folder --export-dir public/ai/policies
+```
+
+The exporter rejects wrong shapes, NaN or infinity, and actions more than 1e-6 outside [-1, 1]. That margin is there because ONNX Runtime's Tanh can round to just past 1; the game clamps actions as it reads them.
 
 ## Things to know
 
