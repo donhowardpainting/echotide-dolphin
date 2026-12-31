@@ -150,7 +150,7 @@ test('a seabird flies over the island, climbs on a wingbeat, dives, and hands ov
   await page.setViewportSize(SMALL); await frozen(page, 'bird'); let s = await snap(page); expect(s.airborne).toBe(true); expect(s.breaching).toBe(false); expect(s.formName).toBe('Scarlet Macaw'); const start = s.position; let overLand = 0;
   for (let i = 0; i < 40; i++) { await step(page, 12); s = await snap(page); if (s.groundHeight > 0.5) overLand++; expect(s.position[1], 'never through the ground').toBeGreaterThan(Math.max(0, s.groundHeight)); } expect(overLand).toBeGreaterThan(5); expect(dist(s.position, start)).toBeGreaterThan(20);
   await frozen(page, 'bird'); let y = (await snap(page)).position[1]; await page.keyboard.press('Space'); await step(page, 45, { y: 1 }); s = await snap(page); expect(s.position[1]).toBeGreaterThan(y + 1); y = s.position[1]; await step(page, 120, { y: -1 }); /* the wingbeat of version 8 carries on up for a while */ expect((await snap(page)).position[1]).toBeLessThan(y);
-  await frozen(page, 'bird'); expect((await snap(page)).nearbyTarget).toBe('bird'); await page.keyboard.press('e'); s = await settle(page); expect(s.form).toBe('bird'); expect(s.previousBodyForm).toBe('bird');
+  await frozen(page, 'bird'); /* there are other macaws about, but you are never asked to become what you are */ expect((await snap(page)).nearbyTarget).not.toBe('bird');
   await page.keyboard.press('4'); s = await settle(page); expect(s.form).toBe('dolphin'); expect(s.previousBodyForm).toBe('bird'); const b = s.previousBodyPosition; await step(page, 60); s = await snap(page); expect(dist(s.previousBodyPosition, b)).toBeGreaterThan(2); expect(s.previousBodyPosition[1]).toBeGreaterThan(0);
 });
 

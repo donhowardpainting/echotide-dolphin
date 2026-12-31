@@ -3,7 +3,7 @@
 /** Part ids shared by geometry and shaders. */
 export const BODY = 0, PEC = 1, DORSAL = 2, FLUKE = 3, EYE = 4, LEG = 5, CLAW = 6, DACTYL = 7, STALK = 8, ARM = 9, WEB = 10;
 
-export interface SkinDef { local: string; frag: string; shadow: number; /** Lace wings: blended, but still writes depth. */ clear?: boolean; doubleSide?: boolean }
+export interface SkinDef { local: string; frag: string; shadow: number; /** Lace wings: blended, but still writes depth. */ clear?: boolean; doubleSide?: boolean; /** Uses `aPivA` and `aPivB`. */ pivots?: boolean; /** GLSL functions for the vertex stage. */ vfn?: string }
 
 /**
  * Tools for painting skin. `bumpy` turns a height in metres into a leaning normal and fades out before `feat`, the size of the

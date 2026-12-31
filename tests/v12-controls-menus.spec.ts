@@ -145,10 +145,10 @@ test('a drag that begins on the reticle steers, and only a click there becomes',
 });
 
 /** Each card, and the sheet it leads to. */
-const SHEETS = [['settings', '#settings-modal'], ['log', '#collection-log'], ['trophies', '#trophy-reef'], ['news', '#whats-new'], ['map', '#controller-map'], ['guide', '#field-guide'], ['travel', '.world'], ['lab', '#creature-lab']] as const;
+const SHEETS = [['settings', '#settings-modal'], ['log', '#collection-log'], ['trophies', '#trophy-reef'], ['news', '#whats-new'], ['map', '#controller-map'], ['guide', '#field-guide'], ['travel', '.world'], ['lab', '#creature-lab'], ['animals', '#animal-switcher']] as const;
 
 test('pause hub on the keyboard: Escape opens it, arrows, Tab, Enter and Space work it, and Escape leaves every menu', async ({ page }) => {
-  await page.setViewportSize(LAPTOP); await frozen(page); const hub = page.locator('#pause-hub'); await page.keyboard.press('Escape'); await expect(hub).toBeVisible(); await expect(await ring(page, '#pause-hub')).toHaveAttribute('data-hub', 'resume'); await expect(page.locator('[data-hub-pct]')).toHaveText(/^\d+%$/); await expect(hub.locator('[data-hub]')).toHaveCount(13);
+  await page.setViewportSize(LAPTOP); await frozen(page); const hub = page.locator('#pause-hub'); await page.keyboard.press('Escape'); await expect(hub).toBeVisible(); await expect(await ring(page, '#pause-hub')).toHaveAttribute('data-hub', 'resume'); await expect(page.locator('[data-hub-pct]')).toHaveText(/^\d+%$/); await expect(hub.locator('[data-hub]')).toHaveCount(15);
   for (const [k, at] of [['ArrowRight', 'settings'], ['ArrowDown', 'photo'], ['ArrowLeft', 'trophies'], ['ArrowUp', 'resume'], ['Tab', 'settings'], ['Shift+Tab', 'resume']]) { await page.keyboard.press(k); await expect(await ring(page, '#pause-hub'), k).toHaveAttribute('data-hub', at); }
   const y = (await snap(page)).position; await page.keyboard.press('KeyZ'); expect((await snap(page)).position, 'the sea waits').toEqual(y); await page.keyboard.press('Space'); await expect(hub, 'Space resumes').toBeHidden();
   for (const [card, sheet] of SHEETS) {
@@ -163,7 +163,7 @@ test('pause hub on the keyboard: Escape opens it, arrows, Tab, Enter and Space w
 test('pause hub on a controller: Start opens it, D-pad and A work it, and B leaves every menu', async ({ page }) => {
   await page.setViewportSize(LAPTOP); await frozen(page); await plug(page); const hub = page.locator('#pause-hub'); await press(page, MENU); await expect(hub).toBeVisible(); await expect(await ring(page, '#pause-hub')).toHaveAttribute('data-hub', 'resume');
   for (const [b, at] of [[RIGHT, 'settings'], [DOWN, 'photo'], [LEFT, 'trophies'], [UP, 'resume']] as const) { await press(page, b); await expect(await ring(page, '#pause-hub')).toHaveAttribute('data-hub', at); } await press(page, A); await expect(hub, 'A resumes').toBeHidden(); await press(page, MENU); await press(page, MENU); await expect(hub, 'Start closes it too').toBeHidden();
-  const at: Record<string, [number, number]> = { settings: [0, 1], log: [0, 2], trophies: [1, 0], guide: [1, 2], lab: [2, 0], travel: [2, 1], map: [2, 2], news: [3, 0] };
+  const at: Record<string, [number, number]> = { settings: [0, 1], log: [0, 2], trophies: [1, 0], guide: [1, 2], lab: [2, 0], travel: [2, 1], map: [2, 2], news: [3, 0], animals: [4, 1] };
   for (const [card, sheet] of SHEETS) {
     await press(page, MENU); await expect(hub).toBeVisible(); for (let i = 0; i < at[card][0]; i++) await press(page, DOWN); for (let i = 0; i < at[card][1]; i++) await press(page, RIGHT); await expect(await ring(page, '#pause-hub')).toHaveAttribute('data-hub', card); await press(page, A); await expect(page.locator(sheet), card).toBeVisible();
     const was = (await snap(page)).position; await press(page, B); await expect(page.locator(sheet), `B closes ${card}`).toBeHidden(); await expect(hub).toBeVisible(); await press(page, B); await expect(hub).toBeHidden(); expect((await snap(page)).position, 'closing is not diving').toEqual(was);

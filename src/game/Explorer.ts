@@ -18,6 +18,7 @@ import { Marks, type Field } from '../worlds/Activities';
 import { Collectibles, spot } from '../worlds/Collectibles';
 import { SPARK } from '../worlds/Effects';
 import { afar, REEF_R } from '../worlds/Terrain';
+import { LOCAL } from '../worlds/Reef';
 import type { Game } from './Game';
 
 /** Mastery for a find, a landmark, and each step of a run. */ const XP = { item: 20, place: 30, step: 2 }; /** Seconds a combo waits for its next link. */ const LINK = 11; const UP = new Vector3(0, 1, 0), P = new Vector3();
@@ -132,7 +133,7 @@ export class Explorer {
   /** Be somewhere at once, in a body that can be there. */
   goto(id: string) {
     const c = [...COLLECTIBLES, ...LANDMARKS].find((k) => k.id === id), g = this.g; if (!c) return false; g.settle(); const w = REGIONS[c.region].world, p = P.copy(this.where(c)), sky = c.rest === 'sky' || id === 'caldera-ridge';
-    if (w === 'ocean') { if (g.dir.world !== 'ocean') g.jump('ocean', g.body.form); const b = g.body, f = sky ? (b.flyer && !isInsect(b.form) ? b.form : 'bird') : b.flyer || b.form === 'crab' ? 'dolphin' : b.form; if (f !== b.form) g.possess(g.reef.find(f, b.pos, b)); g.settle(); g.body.place(p.x, p.y, p.z, g.body.yaw); g.snapCam(); g.reef.biomes.arrive(g.body.pos); }
+    if (w === 'ocean') { if (g.dir.world !== 'ocean') g.jump('ocean', g.body.form); const b = g.body, f = sky ? (b.flyer && !isInsect(b.form) ? b.form : 'bird') : b.flyer || b.afoot || LOCAL.has(b.form) ? 'dolphin' : b.form; if (f !== b.form) g.possess(g.reef.find(f, b.pos, b)); g.settle(); g.body.place(p.x, p.y, p.z, g.body.yaw); g.snapCam(); g.reef.biomes.arrive(g.body.pos); }
     else { const b = g.dir.world === w ? g.eras.world(w).body : null, gait = sky ? 'air' : c.rest === 'water' ? 'swim' : null, f = (b && b.form && (!gait || b.m.gait === gait) && (gait === 'swim' || b.m.gait !== 'swim') ? b.form : w === 'savanna' ? 'lion' : gait === 'air' ? 'pteranodon' : gait === 'swim' ? 'mosasaurus' : 'velociraptor') as EraForm | 'custom'; g.arrive(w, f); const e = g.eras.world(w); e.body.place(p.x, p.y, p.z, e.body.yaw, e); e.snap(); }
     g.target = g.findTarget(); g.dirty = 3; return true;
   }

@@ -9,7 +9,7 @@ export const AI_STATES: readonly AIState[] = ['cruising', 'foraging', 'schooling
 /** What each animal does when nothing has caught its attention. */
 const REST: Record<OceanForm, AIState> = {
   whale: 'cruising', dolphin: 'cruising', orca: 'cruising', shark: 'cruising', manta: 'foraging', turtle: 'foraging', fish: 'schooling', crab: 'foraging',
-  bird: 'cruising', butterfly: 'foraging', dragonfly: 'foraging', octopus: 'foraging', squid: 'schooling', 'giant-squid': 'cruising', custom: 'cruising',
+  bird: 'cruising', butterfly: 'foraging', dragonfly: 'foraging', octopus: 'foraging', squid: 'schooling', 'giant-squid': 'cruising', urchin: 'foraging', 'sea-lion': 'cruising', sardine: 'schooling', chicken: 'foraging', human: 'cruising', jellyfish: 'cruising', frog: 'foraging', custom: 'cruising',
 };
 
 /**

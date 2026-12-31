@@ -12,13 +12,15 @@ import { Dash, DASHES } from './Dash';
 import { FEEL, type Moment, type Verb } from './Feel';
 import { flyBird, flyerInstinct, flyInsect, flyTo } from './Flight';
 import { Mind } from './Mind';
-import { makeSkin, type Skin } from './models';
+import { dress, makeSkin, type ModelId, type Skin } from './models';
+import { amphibious, breathe, chase, drift, GAIT, hang, lift, mindful, outing, paddle, poseLimbs, potter, walk, type Gait } from '../animals/Locomotion';
+import type { StageDef } from '../animals/LifeStages';
 import { SCALE_TABLE, type ScaleId } from './ScaleTable';
 import { creep, grips, octopusInstinct } from './Octopus';
 import { Tricks, type TrickId } from './Tricks';
 
 /** `leap` is the launch speed of a full breach (0 = never leaves the water); `flip` is seconds per trick. */
-interface Motion { size: number; cruise: number; boost: number; accel: number; turn: number; pitch: number; bank: number; beat: number; amp: number; radius: number; leap: number; flip: number; clear: number; /** Heavier bodies answer later. */ mass: number }
+export interface Motion { size: number; cruise: number; boost: number; accel: number; turn: number; pitch: number; bank: number; beat: number; amp: number; radius: number; leap: number; flip: number; clear: number; /** Heavier bodies answer later. */ mass: number }
 export const MOTION: Record<OceanForm, Motion> = {
   whale:     { size: 15,   cruise: 3.6, boost: 9.5,  accel: 0.8, turn: 0.46, pitch: 0.5,  bank: 0.45, beat: 0.62, amp: 0.085, radius: 2.0,  leap: 9.2, flip: 1.55, clear: 3.6, mass: 1 },
   orca:      { size: 6.5,  cruise: 4.6, boost: 13,   accel: 1.7, turn: 1.05, pitch: 1.1,  bank: 0.8,  beat: 0.78, amp: 0.092, radius: 0.95, leap: 10.6, flip: 0.98, clear: 1.5, mass: 0.35 },
@@ -34,6 +36,13 @@ export const MOTION: Record<OceanForm, Motion> = {
   octopus:   { size: 1.2,  cruise: 2.3, boost: 6.2,  accel: 3.4, turn: 1.9,  pitch: 1.6,  bank: 0.5,  beat: 1.3,  amp: 0,     radius: 0.2,  leap: 0,   flip: 1,    clear: 0.2, mass: 0 },
   squid:     { size: 1.6,  cruise: 4.4, boost: 11.5, accel: 3.2, turn: 2.0,  pitch: 1.7,  bank: 0.75, beat: 1.25, amp: 0,     radius: 0.22, leap: 0,   flip: 1,    clear: 0.6, mass: 0 },
   'giant-squid': { size: 12, cruise: 4.8, boost: 13.5, accel: 1.8, turn: 1.0, pitch: 0.95, bank: 0.6, beat: 0.72, amp: 0,     radius: 1.1,  leap: 0,   flip: 1,    clear: 2.4, mass: 0.35 },
+  urchin:    { size: 0.10, cruise: 0.15, boost: 0.34, accel: 3,  turn: 1.6,  pitch: 0,    bank: 0,    beat: 4,    amp: 0,     radius: 0.045, leap: 0,  flip: 1,    clear: 0.05, mass: 0 },
+  'sea-lion': { size: 2.2, cruise: 4.2, boost: 11.5, accel: 3.4, turn: 2.3,  pitch: 2.1,  bank: 1.2,  beat: 0.9,  amp: 0.06,  radius: 0.30, leap: 8.6, flip: 0.7,  clear: 0.42, mass: 0 },
+  sardine:   { size: 0.20, cruise: 1.9, boost: 6.4,  accel: 7,   turn: 3.4,  pitch: 2.4,  bank: 0.4,  beat: 8,    amp: 0.11,  radius: 0.045, leap: 0,  flip: 1,    clear: 0.14, mass: 0 },
+  chicken:   { size: 0.40, cruise: 0.9, boost: 2.9,  accel: 9,   turn: 5,    pitch: 0,    bank: 0,    beat: 9,    amp: 0,     radius: 0.13, leap: 0,   flip: 1,    clear: 0, mass: 0 },
+  human:     { size: 1.75, cruise: 1.6, boost: 3.8,  accel: 2,   turn: 1.7,  pitch: 1.6,  bank: 0.6,  beat: 1.25, amp: 0.05,  radius: 0.22, leap: 0,   flip: 1,    clear: 0.36, mass: 0 },
+  jellyfish: { size: 0.35, cruise: 0.5, boost: 1.3,  accel: 1.2, turn: 1.2,  pitch: 1.1,  bank: 0.3,  beat: 1.1,  amp: 0,     radius: 0.14, leap: 0,   flip: 1,    clear: 0.3, mass: 0 },
+  frog:      { size: 0.10, cruise: 0.8, boost: 2.2,  accel: 6,   turn: 4,    pitch: 2.4,  bank: 0.4,  beat: 2.2,  amp: 0,     radius: 0.035, leap: 0,  flip: 1,    clear: 0.06, mass: 0 },
   /* rewritten by the Creature Lab: see custom.ts */
   custom:    { size: 2.5,  cruise: 4,   boost: 11,   accel: 2.8, turn: 1.7,  pitch: 1.4,  bank: 0.9,  beat: 1,    amp: 0.1,   radius: 0.4,  leap: 0,   flip: 0.8,  clear: 0.75, mass: 0 },
 };
@@ -52,8 +61,17 @@ export const RIGS: Record<OceanForm, Rig> = {
   octopus:   { back: 2.5, up: 0.62, tilt: -0.10, fov: 62, follow: 3.4, near: 0.05, cine: 0.6 },
   squid:     { back: 2.7, up: 0.7, tilt: -0.10, fov: 62, follow: 3.4, near: 0.06, cine: 0.7 },
   'giant-squid': { back: 13.5, up: 3.3, tilt: -0.12, fov: 62, follow: 2.3, near: 0.25, cine: 0.75 },
+  urchin:    { back: 0.46, up: 0.15, tilt: 0.02, fov: 60, follow: 4.4, near: 0.02, cine: 0 },
+  'sea-lion': { back: 3.7, up: 1.0, tilt: -0.08, fov: 62, follow: 3.6, near: 0.06, cine: 0.62 },
+  sardine:   { back: 0.66, up: 0.14, tilt: -0.05, fov: 64, follow: 4.8, near: 0.02, cine: 0.7 },
+  chicken:   { back: 1.25, up: 0.36, tilt: -0.02, fov: 60, follow: 4.6, near: 0.03, cine: 0 },
+  human:     { back: 3.2, up: 0.85, tilt: -0.10, fov: 62, follow: 3.2, near: 0.06, cine: 0.62 },
+  jellyfish: { back: 1.15, up: 0.26, tilt: -0.05, fov: 60, follow: 2.8, near: 0.03, cine: 0.6 },
+  frog:      { back: 0.46, up: 0.22, tilt: -0.16, fov: 60, follow: 4.8, near: 0.015, cine: 0 },
   custom:    { back: 4.6, up: 1.25, tilt: -0.10, fov: 62, follow: 3, near: 0.06, cine: 0.62 },
 };
+/** Those who came with the More Animals update. They keep to their own dice, so that the older residents of a seed are where they always were. */
+export const NEWCOMERS: Partial<Record<OceanForm, true>> = { urchin: true, 'sea-lion': true, sardine: true, chicken: true, human: true, jellyfish: true, frog: true };
 /** The length each animal was sculpted at. A crab's is its reach, claws and all, round a shell that is already true to life. */
 const SCULPTED = Object.fromEntries(Object.entries(MOTION).map(([f, m]) => [f, m.size])) as Record<OceanForm, number>;
 /** Everybody at their real size: the body, what it bumps into, the water it needs under it, and how far back it is filmed from. */
@@ -63,7 +81,7 @@ for (const f of Object.keys(MOTION) as OceanForm[]) {
 /** From sculpted to true size. The Lab writes its own size and sculpts to match. */
 export const unitOf = (f: OceanForm) => (f === 'custom' ? 1 : MOTION[f].size / SCULPTED[f]);
 /** The camera distance follows the body: a calf is filmed closer than its mother. */
-export const rigOf = (c: Creature): Rig => { const r = RIGS[c.form], k = c.scale; return k === 1 ? r : { ...r, back: r.back * k, up: r.up * k }; };
+export const rigOf = (c: Creature): Rig => { const r = c.stage?.body?.rig ?? RIGS[c.form], k = c.scale; return k === 1 ? r : { ...r, back: r.back * k, up: r.up * k }; };
 
 /** What a body needs to know about the world around it. */
 export interface Env {
@@ -76,7 +94,7 @@ export interface Env {
 export interface Wish { yaw: number; pitch: number; go: number }
 
 const F = new Vector3(), D = new Vector3(), G1 = new Vector3(), G2 = new Vector3(), QU = new Quaternion(), UP = new Vector3(0, 1, 0), QY = new Quaternion(), QX = new Quaternion(), XX = new Vector3(1, 0, 0), ZZ = new Vector3(0, 0, 1);
-const LEAPERS: readonly OceanForm[] = ['dolphin', 'orca'];
+const LEAPERS: readonly OceanForm[] = ['dolphin', 'orca', 'sea-lion'];
 /** Share of cruising speed kept while the stick is at rest: fish keep gliding, soft bodies hang in the water. */
 const HUB = { x: 0, z: 0 }, GLIDE = 0.62, HANG = 0.12;
 
@@ -88,56 +106,71 @@ export class Creature {
   /** Player-triggered burst; `dash` above is the push some abilities give. */ readonly burst: Dash; /** Octopus: arms on the ground, 0..1 blend into that pose, and seconds since letting go. */ gripping = false; stance = 0; loose = 9; /** Mantle squeeze, 0..1. */ pulse = 0; /** Seconds of ink still leaving the siphon. */ inking = 0; readonly soft: boolean; private crabYaw = 0;
   glow = 0; act = 0; snapK = 0; player = false; yours = false; active = true;
   anchor = new Vector3(); orbit = 6; depth = -5; follow: Creature | null = null; /** Formation: swim at `slot` (right, up, behind) of `pod`. */ pod: Creature | null = null; readonly slot = new Vector3(); private pace = 1; leapT = 6;
-  private whim = 0; private wx = 0; private wy = 0; private vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
+  private whim = 0; private wx = 0; private wy = 0; /** Falling or jumping, m/s. */ vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
   // How this body is being itself at the moment; see Feel.ts.
   /** Seconds of long glide left after a sprint, and 0..1 of how still the tail is. */ coast = 0; still = 0; /** 0..1 riding a wave face or a bow wave. */ ride = 0; /** Leaps in a row, and seconds since the last came down. */ porps = 0; private dryT = 99;
-  /** Octopus: 0..1 matched to the ground it sits on, and how long it has kept still. */ hush = 0; private quiet = 0;
+  /** Octopus: 0..1 matched to the ground it sits on, and how long it has kept still. */ hush = 0; /** Wearing colours the player chose: keeping still no longer hides it, only wearing the right ones does. */ dressed = false; private quiet = 0;
   /** Crab: 0..1 under the sand; asked to dig in; seconds an ability keeps it there; seconds of springing out. */ buried = 0; digging = false; digT = 0; popT = 0; private dug = false; private spent = false;
   /** Turtle: seconds of fresh breath, of the breath being taken, and until the next is worth taking. */ fresh = 0; sip = 0; private lungs = 0;
   /** Wings: 0..1 carried by warm air, 0..1 folded into a stoop, seconds of the pull-up out of one, and which have been told. */ soar = 0; stoop = 0; pull = 0; soared = false; stooped = false;
-  readonly skin: Skin; readonly m: Motion; readonly flyer: boolean;
+  /** How it gets about, and for those with two ways, which one it is using: up on land, or off the bottom on its paddles. */ gait: Gait; ashore = false; paddling = false; /** Seconds off the ground, until the next jump, of holding still, of standing idle, of wings beating on the way down. */ aloft = 0; rest = 0; held = 0; idle = 0; flutter = 0;
+  /** Seconds of spines up, of barking, of an unbroken glide, and of a slowed heart. */ guard = 0; bark = 0; glideT = 0; calm = 0; /** A diver's one breath, 0..1; whether they are under, and whether they are on their way up for the next. */ o2 = 1; under = false; rising = false;
+  /** The age it is, if it did not start out grown up, and how far along that age it has come, 0..1. */ stage: StageDef | null = null; growth = 0; /** Octopus: how well its skin matches what it is on, 0..1, when it has been told what to wear. */ match = 0;
+  readonly skin: Skin; m: Motion; flyer: boolean;
 
   /** Attention: what this animal is doing about its neighbours. */ readonly mind: Mind; /** Family: the whole pod shares an id; the calf is its smallest body. */ podId: string | null = null; isCalf = false;
   /** A blow still being absorbed, m/s, and seconds of being too shaken to steer. */ readonly jolt = new Vector3(); stun = 0; /** Jaw or arms, 0 closed..1 snapped open, and seconds left in which a bite can land. */ bite = 0; biting = 0;
   /** Stamina, 0..1. */ vigor = 1; /** Eaten: seconds until another of its kind turns up in its place. */ away = 0;
 
   constructor(readonly form: OceanForm, readonly id: number, rnd: Rng) {
-    this.mind = new Mind(form); this.unit = unitOf(form);
-    this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.soft = isCephalopod(form); this.burst = new Dash(DASHES[form]); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3;
+    this.mind = new Mind(form); this.unit = unitOf(form); this.gait = GAIT[form] ?? 'swim';
+    this.skin = makeSkin(form); this.m = MOTION[form]; this.flyer = isFlyer(form); this.soft = isCephalopod(form); this.burst = new Dash(DASHES[form]); this.tricks = new Tricks(this.m.flip); this.phase = rnd() * TAU; this.whim = rnd() * 3; this.young = form in NEWCOMERS;
   }
+  /** Be this old. Null is simply grown up. The mesh, the name and whoever is inside stay the same. */
+  age(s: StageDef | null) {
+    const b = s?.body, f = this.form; this.stage = s; this.growth = 0; this.m = b ? b.m : MOTION[f]; this.unit = b ? b.m.size / b.sculpted : unitOf(f); this.gait = b?.gait ?? GAIT[f] ?? 'swim'; this.flyer = b ? false : isFlyer(f); this.ashore = this.paddling = false; this.grounded = false; this.vy = 0; this.perch = null; this.sit = this.flutter = this.held = 0; this.roll = this.pitch = 0; this.gripping = false; this.skin.dir.set(0, 0, 0, 0); if (f !== 'custom') dress(this.skin, (b?.model ?? f) as ModelId); this.settle();
+  }
+  /** Feet, or claws, on the ground, whoever they belong to. */
+  get afoot() { return this.gait === 'crab' ? !this.paddling : this.gait === 'foot' || this.gait === 'cocoon' || this.ashore; }
+  /** Lift a crab off the bottom. */ rise(e: Env | null = null) { return lift(this, e); }
   get size() { return this.m.size * this.scale; }
-  /** Size as born, times whatever carbon has done to it since. */ get scale() { return this.born * this.grown; } set scale(v: number) { this.born = v; } private born = 1; grown = 1; /** What the mesh is drawn at to be that size. */ private readonly unit: number; /** A turn of the body that is only seen, radians: a tail brought round to strike. */ whirl = 0;
+  /** Size as born, times whatever carbon has done to it since. */ get scale() { return this.born * this.grown; } set scale(v: number) { this.born = v; } private born = 1; grown = 1; /** What the mesh is drawn at to be that size. */ private unit: number; /** From sculpted metres to the size it is drawn at. */ get unitScale() { return this.scale * this.unit; } private readonly young: boolean; /** A turn of the body that is only seen, radians: a tail brought round to strike. */ whirl = 0;
   forward(o = F) { const c = Math.cos(this.pitch); return o.set(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
   place(x: number, y: number, z: number, yaw: number) {
     this.pos.set(x, y, z); this.yaw = yaw; this.pitch = this.roll = this.turnV = this.pitV = 0; this.air = false; this.barrel = this.dash = this.breachT = this.wet = this.sit = this.tuck = 0; this.pace = 1; this.perch = null; this.tricks.clear(); this.burst.clear(); this.crabYaw = yaw; this.gripping = false; this.stance = 0; this.jolt.set(0, 0, 0); this.stun = this.bite = this.biting = 0; this.loose = 9; this.normal.set(0, 1, 0);
-    this.speed = this.form === 'crab' || this.form === 'octopus' ? 0 : this.m.cruise; this.forward(this.vel).multiplyScalar(this.speed); this.gy.set(y); this.vy = 0; this.grounded = true; this.settle(); return this;
+    this.ashore = this.paddling = false; this.aloft = this.rest = this.held = this.flutter = this.guard = this.bark = this.glideT = this.calm = 0; this.o2 = 1; this.under = this.rising = false; this.speed = this.gait === 'crab' || this.gait === 'foot' || this.gait === 'cocoon' || this.form === 'octopus' ? 0 : this.m.cruise; this.forward(this.vel).multiplyScalar(this.speed); this.gy.set(y); this.vy = 0; this.grounded = true; this.settle(); return this;
   }
 
   /** Forget every mood of movement: a fresh start, or somebody else's body now. */
   settle() { this.coast = this.still = this.ride = this.porps = this.hush = this.quiet = this.buried = this.digT = this.popT = this.fresh = this.sip = this.lungs = this.soar = this.stoop = this.pull = 0; this.dryT = 99; this.digging = this.dug = this.spent = this.soared = this.stooped = false; }
   /** Nothing that hunts by eye can pick it out. */
-  get stealth() { return this.hush > 0.7 || this.buried > 0.7; }
+  get stealth() { return (this.hush > 0.7 && !this.dressed) || this.buried > 0.7 || this.match > 0.62; }
   get burrowed() { return this.buried > 0.7; } get soaring() { return this.soar > 0.5; } get diving() { return this.stoop > 0.5; }
   /** The top speed this body could be holding right now. */
   get reach() { return this.burst.active ? Math.max(this.burst.def.burst, this.m.boost) : this.m.boost; }
   get verb(): Verb {
     const f = this.form, fast = this.speed > this.m.cruise * 1.35; if (this.air) return LEAPERS.includes(f) && !this.tricks.log.length ? 'porpoise' : 'breach'; if (this.flyer) return this.sit > 0 ? 'perch' : this.pull > 0 ? 'pull-up' : this.diving ? 'dive-bomb' : this.soaring ? 'soar' : this.beat > 0.35 ? 'flap' : 'fly';
-    if (f === 'crab') return this.buried > 0.35 ? 'burrow' : this.popT > 0 ? 'ambush' : !this.grounded ? 'hop' : this.speed > 0.05 ? 'scuttle' : 'rest'; if (this.hush > 0.7) return 'camouflage'; if (this.gripping) return this.speed > 0.05 ? 'crawl' : 'rest';
+    if (this.gait === 'cocoon') return 'cocoon'; if (this.paddling) return this.burst.active ? 'burst' : 'crab-swim'; if (this.gait === 'foot' || this.ashore) return this.flutter > 0 ? 'flutter' : !this.grounded ? 'hop' : this.speed > 0.02 ? (f === 'urchin' || f === 'butterfly' ? 'creep' : this.boostK > 0.5 ? 'run' : 'walk') : f === 'sea-lion' ? 'haul-out' : 'rest'; if (this.gait === 'drift') return this.burst.active ? 'burst' : 'drift';
+    if (f === 'crab') return this.buried > 0.35 ? 'burrow' : this.popT > 0 ? 'ambush' : !this.grounded ? 'hop' : this.speed > 0.05 ? 'scuttle' : 'rest'; if (this.hush > 0.7 && (!this.dressed || this.match > 0.62)) return 'camouflage'; if (this.gripping) return this.speed > 0.05 ? 'crawl' : 'rest';
     if (this.burst.active) return this.soft ? 'jet' : 'burst'; if (this.sip > 0) return 'fresh-breath'; if (this.ride > 0.35) return 'wake-surf'; if (this.coast > 0 && this.still > 0.4) return 'glide'; return this.soft && fast ? 'jet' : f === 'turtle' ? 'paddle' : 'swim';
   }
 
   step(dt: number, ctl: Ctl | null, e: Env) {
     const c = !ctl ? this.instinct(dt, e) : this.stun > 0 ? { ...ctl, x: ctl.x * 0.2, y: ctl.y * 0.2, boost: false } : ctl; if (ctl) { this.pace = 1; this.sit = 0; this.perch = null; }
     this.act = damp(this.act, 0, 2.2, dt); this.snapK = damp(this.snapK, 0, 9, dt); this.dash = damp(this.dash, 0, 1.7, dt); this.bite = damp(this.bite, 0, 5, dt); this.glow = Math.max(0, this.glow - dt / 28);
-    if (this.burst.step(dt, !this.air)) { if (this.form === 'crab') this.hop(0.5); if (this.flyer) this.dash = Math.max(this.dash, 1); e.dashed(this); }
+    if (this.burst.step(dt, !this.air)) { if (this.gait === 'crab' && !this.paddling) this.hop(0.5); if (this.flyer) this.dash = Math.max(this.dash, 1); e.dashed(this); }
     if (this.flyer && this.burst.active) this.speed = damp(this.speed, this.burst.def.burst, 9, dt);
-    if (this.form === 'crab') { if (ctl) this.scurry(dt, c, e); else this.crawl(dt, c, e); } else if (this.flyer && !isInsect(this.form)) flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else this.swim(dt, c, e, !!ctl);
+    switch (this.gait) {
+      case 'crab': if (ctl && !this.paddling && (c.lift ?? 0) > 0.3) this.rise(e); if (this.paddling && ctl) { this.buried = damp(this.buried, 0, 16, dt); paddle(this, dt, c, e); } else if (ctl) this.scurry(dt, c, e); else if (!outing(this, dt, e)) this.crawl(dt, c, e); break;
+      case 'foot': walk(this, dt, c, e, !!ctl); break; case 'both': amphibious(this, dt, c, e, !!ctl); break; case 'drift': drift(this, dt, c, e, !!ctl); break; case 'cocoon': hang(this, dt, e); break;
+      default: if (this.flyer && !isInsect(this.form)) flyBird(this, dt, c, e); else if (this.flyer) flyInsect(this, dt, c, e); else if (ctl && this.form === 'human') { this.swim(dt, mindful(this, c, e), e, true); breathe(this, dt, e); } else this.swim(dt, c, e, !!ctl);
+    }
     this.moods(dt, e); this.home(dt); if (this.jolt.lengthSq() > 1e-3) { this.pos.addScaledVector(this.jolt, dt); this.jolt.multiplyScalar(Math.exp(-3.6 * dt)); }
     this.pose(dt);
   }
   /** Timers, and the one thing an octopus does by doing nothing. */
   private moods(dt: number, e: Env) {
-    this.fresh = Math.max(0, this.fresh - dt); this.lungs = Math.max(0, this.lungs - dt); this.dryT += this.air ? 0 : dt; if (!this.player && this.buried > 0) this.buried = damp(this.buried, 0, 9, dt); if (this.form !== 'octopus') return;
+    this.guard = Math.max(0, this.guard - dt); this.bark = Math.max(0, this.bark - dt); this.fresh = Math.max(0, this.fresh - dt); this.lungs = Math.max(0, this.lungs - dt); this.dryT += this.air ? 0 : dt; if (!this.player && this.buried > 0) this.buried = damp(this.buried, 0, 9, dt); if (this.form !== 'octopus') return;
     const p = this.pos, near = this.player && this.speed < 0.3 && !this.burst.active && this.inking <= 0 && this.bite < 0.1 && this.stun <= 0 && (this.gripping || p.y - e.ground(p.x, p.z) < 0.9 || !!e.flora.near(p.x, p.z)); this.quiet = near ? this.quiet + dt : 0;
     const was = this.hush; this.hush = damp(this.hush, this.quiet > 1.2 ? 1 : 0, this.quiet > 1.2 ? 2.2 : 8, dt); if (was <= 0.5 && this.hush > 0.5) e.moment(this, 'vanish', 1);
   }
@@ -166,7 +199,7 @@ export class Creature {
     return { yaw: this.yaw - c.x * bend, pitch: clamp(c.y * 1.08 + lift * 1.15, -STEEP, STEEP), go: Math.max(c.boost ? 1 : this.soft ? 0 : 0.5, Math.min(1, Math.hypot(c.x * 0.8, c.y)), Math.abs(lift)) };
   }
   /** Which way the player means, in the frame of the picture they are looking at. */
-  private wish(c: Ctl, e: Env): Wish {
+  wish(c: Ctl, e: Env): Wish {
     if (c.direct) return this.direct(c); const V = e.view, m = Math.min(1, Math.hypot(c.x, c.y)), lift = c.lift ?? 0; let yaw = this.yaw, pitch = lift * 0.8, go = Math.max(m, Math.abs(lift) * 0.7);
     if (m > 0.06) { yaw = V.yaw - Math.atan2(c.x, c.y); pitch += V.pitch * (c.y / Math.hypot(c.x, c.y)); }
     if (c.boost && !go) go = 1; return { yaw, pitch: clamp(pitch, -1.2, 1.2), go };
@@ -180,7 +213,7 @@ export class Creature {
   get course() { return Math.hypot(this.vel.x, this.vel.z) > 0.05 ? Math.atan2(-this.vel.x, -this.vel.z) : this.yaw; }
 
   // ------------------------------------------------------------ swimming
-  private swim(dt: number, c: Ctl, e: Env, mine: boolean) {
+  swim(dt: number, c: Ctl, e: Env, mine: boolean) {
     const m = this.m, p = this.pos, surf = e.surf(p.x, p.z), k = this.scale; let y = c.y, boost = boostOf(c);
     if (this.breachT > 0) { this.breachT -= dt; if (!this.air) { boost = 1; y = this.pitch < 0.98 ? 1 : 0; } }
     this.boostK = damp(this.boostK, boost, 4, dt); this.tricks.step(dt, this.air, mine ? c : null);
@@ -252,12 +285,12 @@ export class Creature {
     if (p.y < surf - m.radius * this.scale * 0.3 && v.y < 0) { this.air = false; e.splash(this, v.length(), false); if (this.airT > 0.35) e.landed(this, this.tricks.log, this.peak); this.speed = Math.min(this.speed, m.boost * 1.05); if (this.player && this.airT > 0.3) { this.porps = this.dryT < 4 ? Math.min(5, this.porps + 1) : 1; this.dryT = 0; this.dash = Math.max(this.dash, FEEL[this.form].surge * (1 + 0.15 * (this.porps - 1))); e.moment(this, 'splashdown', this.peak); } }
   }
   /** Swimmers slide along the shallows instead of beaching. */
-  private shore(dt: number, e: Env) {
+  shore(dt: number, e: Env) {
     const p = this.pos, lim = -(this.m.clear + this.m.radius * 0.9) * this.scale, over = e.ter.height(p.x, p.z) - lim; if (over <= 0) return;
     const up = e.ter.slope(p.x, p.z, G1, 3), l = up.length(); if (l < 0.02) return; up.multiplyScalar(1 / l); p.addScaledVector(up, -Math.min(over / l, 7 * dt + over * dt * 6)); const vn = this.vel.dot(up); if (vn > 0) this.vel.addScaledVector(up, -vn);
     this.yaw += clamp(wrapPi(Math.atan2(up.x, up.z) - this.yaw), -1, 1) * Math.min(1, over) * 1.5 * dt;
   }
-  private collide(dt: number, e: Env) {
+  collide(dt: number, e: Env) {
     const p = this.pos, m = this.m, k = this.scale, clear = m.clear * k, nose = this.forward(G2).multiplyScalar(this.size * 0.34), need = Math.max(e.ter.height(p.x + nose.x, p.z + nose.z), e.ter.height(p.x, p.z)) + clear - p.y;
     this.wall = need > 0 ? need : 0; if (need > 0) { p.y += need * Math.min(1, dt * 7); if (this.player) { if (this.pitch < 0.06) this.pitch = damp(this.pitch, 0.06, 6, dt); } else if (this.pitch < 0.35) this.pitch = damp(this.pitch, 0.4, 3.5, dt); if (this.vel.y < 0) this.vel.y *= Math.exp(-8 * dt); }
     const push = (x: number, y: number, z: number, r: number) => { G1.set(p.x - x, p.y - y, p.z - z); const R = r + m.radius * k, l = G1.length(); if (l < R && l > 1e-3) { G1.multiplyScalar(1 / l); p.addScaledVector(G1, (R - l) * Math.min(1, dt * 14)); const vn = this.vel.dot(G1); if (vn < 0) this.vel.addScaledVector(G1, -vn); } };
@@ -294,7 +327,7 @@ export class Creature {
     const m = this.m, p = this.pos, v = this.vel, s = Math.sin(this.yaw), k = Math.cos(this.yaw), ease = this.player ? this.brink(e) * dt : dt, nx = p.x + v.x * ease, nz = p.z + v.z * ease, g0 = Math.max(e.ground(p.x, p.z), p.y), rise = 0.10 + Math.hypot(v.x, v.z) * dt * 3.5;
     const open = (x: number, z: number) => e.ground(x, z) - g0 <= rise && Math.hypot(x - REEF_C.x, z - REEF_C.z) < REEF_R && e.ter.height(x, z) > -24;
     if (open(nx, nz)) { p.x = nx; p.z = nz; } else if (open(nx, p.z)) { p.x = nx; v.z *= 0.5; } else if (open(p.x, nz)) { p.z = nz; v.x *= 0.5; } else { v.x *= 0.5; v.z *= 0.5; }
-    this.speed = Math.hypot(this.vel.x, this.vel.z); const h = 0.034, gy = e.ground(p.x, p.z) + h;
+    this.speed = Math.hypot(this.vel.x, this.vel.z); const h = 0.034 * this.unitScale, gy = e.ground(p.x, p.z) + h;
     if (this.grounded) { p.y = gy > p.y ? damp(p.y, gy, 22, dt) : p.y - gy > 0.12 ? p.y : damp(p.y, gy, 22, dt); if (p.y - gy > 0.12) { this.grounded = false; this.vy = 0; } } else { this.vy -= (p.y > 0 ? 6 : 2.6) * dt; p.y += this.vy * dt; if (p.y <= gy) { p.y = gy; this.grounded = true; e.splash(this, 0.5, false); } }
     const q = 0.05; G1.set(e.ground(p.x - q, p.z) - e.ground(p.x + q, p.z), q * 2, e.ground(p.x, p.z - q) - e.ground(p.x, p.z + q)).normalize(); this.normal.lerp(this.grounded ? G1 : UP, 1 - Math.exp(-9 * dt)).normalize();
     this.phase += dt * m.beat * Math.min(1.4, this.speed * 1.35); const inv = 1 / Math.max(this.speed, 0.05), lx = (this.vel.x * k - this.vel.z * s) * inv, lz = (-this.vel.x * s - this.vel.z * k) * inv; this.skin.dir.x = damp(this.skin.dir.x, lx, 10, dt); this.skin.dir.y = damp(this.skin.dir.y, lz, 10, dt);
@@ -311,7 +344,7 @@ export class Creature {
   private instinct(dt: number, e: Env): Ctl {
     const a = this.ai, p = this.pos; if (this.mind.urge && !this.air) return this.pursue(dt, a, e); if (this.flyer) return flyerInstinct(this, dt, e, a);
     this.whim -= dt; if (this.whim < 0) { this.whim = 1.5 + e.rnd() * 3.5; this.wx = (e.rnd() - 0.5) * 0.5; this.wy = (e.rnd() - 0.5) * 0.24; }
-    if (this.form === 'crab') { this.follow = null; return this.scuttle(a, e.t); }
+    if (this.gait === 'crab') { this.follow = null; return this.scuttle(a, e.t); } if (this.gait === 'foot' || this.ashore) { this.follow = null; return potter(this, e, a); }
     if (this.form === 'octopus') { this.follow = null; return octopusInstinct(this, e, a); }
     if (this.pod && this.pod.active && this.pod !== this && !this.air && this.leapT > 0) return this.formation(dt, a, e);
     this.pace = 1;
@@ -328,7 +361,7 @@ export class Creature {
   private pursue(dt: number, a: Ctl, e: Env): Ctl {
     const U = this.mind, p = this.pos, g = U.goal, flat = Math.hypot(g.x - p.x, g.z - p.z); a.boost = U.boost && this.stun <= 0; a.lift = 0; this.sit = 0;
     if (this.flyer) return flyTo(this, a, g, 2.4);
-    if (this.form === 'crab') { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), d = Math.max(flat, 0.01), vx = (g.x - p.x) / d, vz = (g.z - p.z) / d; a.x = vx * k - vz * s; a.y = -vx * s - vz * k; return a; }
+    if (this.gait === 'foot' || this.ashore) return chase(this, a); if (this.gait === 'crab') { const s = Math.sin(this.yaw), k = Math.cos(this.yaw), d = Math.max(flat, 0.01), vx = (g.x - p.x) / d, vz = (g.z - p.z) / d; a.x = vx * k - vz * s; a.y = -vx * s - vz * k; return a; }
     const off = wrapPi(Math.atan2(p.x - g.x, p.z - g.z) - this.yaw); this.pace = damp(this.pace, U.pace, 4, dt); if (Math.abs(off) > 1.5 && flat < this.size * 3) a.boost = false; // swing wide rather than circling the goal
     a.x = clamp(off * -2.4, -1, 1); a.y = this.form === 'octopus' ? clamp((g.y - p.y) * 0.5, -1, 1) : clamp((clamp(Math.atan2(g.y - p.y, flat + this.size * 0.3), -0.85, 0.7) - this.pitch) * 2.6, -1, 1); return this.avoidShore(a, e);
   }
@@ -352,15 +385,15 @@ export class Creature {
   // ------------------------------------------------------------ pose
   pose(dt: number) {
     const o = this.skin.mesh, s = this.skin; o.position.copy(this.pos);
-    if (this.form === 'crab') { QU.setFromUnitVectors(UP, this.normal); o.quaternion.copy(QU).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(ZZ, -s.dir.x * Math.min(1, this.speed * 0.7) * 0.17)); if (this.buried > 0.001) o.position.addScaledVector(this.normal, -0.085 * this.buried); s.swim.set(this.phase, 0, 0, 0); s.act.set(this.act, this.snapK, this.glow, damp(s.act.w, this.grounded ? Math.min(1, this.speed * 2.6) : 0.5, 12, dt)); return; }
+    if (this.gait === 'crab') { o.scale.setScalar(this.unitScale); s.dir.z = damp(s.dir.z, this.paddling ? 1 : 0, 9, dt); QU.setFromUnitVectors(UP, this.normal); o.quaternion.copy(QU).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(ZZ, -s.dir.x * Math.min(1, this.speed * 0.7) * 0.17)); if (this.buried > 0.001) o.position.addScaledVector(this.normal, -0.085 * this.buried * this.unitScale); s.swim.set(this.phase, 0, 0, 0); s.act.set(this.act, this.snapK, this.glow, damp(s.act.w, this.grounded ? Math.min(1, this.speed * 2.6) : 0.5, 12, dt)); return; }
     if (this.soft) {
       o.scale.setScalar(this.scale * this.unit); o.rotation.set(this.pitch, this.yaw, this.roll); if (this.stance > 0.001) { QU.setFromUnitVectors(UP, this.normal).multiply(QY.setFromAxisAngle(UP, this.yaw)).multiply(QX.setFromAxisAngle(XX, Math.PI / 2)); o.quaternion.slerp(QU, smooth(0, 1, this.stance)); }
       s.swim.set(this.phase, this.pulse, damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.3, 1.3), 4, dt), this.roll); s.act.set(this.act, this.stance, this.glow, damp(s.act.w, clamp(this.speed * 1.4, 0, 1), 8, dt)); s.dir.x = damp(s.dir.x, clamp(this.speed / this.m.cruise, 0, 1.6), 4, dt); return;
     }
-    if (this.form === 'custom') { this.poseCustom(dt); return; }
+    if (this.form === 'custom') { this.poseCustom(dt); return; } const fresh = this.young || !!this.stage?.body; if (fresh && (this.afoot || this.gait === 'drift')) { poseLimbs(this, dt); return; }
     o.scale.setScalar(this.scale * this.unit); o.rotation.set(this.pitch, this.yaw + this.whirl, this.roll + this.barrel); o.quaternion.multiply(this.tricks.q); const wild = this.player ? this.bite : Math.max(this.bite, this.mind.roused * 0.45), flex = damp(s.swim.z, clamp(this.turnV / this.m.turn, -1.6, 1.6) + Math.sin(this.phase * 2.3) * this.bite * 0.7, 4 + 14 * this.bite, dt);
     if (this.flyer) { s.swim.set(this.phase, this.beat, flex, this.roll); s.act.set(this.act, this.tuck, this.glow, 0); return; }
-    const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); const creeping = this.mind.state === 'stalking' && !this.player ? 0.55 : 1; s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k) * creeping * (1 - 0.6 * this.still) * (1 + 0.4 * wild), flex, this.roll); s.act.set(this.act, this.bite, this.glow, this.wet); s.dir.z = this.isCalf ? 1 : 0;
+    const k = clamp((this.speed - this.m.cruise) / (this.m.boost - this.m.cruise), 0, 1.3); const creeping = this.mind.state === 'stalking' && !this.player ? 0.55 : 1; s.swim.set(this.phase, this.m.amp * (this.air ? 0.5 : 0.8 + 0.75 * k) * creeping * (1 - 0.6 * this.still) * (1 + 0.4 * wild), flex, this.roll); s.act.set(this.act, this.bite, this.glow, this.wet); if (fresh) poseLimbs(this, dt); else s.dir.z = this.isCalf ? 1 : 0;
   }
   /** Lab creatures share the land animals' skeleton: a spine wave for swimmers, a paddling gait for legs, a stroke for wings. */
   private poseCustom(dt: number) {
