@@ -12,6 +12,8 @@ export class FieldNotes {
   private readonly got = new Set<string>(); private readonly fresh = new Set<FormId>(); onUnlock = (_: FormId, __: Note) => {};
   constructor() { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown; if (Array.isArray(s)) for (const k of s) if (typeof k === 'string') this.got.add(k); } catch { /* private mode */ } }
   private save() { try { localStorage.setItem(KEY, JSON.stringify([...this.got])); } catch { /* private mode */ } }
+  /** For a save file. Taking one in only ever adds pages. */ get data() { return [...this.got]; }
+  absorb(raw: unknown) { if (!Array.isArray(raw)) return; const real = new Set(ALL_FORMS.flatMap((f) => factOf(f).notes.map((n) => `${f}:${n.on}`))); for (const k of raw) if (real.has(k)) this.got.add(k); this.save(); }
   /** @returns the notes this deed has just written. */
   deed(d: Deed, f: FormId): Note[] {
     const out = factOf(f).notes.filter((n) => n.on === d && !this.got.has(`${f}:${d}`)); if (!out.length) return out; this.got.add(`${f}:${d}`); this.fresh.add(f); this.save(); for (const n of out) this.onUnlock(f, n); return out;
