@@ -4,6 +4,7 @@ import { footOf } from '../animals/Locomotion';
 import type { OceanForm } from '../core/forms';
 import { seaMaterial } from '../core/materials';
 import { clamp, damp, lerp, smooth, TAU, wrapPi } from '../core/math';
+import { still } from '../core/motion';
 import { Creature, MOTION } from '../creatures/Creature';
 import { Beast, BUILDS } from '../eras/Beast';
 import type { MultiplayerClient, Player } from './MultiplayerClient';
@@ -12,17 +13,19 @@ import { ageOf, look, rgb, speciesOf } from './remoteLook';
 
 const ERA = new Set(['lion', 'bat', 'trex', 'velociraptor', 'pteranodon', 'mosasaurus']);
 const /** Seconds a phrase stays up. */ SAY = 4.5, /** Metres: closer than this is a stride, further is a jump to somewhere else. */ LEAP = 40, /** How far ahead of the last word a body may be carried, in seconds. */ AHEAD = 0.25, /** Metres: names fade from here to there. */ FADE: [number, number] = [120, 420];
+const /** Seconds a newcomer takes to grow out of a glimmer. */ ARRIVE = 0.8, /** When their name starts to show, and how long it takes. */ NAMED = 0.55, NAMING = 0.45, /** Seconds a phrase takes to pop up, and to fade. */ POP = 0.36, GONE = 0.7;
+/** Past 1 by a tenth of the way, and back to it. */ const spring = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 const AIRBORNE = new Set(['porpoise', 'breach']), WALKING = new Set(['hop', 'walk', 'run', 'creep', 'rest', 'haul-out', 'flutter']), GRIPPING = new Set(['crawl', 'rest', 'camouflage']);
 const FONT = '"Avenir Next", Avenir, "Segoe UI", "Nunito Sans", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 /** The body that is drawn, whichever kind of thing it is. */
-interface Body { readonly kind: 'creature' | 'beast' | 'plain'; readonly mesh: Mesh; /** Metres, nose to tail. */ readonly size: number; pose(dt: number, r: Remote, p: Player): void; free(): void }
+interface Body { readonly kind: 'creature' | 'beast' | 'plain'; readonly mesh: Mesh; /** Metres, nose to tail. */ readonly size: number; /** Where its aura is set, if its skin can wear one. */ readonly veil?: Vector4; pose(dt: number, r: Remote, p: Player): void; free(): void }
 const seedOf = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0; return Math.abs(h) % 9973; };
 
 /** An animal of the sea, moved by hand: its own shape, skin and swim, with none of its instincts. */
 function creature(p: Player): Body {
   const c = new Creature(p.form as OceanForm, seedOf(p.id), Math.random), age = ageOf(p.form, p.stage); if (age) c.age(age);
-  return { kind: 'creature', mesh: c.skin.mesh, size: c.size, free: () => { for (const m of new Set([c.skin.mesh.material, ...c.skin.worn.values()])) m.dispose(); /* the shape itself is shared with every other one of its kind */ }, pose: (dt, r, p) => {
+  return { kind: 'creature', mesh: c.skin.mesh, size: c.size, veil: c.skin.veil, free: () => { for (const m of new Set([c.skin.mesh.material, ...c.skin.worn.values()])) m.dispose(); /* the shape itself is shared with every other one of its kind */ }, pose: (dt, r, p) => {
     const m = c.m, a = p.action, go = clamp(r.speed / m.cruise, 0, 1), fast = clamp((r.speed - m.cruise) / Math.max(0.01, m.boost - m.cruise), 0, 1), L = look(p.camo, p.color), s = c.skin; c.pos.copy(r.pos); c.vel.copy(r.vel); c.yaw = r.yaw; c.pitch = r.pitch; c.speed = r.speed; c.turnV = r.turn; c.boostK = fast; c.roll = damp(c.roll, clamp(r.turn / m.turn, -1.2, 1.2) * m.bank, 4, dt);
     c.air = AIRBORNE.has(a); c.ashore = c.gait === 'both' && WALKING.has(a); c.paddling = a === 'crab-swim'; c.grounded = a !== 'hop' && a !== 'flutter' && !c.paddling; c.buried = damp(c.buried, a === 'burrow' ? 1 : 0, 6, dt); const squeeze = (end: number) => { const u = (c.phase / TAU) % 1; return u < end ? smooth(0, end, u) : 1 - smooth(end, 1, u); };
     if (c.gait === 'crab') { c.phase += dt * (c.paddling ? 20 + 16 * go : m.beat * Math.min(1.4, r.speed * 1.35)); const k = 1 / Math.max(r.speed, 0.05), sn = Math.sin(r.yaw), cs = Math.cos(r.yaw); s.dir.x = damp(s.dir.x, clamp((r.vel.x * cs - r.vel.z * sn) * k, -1, 1), 10, dt); s.dir.y = damp(s.dir.y, clamp((-r.vel.x * sn - r.vel.z * cs) * k, -1, 1), 10, dt); }
@@ -38,7 +41,7 @@ function creature(p: Player): Body {
 /** The same for an animal of another age. */
 function beast(p: Player): Body {
   const f = p.form as keyof typeof BUILDS, b = new Beast(f, BUILDS[f], seedOf(p.id), Math.random), m = b.m;
-  return { kind: 'beast', mesh: b.skin.mesh, size: b.size, free: () => b.skin.mesh.material.dispose(), pose: (dt, r, p) => {
+  return { kind: 'beast', mesh: b.skin.mesh, size: b.size, veil: b.skin.veil, free: () => b.skin.mesh.material.dispose(), pose: (dt, r, p) => {
     const a = p.action, run = clamp((r.speed - m.walk) / (m.run - m.walk), 0, 1); b.pos.copy(r.pos); b.vel.copy(r.vel); b.yaw = r.yaw; b.pitch = r.pitch; b.speed = r.speed; b.turnV = r.turn; b.roll = damp(b.roll, m.gait === 'ground' ? 0 : clamp(r.turn / m.turn, -1, 1) * 0.6, 4, dt); b.grounded = a !== 'hop' && a !== 'pounce'; b.crouch = damp(b.crouch, a === 'stalk' ? 1 : 0, 7, dt);
     if (m.gait === 'ground') { b.gallop = damp(b.gallop, smooth(m.walk * 1.5, m.run * 0.8, r.speed), 5, dt); b.stretch = damp(b.stretch, b.grounded ? 0 : 0.6, 9, dt); if (b.grounded) b.phase += ((TAU * Math.min(r.speed, m.burst)) / (m.stand * lerp(2.3, 5.4, b.gallop))) * dt; }
     else if (m.gait === 'air') { const fold = a === 'dive-bomb' || a === 'swoop'; b.tuck = damp(b.tuck, fold ? 1 : 0, 5, dt); b.beat = damp(b.beat, fold ? 0.05 : a === 'flap' ? 0.8 : a === 'soar' ? 0.05 : 0.3, 6, dt); b.phase += dt * m.beat * (1 + 0.6 * run); } else b.phase += dt * m.beat * (2 + (r.speed * 2.6) / Math.sqrt(b.size));
@@ -51,7 +54,7 @@ function plain(): Body {
   const parts: BufferGeometry[] = [new LatheGeometry(rows, 18).rotateX(-Math.PI / 2), fin(0.17, 0.42, 0, 0.42, 0.05, 0, 0.5), fin(0.14, 0.5, 0.42, -0.10, -0.32, -1.85, 0.5), fin(0.14, 0.5, -0.42, -0.10, -0.32, 1.85, 0.5), fin(0.14, 0.5, 0.24, 0, 1.16, -1.57, 0.6), fin(0.14, 0.5, -0.24, 0, 1.16, 1.57, 0.6)], geo = mergeGeometries(parts); for (const g of parts) g.dispose();
   const swim = new Vector4(0, 0, 0, 0), tint = new Vector3(0.24, 0.42, 0.52), veil = { value: 0 }, mat = seaMaterial({ coat: true, uniforms: { uSwim: { value: swim }, uTint: { value: tint }, uHide: veil }, vhead: 'uniform vec4 uSwim;', local: `float s = clamp((p.z + ${(L / 2).toFixed(2)}) / ${L.toFixed(2)}, 0., 1.1); p.y += uSwim.y * s * s * sin(uSwim.x - s * 2.6); p.x += uSwim.z * s * s * .22;`, fhead: 'uniform vec3 uTint; uniform float uHide;', frag: 'alb = mix(uTint, vec3(.74, .78, .76), smoothstep(-.02, -.16, vO.y) * .7); alb = mix(alb, vec3(.012), smoothstep(.055, .035, distance(vec3(abs(vO.x), vO.yz), vec3(.19, .05, -.86)))); alb = mix(alb, vec3(.20, .30, .28), uHide); gloss = .4;' });
   const mesh = new Mesh(geo, mat); mesh.frustumCulled = false; mesh.rotation.order = 'YXZ'; let roll = 0;
-  return { kind: 'plain', mesh, size: L, free: () => { geo.dispose(); mat.dispose(); }, pose: (dt, r, p) => { const c = rgb(p.color); if (c) tint.set(...c); veil.value = damp(veil.value, look(p.camo, p.color).hidden ? 0.8 : 0, 3, dt); roll = damp(roll, clamp(r.turn, -1.2, 1.2) * 0.6, 4, dt); swim.x += dt * (2.4 + r.speed * 0.95); swim.y = 0.10 + 0.012 * Math.min(r.speed, 14); swim.z = damp(swim.z, clamp(r.turn, -1.3, 1.3), 4, dt); mesh.position.copy(r.pos); mesh.rotation.set(r.pitch, r.yaw, roll); } };
+  return { kind: 'plain', mesh, size: L, free: () => { geo.dispose(); mat.dispose(); }, pose: (dt, r, p) => { const c = rgb(p.color); if (c) tint.set(...c); veil.value = damp(veil.value, look(p.camo, p.color).hidden ? 0.8 : 0, 3, dt); roll = damp(roll, clamp(r.turn, -1.2, 1.2) * 0.6, 4, dt); swim.x += dt * (2.4 + r.speed * 0.95); swim.y = 0.10 + 0.012 * Math.min(r.speed, 14); swim.z = damp(swim.z, clamp(r.turn, -1.3, 1.3), 4, dt); mesh.position.copy(r.pos); mesh.scale.setScalar(1); mesh.rotation.set(r.pitch, r.yaw, roll); } };
 }
 function embody(p: Player): Body {
   try { if (p.form !== 'custom' && Object.hasOwn(MOTION, p.form)) return creature(p); if (ERA.has(p.form)) return beast(p); } catch (e) { console.warn('Echotide: drawing a player as a plain swimmer', e); } return plain();
@@ -72,20 +75,24 @@ class Pill {
 
 /** One other player: a body that glides between the moves we hear about, a name, and now and then something to say. */
 class Remote {
-  readonly pos = new Vector3(); readonly vel = new Vector3(); yaw = 0; pitch = 0; speed = 0; turn = 0; body: Body | null = null; tag: Pill | null = null; said: Pill | null = null; private sayT = 0; private key = ''; private name = ''; private n = -1; private at = 0; private readonly last = new Vector3(); private readonly head = new Vector3();
+  readonly pos = new Vector3(); readonly vel = new Vector3(); yaw = 0; pitch = 0; speed = 0; turn = 0; body: Body | null = null; tag: Pill | null = null; said: Pill | null = null; private sayT = 0; /** Seconds since they appeared. */ private here = 0; private key = ''; private name = ''; private n = -1; private at = 0; private readonly last = new Vector3(); private readonly head = new Vector3();
   constructor(readonly id: string) {}
   /** Work out how fast they are going from how far apart the last two words were. */
   private hear(p: Player) { if (p.n === this.n) return; const gap = (p.at - this.at) / 1000, first = this.n < 0; if (first || p.speed < 0.02 || gap > 0.7 || gap <= 0) this.vel.set(0, 0, 0); else { const v = GAP.set(p.x, p.y, p.z).sub(this.last).divideScalar(Math.max(gap, 0.03)); if (v.length() > Math.max(8, p.speed * 2)) v.setLength(Math.max(8, p.speed * 2)); this.vel.lerp(v, 0.6); } this.last.set(p.x, p.y, p.z); this.n = p.n; this.at = p.at; }
   frame(dt: number, p: Player, scene: Scene, cam: PerspectiveCamera, px: number, o: { muted: boolean; labels: boolean; species: string }) {
-    if (!p.form) { this.bare(); return; } const fresh = !this.body; this.hear(p); const key = `${p.form}/${p.stage}`; if (key !== this.key) { this.strip(); this.key = key; this.body = embody(p); } const B = this.body!; if (B.mesh.parent !== scene) scene.add(B.mesh);
+    if (!p.form) { this.bare(); return; } const fresh = !this.body; this.here = fresh ? 0 : this.here + dt; this.hear(p); const key = `${p.form}/${p.stage}`; if (key !== this.key) { this.strip(); this.key = key; this.body = embody(p); } const B = this.body!; if (B.mesh.parent !== scene) scene.add(B.mesh);
     const quiet = (performance.now() - this.at) / 1000, lead = quiet > 1.5 ? 0 : Math.min(quiet, AHEAD), goal = GOAL.set(p.x, p.y, p.z).addScaledVector(this.vel, lead);
     if (fresh || goal.distanceToSquared(this.pos) > LEAP * LEAP) { this.pos.copy(goal); this.yaw = p.yaw; this.pitch = p.pitch; this.speed = p.speed; this.turn = 0; } else { const k = 1 - Math.exp(-9 * dt), was = this.yaw; if (quiet < AHEAD) this.pos.addScaledVector(this.vel, dt); this.pos.lerp(goal, k); this.yaw = wrapPi(this.yaw + wrapPi(p.yaw - this.yaw) * k); this.pitch += wrapPi(p.pitch - this.pitch) * k; this.speed = damp(this.speed, quiet > 2.5 ? 0 : p.speed, 6, dt); if (dt > 0) this.turn = damp(this.turn, wrapPi(this.yaw - was) / dt, 6, dt); }
-    B.pose(dt, this, p); this.words(dt, p, scene, cam, px, o, B);
+    B.pose(dt, this, p); this.arrive(B); this.words(dt, p, scene, cam, px, o, B);
+  }
+  /** Growing out of a glimmer of tidal light. It is done with size and the aura every skin already has, so nothing is compiled or shared: each body has a material of its own, let go of with it. */
+  private arrive(B: Body) {
+    const t = still() ? 1 : clamp(this.here / ARRIVE, 0, 1), V = B.veil; if (t < 1) B.mesh.scale.multiplyScalar(Math.max(0.02, 1 - (1 - t) ** 3)); /* the light outlasts the growing a little */ const glow = still() ? 0 : 1 - smooth(ARRIVE * 0.5, ARRIVE * 1.6, this.here); if (V) { V.z = glow > 0 ? 1 : 0; V.w = glow * 1.4; }
   }
   private words(dt: number, p: Player, scene: Scene, cam: PerspectiveCamera, px: number, o: { muted: boolean; labels: boolean; species: string }, B: Body) {
     const name = `${p.name}/${o.species}`; if (name !== this.name) { this.name = name; this.tag?.free(); this.tag = new Pill([[`@${p.name}`, '#f7fbf9', 700], [`  ${o.species}`, '#f2dfb6', 500]], { px: 12.5, h: 23, fill: 'rgba(5, 25, 39, .78)', edge: 'rgba(108, 246, 255, .5)', order: 60, shade: 0.8 }); }
     const T = this.tag!; if (T.sprite.parent !== scene) scene.add(T.sprite); if (this.said && this.said.sprite.parent !== scene) scene.add(this.said.sprite); const at = this.head.copy(this.pos); at.y += Math.max(0.05, B.size * 0.3); const d = at.distanceTo(cam.position), a = !o.labels || o.muted ? 0 : 1 - smooth(FADE[0], FADE[1], d);
-    T.place(at, 6, px, a * 0.94); if (!this.said) return; this.sayT -= dt; if (this.sayT <= 0 || o.muted) { this.said.free(); this.said = null; return; } const age = SAY - this.sayT; this.said.place(at, 36, px, Math.max(a, o.labels ? 0.5 : 0) * Math.min(1, this.sayT / 0.4), age < 0.22 ? 0.7 + 0.3 * smooth(0, 0.22, age) : 1);
+    T.place(at, 6, px, a * 0.94 * (still() ? smooth(0, 0.15, this.here) : smooth(NAMED, NAMED + NAMING, this.here))); if (!this.said) return; this.sayT -= dt; if (this.sayT <= 0 || o.muted) { this.said.free(); this.said = null; return; } const age = SAY - this.sayT; this.said.place(at, 36, px, Math.max(a, o.labels ? 0.5 : 0) * smooth(0, 0.12, age) * smooth(0, GONE, this.sayT), age < POP && !still() ? lerp(0.4, 1, spring(age / POP)) : 1);
   }
   say(id: QuickChatId) { const q = quickChat(id); if (!q) return; this.said?.free(); this.sayT = SAY; this.said = new Pill([[`${q.icon} ${q.text}`, '#071e2e', 700]], { px: 15, h: 32, fill: 'rgba(247, 251, 249, .96)', edge: 'rgba(108, 246, 255, .9)', order: 61, shade: 0.8 }); }
   private strip() { if (!this.body) return; this.body.mesh.removeFromParent(); this.body.free(); this.body = null; }

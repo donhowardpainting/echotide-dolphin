@@ -72,8 +72,8 @@ export class MultiplayerClient {
   }
   /** Gone without being asked to. */
   private lost(code = 0) {
-    const good = this.status === 'online' && Date.now() - this.openedAt > GOOD; this.drop(); if (code === CLOSED.replaced) { this.yielded = true; this.state('offline', 'You are playing in another window'); return; }
-    if (code === CLOSED.full) { this.nextAt = Date.now() + FULL; this.state('offline', 'This area is full. Exploring solo'); return; } if (good) this.tries = 0; this.nextAt = Date.now() + BACKOFF[Math.min(this.tries++, BACKOFF.length - 1)]; this.state('offline');
+    const good = this.status === 'online' && Date.now() - this.openedAt > GOOD; this.drop(); if (code === CLOSED.replaced) { this.yielded = true; this.state('offline', 'You’re already playing in another window. Want to play here instead? Press Go Online'); return; }
+    if (code === CLOSED.full) { this.nextAt = Date.now() + FULL; this.state('offline', 'This area is full right now. You can explore solo while we look for a spot'); return; } if (good) this.tries = 0; this.nextAt = Date.now() + BACKOFF[Math.min(this.tries++, BACKOFF.length - 1)]; this.state('offline');
   }
   private drop() { const w = this.ws; this.ws = null; this.room = null; this.sent = ''; this.sentAt = 0; if (w) { w.onmessage = w.onclose = null; try { w.close(1000); } catch { /* it was never open */ } } if (this.players.size) { this.players.clear(); this.changed.tell(); } }
   private state(s: Status, note = '') { if (s === this.status && note === this.note) return; this.status = s; this.note = note; this.stated.tell(s); }
