@@ -22,7 +22,7 @@ test('every Try it goes there, and takes its badge away', async ({ page }) => {
   await frozen(page, 1280, 720); const go = async (id: string) => { await api(page, 'openNews'); await expect(page.locator(card)).toBeVisible(); await page.locator(`[data-try=${id}]`).click(); await expect(page.locator(card)).toBeHidden(); }, tried = async () => (await get(page, 'updates')).tried;
   await api(page, 'openHub'); for (const id of ['news', 'micro', 'microbe', 'lab', 'worldmap']) await expect(page.locator(`[data-new=${id}]`), id).toBeVisible(); await expect(page.locator('#menu-btn u')).toHaveClass(/on/); await api(page, 'closeMenus');
   await go('microbe'); await expect.poll(async () => await api(page, 'getMicrobeState')).toMatchObject({ on: true, form: 'bacterium' }); expect(await tried()).toEqual(['microbe']); await api(page, 'exitMicrobe'); await go('lab'); await expect(page.locator('#creature-lab')).toBeVisible(); expect(await tried()).toContain('lab'); await api(page, 'closeMenus');
-  await go('travel'); await expect(page.locator('.world')).toBeVisible(); expect(await tried()).toContain('travel'); await api(page, 'closeMenus'); await go('ai'); expect(await tried()).toHaveLength(4); expect((await get(page, 'learnedAI')).enabled).toBe(true);
+  await go('travel'); await expect(page.locator('#world-map')).toBeVisible(); expect(await tried()).toContain('travel'); await api(page, 'closeMenus'); await go('ai'); expect(await tried()).toHaveLength(4); expect((await get(page, 'learnedAI')).enabled).toBe(true);
   await api(page, 'openHub'); await expect(page.locator('#pause-hub .new-tag:visible')).toHaveCount(0); await expect(page.locator('#menu-btn u')).not.toHaveClass(/on/); expect(await get(page, 'updates')).toMatchObject({ next: null, any: false });
 });
 

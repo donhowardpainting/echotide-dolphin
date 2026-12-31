@@ -18,7 +18,7 @@ export interface MicrobeState { on: boolean; phase: 'off' | 'in' | 'on' | 'out';
 
 /** Being a microbe inside a living animal. While it lasts the sea is neither stepped nor drawn: it waits outside, just as you left it. */
 export class MicrobeMode {
-  readonly hud: MicrobeHUD; readonly log = new MicrobeLog(); sim: Sim | null = null; private scene: InteriorScene | null = null; private phase: MicrobeState['phase'] = 'off'; private p = 0; private at = { cx: 0.5, cy: 0.5 }; private stale = false; private readonly keys = new Set<string>(); private readonly acts = new Set<Act>(); private warned = 0; private then: (() => void) | null = null; private seed = 0;
+  readonly hud: MicrobeHUD; readonly log = new MicrobeLog(); sim: Sim | null = null; private scene: InteriorScene | null = null; private phase: MicrobeState['phase'] = 'off'; private p = 0; private at = { cx: 0.5, cy: 0.5 }; private stale = false; private readonly keys = new Set<string>(); private readonly acts = new Set<Act>(); private warned = 0; private readonly pulled = { rt: false, lt: false }; private then: (() => void) | null = null; private seed = 0;
   constructor(private readonly g: Game) {
     const H = (this.hud = new MicrobeHUD(g.hud.root)); H.onGesture = () => g.input.onGesture(); H.onExit = () => this.leave(); H.onForms = () => this.pick(!H.picking); H.onForm = (id) => this.become(id, true); H.onAct = (a, down) => { if (!down) { this.acts.delete(a); return; } this.acts.add(a); this.act(a); };
     this.log.onUnlock = (id) => { const m = microbe(id); if (this.on) H.say('New microbe unlocked', m.name, 'Open Forms to become it', m.color, 5, 3); else g.hud.toast(`${m.name} unlocked`, 'Go back inside an animal to try it'); g.audio.fanfare(1); };
@@ -35,6 +35,7 @@ export class MicrobeMode {
     if (c === 'Escape') this.leave(); else if (c === 'Tab') this.pick(true); else if (k === 'boost' || k === 'rise' || c === 'Space') this.act('dash'); else if (k === 'ability' || c === 'KeyF') this.act('glow'); else if (k === 'become' || c === 'KeyR') this.act('divide'); else if (c === 'Digit0') g.input.onMute();
   }
   press(b: number) { if (b === B.B || b === B.Menu || b === B.View) { this.g.input.pad.spend(b); this.leave(); } else if (b === B.A || b === B.RT) this.act('dash'); else if (b === B.X || b === B.LT) this.act('glow'); else if (b === B.Y) this.act('divide'); else if (b === B.LB || b === B.RB) this.next(b === B.LB ? -1 : 1); else if (b === B.Up || b === B.Down) this.pick(true); }
+  /** The triggers are read as they are in here: a pull of either is a press. */ private triggers() { const p = this.g.input.pad, P = this.pulled, rt = p.thrust > 0.5, lt = p.pull > 0.5; if (rt && !P.rt) this.press(B.RT); if (lt && !P.lt) this.press(B.LT); P.rt = rt; P.lt = lt; }
   /** The next one along that is unlocked. */ private next(d: 1 | -1) { const all = MICROBES.filter((m) => this.log.has(m.id)), i = all.findIndex((m) => m.id === this.form); if (all.length < 2) { this.pick(true); return; } this.become(all[(i + d + all.length) % all.length].id); }
   /** Keys, thumb and stick, as one. */
   private steer(): Steer { const K = this.keys, p = this.g.input.pad, S = this.hud.stick, held = (n: 'up' | 'down' | 'left' | 'right', a: string) => Number(K.has(settings.bindings[n]) || K.has(a)), flip = settings.invertY ? -1 : 1, x = held('right', 'ArrowRight') - held('left', 'ArrowLeft') + S.x + p.left.x, y = (held('up', 'ArrowUp') - held('down', 'ArrowDown') + S.y) * flip + p.left.y * (settings.flight ? -1 : 1); return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), push: K.has('Space') || K.has(settings.bindings.boost) || K.has('ShiftRight') || K.has(settings.bindings.rise) || this.acts.has('dash') || p.thrust > 0.2 || p.lift > 0 }; }
@@ -76,7 +77,7 @@ export class MicrobeMode {
   // ------------------------------------------------------------ time
   frame(real: number) {
     const s = this.sim, S = this.scene, g = this.g; if (!s || !S) return; const dt = Math.min(real, 0.1), quick = still(); this.p = clamp(this.p + (this.phase === 'out' ? -1 : 1) * (quick ? 1 : Math.min(real, 0.12) / (this.phase === 'out' ? DOOR.out : DOOR.in)), 0, 1); if (this.phase === 'in' && this.p >= 1) this.phase = 'on'; if (this.phase === 'out' && this.p <= 0) { this.quit(); return; }
-    const go = !g.frozen && !g.sheet && !this.picking; if (go) this.run(dt, this.phase === 'out' ? { x: 0, y: 0, push: false } : this.steer()); if (!this.sim) return; S.step(go ? dt : 0); this.draw(); this.words(go ? dt : 0);
+    this.triggers(); const go = !g.frozen && !g.sheet && !this.picking; if (go) this.run(dt, this.phase === 'out' ? { x: 0, y: 0, push: false } : this.steer()); if (!this.sim) return; S.step(go ? dt : 0); this.draw(); this.words(go ? dt : 0);
   }
   private run(dt: number, c: Steer) { let left = dt; while (left > 1e-5 && this.sim) { const k = Math.min(left, TICK); this.sim.step(k, c); left -= k; } }
   private words(dt: number) { const s = this.sim!, near = s.pos.distanceTo(s.door) < 55; this.hud.update(s, dt, this.g.input.pad.device, near ? this.scene!.project(s.door) : null); }
