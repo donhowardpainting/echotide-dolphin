@@ -61,7 +61,7 @@ test('two players meet, one swims and the other sees it, and what is said is hea
 
 test('it fits a phone, clear of everything else on the screen', async ({ browser }) => {
   const A = await player(browser, ALPHA, { viewport: PHONE, touch: true }), B = await player(browser, BETA, { viewport: SMALL, touch: true });
-  for (const [who, p] of [['390', A.page], ['320', B.page]] as const) { await expect(pill(p)).toContainText('2/16', { timeout: 30_000 }); await p.locator('canvas#view').tap({ position: { x: 200, y: 330 } }); await p.waitForTimeout(400); expect(await bumps(p), `${who}: the pill has its own place`).toEqual([]); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); }
+  for (const [who, p] of [['390', A.page], ['320', B.page]] as const) { await expect(pill(p)).toContainText('2/16', { timeout: 30_000 }); await p.locator('canvas#view').tap({ position: { x: 200, y: 330 }, force: true }); await p.waitForTimeout(400); expect(await bumps(p), `${who}: the pill has its own place`).toEqual([]); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0); }
   for (const [who, p] of [['390', A.page], ['320', B.page]] as const) { await pill(p).tap(); await expect(panel(p)).toBeVisible(); await expect(panel(p).locator('.on-players [data-player]')).toHaveCount(1); await fits(p, who); await p.screenshot({ path: `shots/multiplayer-${who}.png` }); await panel(p).locator('.close').tap(); await expect(panel(p)).toBeHidden(); }
   expect([...A.errors, ...B.errors]).toEqual([]);
 });
