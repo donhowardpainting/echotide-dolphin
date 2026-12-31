@@ -32,6 +32,7 @@ const D = new Vector3(), M = new Vector3(), Q = new Vector3(), W = new Vector3()
 /** Who eats, fears, follows and defends whom on land and in the old seas. It sets intentions; the bodies move themselves. */
 export class EraEcology {
   guard: Guard<Beast> = OPEN; /** What levels are worth: times what the player's blows do, and times what one from this animal does to the player. */ edge: { might(a: Beast): number; tough(by: Beast): number } = { might: () => 1, tough: () => 1 }; event: WildEvent | null = null; readonly log: string[] = []; readonly seen = new Set<string>(); hunts = { started: 0, caught: 0, escaped: 0 }; strikes = 0; hits = 0; /** Prey the player has eaten. */ eaten = 0; onSay = (_: WildEvent) => {}; onHunt = (_: boolean) => {}; onAte = (_: number) => {};
+  /* For the learned AI, which sets these while it is on. */ /** Takes charge of one animal for a step. @returns whether it has. */ lead: ((b: Beast, dt: number) => boolean) | null = null; /** In a chase: should this one hang back and let the others have their turn? */ waits: (b: Beast, v: Beast) => boolean = () => false;
   private R: Rng; private now = 0; private tick = 0; private gap = 9; private raid = 26; private player: Beast | null = null; private readonly told = new Map<string, number>(); private readonly hit = new Set<Beast>();
   constructor(readonly beasts: Beast[], readonly env: Place, private seed: number, private on: EcoHooks) { this.R = rng(seed ^ 0x11fe); }
   reset() { this.R = rng(this.seed ^ 0x11fe); this.event = null; this.log.length = 0; this.seen.clear(); this.told.clear(); this.hit.clear(); this.now = this.tick = 0; this.gap = 9; this.raid = 26; this.hunts = { started: 0, caught: 0, escaped: 0 }; this.strikes = this.hits = this.eaten = 0; for (const b of this.beasts) { b.wits.rest(this.idle(b)); b.wits.hunger = 6 + this.R() * 26; b.away = 0; b.vigor = 1; } }
@@ -49,7 +50,7 @@ export class EraEcology {
   step(dt: number, player: Beast | null) {
     this.player = player; this.now += dt; this.tick++; this.gap -= dt; if (this.event) { this.event.age += dt; if (this.event.age > 4.5) this.event = null; }
     for (const b of this.beasts) {
-      const w = b.wits; w.t += dt; w.hunger -= dt; w.wound -= dt; if (b.away > 0) { b.away -= dt; if (b.away <= 0 || b === player) this.comeBack(b); continue; } if (b === player) { this.strikeFrom(b); continue; } if (b.stun > 0) continue;
+      const w = b.wits; w.t += dt; w.hunger -= dt; w.wound -= dt; if (b.away > 0) { b.away -= dt; if (b.away <= 0 || b === player) this.comeBack(b); continue; } if (b === player) { this.strikeFrom(b); continue; } if (b.stun > 0 || this.lead?.(b, dt)) continue;
       switch (w.state) { case 'fleeing': case 'scattering': this.run(b, dt); break; case 'stalking': case 'hunting': this.hunt(b); break; case 'defending': case 'counter-attacking': this.fight(b, dt); break;
         default: if ((this.tick + b.id) % 8 === 0) this.look(b); if (w.state === this.idle(b)) { this.follow(b); if (w.hunger < 0 && this.gap < 0 && this.R() < dt * 0.4) this.choose(b); } }
     }
@@ -128,6 +129,7 @@ export class EraEcology {
       if (i || !ready) { w.goal.set(v.pos.x + Math.cos(an) * r, 0, v.pos.z + Math.sin(an) * r); const g = Math.hypot(w.goal.x - b.pos.x, w.goal.z - b.pos.z); w.pace = g > 12 ? 0.62 : 0; w.go = g < 1.2 ? 0 : 1; b.low = d < 34; if (d < 5 + b.size) { this.be(b, 'hunting'); this.bolt(v, b, 7, false); } return; }
     }
     if (!chase) { w.pace = d > 34 ? 0.6 : 0; b.low = d < 34; if (d < 10 + b.size * 1.3 || v.wits.state === 'fleeing') { this.be(b, 'hunting'); b.low = false; this.say(`${Cap(PLURAL[b.species] ?? NAME[b.species])} hunting ${v.species === 'gazelle' ? 'gazelle' : NAME[v.species]}`, 'hunt', b.pos); this.bolt(v, b, 7, false); } return; }
+    if (this.waits(b, v)) { const an = Math.atan2(b.pos.z - v.pos.z, b.pos.x - v.pos.x) + 0.5, r = 6 + v.size * 0.5; w.goal.set(v.pos.x + Math.cos(an) * r, 0, v.pos.z + Math.sin(an) * r); w.pace = d > r + 6 ? 1 : 0.55; b.low = false; return; }
     w.pace = 1; b.low = false; if (d < 5 + b.size * 0.9 && b.facing(v.pos) > 0.7 && w.wound < 0) { w.wound = 1.3; if (b.m.hop) b.pounce(v); else { b.burst.ask(); b.bite = 1; } }
     if (this.touches(b, v, 0.5)) { const small = v.size < b.size * 0.75; if (small && this.R() < 0.6) { this.take(v, b, false); this.sated(b); return; } if (!small && w.wound < 0.9) { w.wound = 1.6; this.wound(b, v, 1); if (v.vigor <= 0.05) { this.take(v, b, false); this.sated(b); return; } } else if (small) { this.over(false, b.pos); this.say(`${Cap(NAME[v.species])} slipped away from the ${NAME[b.species]}`, 'escape', b.pos); this.sated(b); } }
   }
