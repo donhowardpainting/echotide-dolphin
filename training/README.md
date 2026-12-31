@@ -66,13 +66,15 @@ python training/train.py --scenario next --smoke --steps 8192 --num-envs 64 --ch
 
 `survived` here is always the share of *learning* animals left. `captured` is: a fish carried up to 12 m, the hadrosaur down, anything caught, two catches, or, for the reef, the average of octopus fed and crab fed.
 
-### Connecting them to the game later
+### How they are connected to the game
 
-The game loads exactly three names (`SCENARIOS` in `src/ai/types.ts`) and falls back to its scripts if one of those is missing, so nothing has been added to it or to `public/ai/policies`. Once a policy has trained well:
+`src/ai/NextCreatures.ts` describes the animals and applies the steering; `BALANCE` at the top holds every limit. They are not in `SCENARIOS`, which still lists the first three: `NEXT_SCENARIOS` are fetched one at a time by `LearnedAIController.want`, when an animal that needs one is about, and one that fails or is slow is dropped alone.
 
-1. Copy its `.onnx` to `public/ai/policies/` and its entry to that folder's `manifest.json`. **Do not overwrite that manifest with the new one:** it lists the first three.
-2. Add the name to `ScenarioName` and `SCENARIOS`, a `Lane` in `LearnedAIController`, and zeroes in the status it reports. Better, load the new ones separately, so that a missing file cannot switch off the first three.
-3. Describe the animals and apply the steering, as `LearnedCreatures` does. The policy's `integration` entry in the manifest (`NOTES` in `next_physics.py`) says what each slot has to hold:
+- **Steering only.** A policy has 30 to 35% of the wheel. The food webs still roll for every catch, and the player is never steered, and never a target.
+- **Not used** where the evaluation was poor: sharks and sea lions after squid keep `predator_prey`.
+- **Lent to the food webs while it is on**, and taken back when it is not: an appetite and a breath for sea lions, hiding for wild octopus and crab, turns for raptors, fishing trips for Pteranodon.
+
+To replace one, copy its `.onnx` to `public/ai/policies/` and its entry to that folder's `manifest.json`. **Do not overwrite that manifest with the new one:** it lists the first three. What each slot has to hold is in its `integration` entry (`NOTES` in `next_physics.py`):
 
 | Policy | Where | Who, and when | Differs from the first three |
 |---|---|---|---|
@@ -82,7 +84,7 @@ The game loads exactly three names (`SCENARIOS` in `src/ai/types.ts`) and falls 
 | `sea_lion_hunt` | new `sea-lion` row in `Ecosystem`'s `DIET` | `sea-lion` | obs[24] is breath left, obs[25] is 0. The game gives breath only to the diver, so the sea lion needs its own |
 | `reef_stealth` | `pickBodies`, which skips both today | `octopus` role 1, `crab` role -1 | obs[24] is how hidden, obs[25] is cover. Throttle at or below -0.8 means stop and hide. `hush` and `buried` work only for the player today |
 
-**What the game does not have,** and is marked `DERIVED`: breath for sea lions, a sea lion that dies of one bite, scraps for the crab, stopping by throttle, and a snatch that has to come within 3 m (the game allows 9 m and rolls a die).
+The table is from before they were connected. **What the game did not have,** and is marked `DERIVED`: breath for sea lions, a sea lion that dies of one bite, scraps for the crab, stopping by throttle, and a snatch that has to come within 3 m (the game allows 9 m and rolls a die).
 
 ## Things to know
 
