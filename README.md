@@ -25,6 +25,8 @@ Up is up. A swimmer or a flier goes on by itself, so the stick, the keys and the
 | `Z` / `X` / wheel | Dive to a smaller scale / rise to a larger one |
 | `1`-`7` / click the rail | Star, planet, whale, dolphin, crab, plankton, atom |
 | `N` / biome button | Tap to travel to another era, biome or country (`1`-`5` a country, `6` savanna, `7` Cretaceous). Hold `N` to whistle for your pod or pack |
+| `/` / paw button | Animals: be any of them, or start one of four lives young |
+| `8` / Camouflage button | The octopus's paintbox: match the ground, or choose colour, pattern and papillae |
 | `H` / animal button | The rail: every size and every animal, with a guide button each |
 | `V` / feed button | Wild feed: Whisper, Stream, Off |
 | `I` `L` `J` `K` `O` | Field guide, Creature Lab, journal, Trophy Reef, What's New |
@@ -158,7 +160,7 @@ Every animal has three abilities and a passive, shown in the bar at the foot of 
 | --- | --- | --- | --- | --- |
 | Dolphin | Sonar | Sonic Stun, 7 s | Breach Slam, 11 s | Pod Slipstream: swim 16% faster near another dolphin |
 | Humpback Whale | Whale song | Bubble Net, 10 s | Fluke Quake, 14 s | Blubber Reserve: takes a third less harm and recovers quickly |
-| Reef Crab | Claw snap | Sand Burrow, 8 s | Claw Uppercut, 9 s | Sidestep Shell: half of any harm glances off |
+| Blue Crab | Claw snap | Sand Burrow, 8 s | Claw Uppercut, 9 s | Sidestep Shell: half of any harm glances off |
 | Manta Ray | Barrel sweep | Glide Current, 9 s | Wing Breaker, 12 s | Filter Feeder: stamina returns while gliding near the school |
 | Sea Turtle | Shell dash | Armored Tuck, 9 s | Shell Spin, 11 s | Ancient Carapace: takes 45% less harm |
 | Reef Fish | School burst | Mirror Scatter, 8 s | Coral Dart, 7 s | Safety in Numbers: abilities return 40% faster beside other fish |
@@ -167,6 +169,13 @@ Every animal has three abilities and a passive, shown in the bar at the foot of 
 | Seabird | Wing boost | Gale Cry, 9 s | Storm Climb, 10 s | Ground Effect: fly 15% faster low over the water |
 | Butterfly | Shimmer | Dust Veil, 8 s | Zephyr Lift, 9 s | Nectar Glow: stamina is always returning |
 | Dragonfly | Dart | Compound Eyes, 9 s | Hawker Rush, 8 s | Four-Wing Control: the dash refills 70% faster |
+| Sea Urchin | Spine guard | Tube-Foot Hold, 8 s | Venom Bristle, 12 s | Living Pincushion: takes 60% less harm |
+| Sea Lion | Bark and roll | Rookery Chorus, 9 s | Porpoise Slam, 11 s | Flipper Agility: the dash refills 60% faster |
+| Silver Sardine | Bait ball | Silver Vortex, 9 s | Mirror Flash, 8 s | One of Thousands: stamina and abilities return faster in the school |
+| Chicken | Short flutter | Scratch and Peck, 6 s | Alarm Cackle, 9 s | Free Range: always 10% quicker on its feet |
+| Free Diver | Free-dive glide | Calm the Heart, 14 s | Fin Sprint, 9 s | Gentle Guest: stamina is always returning |
+| Moon Jellyfish | Living light | Sting Aura, 8 s | Lunar Bloom, 13 s | Passive Recapture: stamina is always returning |
+| Frog | Tongue flick | Spring Leap, 5 s | Chorus Croak, 9 s | Wet Skin: stamina is always returning |
 | Octopus | Ink cloud | Camo Cloak, 10 s | Jet Squeeze, 8 s | Eight-Arm Grip: on the seabed, abilities return 50% faster |
 | Squid | Colour flash | Hypno Pulse, 8 s | Ink Decoy, 9 s | Startle Reflex: when weakened, swim 30% faster |
 | Giant Squid | Jet burst | Tentacle Grapple, 9 s | Abyssal Flash, 13 s | Dinner-Plate Eyes: below 15 m, everything within 32 m is lit |
@@ -182,6 +191,19 @@ A **Creature Lab** animal builds its kit from its parts: the chosen ability is t
 **Mastery** is kept for each species in `localStorage` (`echotide.mastery`). Abilities earn experience, more for each animal they reach; so do using a different ability within 3.5 s of the last (a combo), hunting, breaching, a perfect dodge and staying alive. Ranks begin at 0, 60, 180, 420 and 900 XP. Each one takes 6% off cooldowns and adds 10% to reach, and from rank 2 the body carries an iridescent sheen that grows brighter. The field guide shows where you stand.
 
 The numbers are in `src/core/abilities.ts`, what they do is in `src/game/Kits.ts`, and `src/core/mastery.ts` is the ranks.
+
+## Animals, camouflage and growing up
+
+**The switcher** (`/`, the paw button, `LB`+D-pad right, or *Animals* in the menu) lists everyone you can be. The reticle never offers you your own kind.
+
+- **Blue crab**, *Callinectes sapidus*, the beautiful swimmer. `Rise` lifts it off the sand onto its paddle legs; it slides sideways through midwater, darts on boost, and walks again when `Dive` takes it to the bottom.
+- **Sea lion** and **frog** swim until the water is too shallow and then climb out. The **chicken** keeps to the island; a flutter carries it a few metres, and it paddles back if it lands in the sea.
+- **Free diver** has one breath, about 80 seconds, less when sprinting and more in a glide. When it is low they turn for the surface by themselves, and one moment there fills it.
+- **Octopus**: Camo Cloak or the Camouflage button samples what is beside it (sand, coral, kelp, dark rock, open water) and the skin follows in colour, pattern and relief. `8` opens the paintbox to choose by hand. How well it works is `camouflageMatch`, 0 to 1; above 0.62 hunters lose you.
+
+**Four lives** can be started young: tadpole, froglet, frog; caterpillar, chrysalis, butterfly; turtle hatchling, juvenile, adult; crab larva, juvenile, blue crab. Each age has its own body, way of moving, abilities and `predatorRiskMultiplier`. Time, distance and food all bring on the next.
+
+`src/animals` holds the new models, how they get about, the camouflage and the life stages; `src/core/foodChain.ts` says who eats whom.
 
 ## Xbox controller
 
@@ -206,6 +228,7 @@ Plug in or pair an Xbox One or Series X|S controller, over USB or Bluetooth, and
 | Atom, planet, star | `X` uses the chosen power, `R3` chooses the next. Atom: `RT` smashes. Planet: `LT` / `RT` haul the Moon in / out |
 | Hold `LB`, then `View` / `Menu` | Trophy Reef / sound on or off |
 | Hold `RB`, then D-pad down | Micro-Lens. Inside: `RT` deeper, `LT` out (or the right stick), left stick turns, `A` / `X` a whole level down / up, `LB` `RB` change subject, `Y` codex, `B` leaves |
+| Hold `LB`, then D-pad left / right | Octopus camouflage / Animals |
 | Hold `LB`, then D-pad up / down | Minimap in / out (in the sea; in a hunt these buttons belong to the pod) |
 
 In every menu: D-pad or left stick moves, `A` chooses, `B` closes, and the right stick scrolls (in the Lab, it turns the animal). The body gets no input while one of them is open.
@@ -239,6 +262,8 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `spawnBoss('kraken'|'megalodon'|'leviathan'?)`, `bossPhase('windup'|'stagger'|'circle')`, `hitBoss(slot)`, `setBossHealth(0..1)`, `aimBoss()`, `dismissBoss()`; read `boss`
 - `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`
 - `openPhoto()`, `closePhoto()`, `setPhotoFilter('natural'|'vivid'|'golden'|'noir'|'neon')`, `swingPhoto(yaw, pitch, zoom)`, `snapPhoto()`; read `photo`
+- `become(formId)`, `getReticleLabel()`, `openAnimals(on?)`; `setOctopusCamo({ sample | on | color, color2, pattern, papillae })`, `getOctopusCamo()`, `openCamoPicker()`; read `playerCamouflageFactor`, `foodChain`
+- `startLifeStage(line)`, `advanceLifeStage()`, `getLifeStageState()`, `setLifeStageState(state)`, `growLifeStage(k)`; read `predatorRiskMultiplier`; `getCrabSwimState()`, `getHumanBreath()`, `setHumanBreath(0..1)`
 - `openHub()`, `openSettings()`, `closeMenus()`, `startTutorial()`, `settings.set({ ... })`, `settings.bind(action, code)`, `settings.reset()`; read `settings`, `steering`, `menus`
 - `openNews()`, `closeNews()`, `setMuted(on)`; read `newsOpen`, `muted`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
@@ -247,6 +272,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 
 - `src/game` loop, possession, travel, journal, chronicle, animal voices, checkpoints, debug API
 - `src/core` countries, forms, scale director, chase camera, post and lens transitions, shared materials, input
+- `src/animals` the newer animals: models, gaits, octopus camouflage, life stages
 - `src/creatures` sculpting toolkit, animal models and skins, swimming, crawling, flight, dash, tricks, instincts, fish school, food web and AI states, pod hunting and defence
 - `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
 - `src/worlds` reef, biomes, Leviathan models, cosmetics, island and landmarks, star, planet, plankton, atom

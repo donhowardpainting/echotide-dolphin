@@ -28,10 +28,17 @@ export const FEEL: Record<OceanForm, Feel> = {
   octopus:   feel(0.72, 1.5,  1.4,  1.2,  4.5),
   squid:     feel(0.64, 1.6,  1.5,  1.3,  5.5),
   'giant-squid': feel(0.58, 0.8, 0.75, 1.3, 2.4, [2, 0.5, 0.9]),
+  urchin:    feel(1,    1,    8,    1,    8),
+  'sea-lion': feel(0.95, 1.5, 1.7,  1.5,  7, [1.4, 0.5, 1], 0.4),
+  sardine:   feel(1,    1.9,  3.6,  1.6,  9),
+  chicken:   feel(1,    1,    10,   1,    8),
+  human:     feel(0.84, 0.8,  0.7,  1.2,  3, [3.2, 0.3, 0.9]),
+  jellyfish: feel(1,    0.6,  0.5,  1,    2),
+  frog:      feel(1,    1.6,  1.4,  1.2,  7, [0.8, 0.8, 1]),
   custom:    feel(0.85, 1.1,  1.7,  1.2,  4.8, [0, 1, 1], 0.3),
 };
 
 /** What a body is doing with itself, in a word: for tests, and for anyone who wants to say it aloud. */
-export type Verb = 'swim' | 'glide' | 'burst' | 'porpoise' | 'breach' | 'wake-surf' | 'crawl' | 'jet' | 'camouflage' | 'paddle' | 'fresh-breath' | 'scuttle' | 'burrow' | 'ambush' | 'fly' | 'flap' | 'soar' | 'dive-bomb' | 'pull-up' | 'perch' | 'hop' | 'walk' | 'run' | 'stalk' | 'pounce' | 'swoop' | 'rest';
+export type Verb = 'swim' | 'glide' | 'burst' | 'porpoise' | 'breach' | 'wake-surf' | 'crawl' | 'jet' | 'camouflage' | 'paddle' | 'fresh-breath' | 'scuttle' | 'burrow' | 'ambush' | 'fly' | 'flap' | 'soar' | 'dive-bomb' | 'pull-up' | 'perch' | 'hop' | 'walk' | 'run' | 'stalk' | 'pounce' | 'swoop' | 'drift' | 'flutter' | 'haul-out' | 'crab-swim' | 'creep' | 'cocoon' | 'rest';
 /** Things the player's own body does that the water, the lens and the ear should answer. */
-export type Moment = 'leap' | 'splashdown' | 'ride' | 'coast' | 'jet' | 'vanish' | 'breath' | 'burrow' | 'ambush' | 'soar' | 'dive' | 'plunge';
+export type Moment = 'leap' | 'splashdown' | 'ride' | 'coast' | 'jet' | 'vanish' | 'breath' | 'burrow' | 'ambush' | 'soar' | 'dive' | 'plunge' | 'haul-out' | 'launch' | 'paddle' | 'settle' | 'low-breath' | 'air';

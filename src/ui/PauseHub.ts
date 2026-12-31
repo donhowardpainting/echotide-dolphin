@@ -5,6 +5,7 @@ import { svg } from './glyphs';
 import { BEAST, CAMERA, COMPASS, SPARKLE, TROPHY } from './icons';
 import { BOOK } from './Rail';
 import { MAP_ICON } from './ExplorationHUD';
+import { PAW } from './AnimalHud';
 import { navHint } from './xbox';
 import { LENS } from '../micro/MicroHUD';
 import { DISK } from '../survival/icons';
@@ -14,7 +15,7 @@ export const GEAR = svg('<circle cx="12" cy="12" r="3.200"/><path d="M12 3.500v2
 const PLAY = svg('<path d="M8 5.500v13l10-6.500z"/>'), FLASK = svg('<path d="M9.500 3v6L4.500 18a2 2 0 0 0 1.800 3h11.400a2 2 0 0 0 1.800-3l-5-9V3M8 3h8M7 15h10"/>'), GLOBE = svg('<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c-5.500 5-5.500 12 0 17M12 3.500c5.500 5 5.500 12 0 17"/>'), LESSON = svg('<path d="M3 9.500 12 5l9 4.500-9 4.500zM7 12v4.500c3 2.500 7 2.500 10 0V12M21 9.500V15"/>');
 const JOURNAL = svg('<path d="M5 4.500h9.500a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h9.500M8.500 8h5"/>'), SOUND = svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), DARK = svg('<path d="M3 12c4-6 14-6 18 0-4 6-14 6-18 0z"/><circle cx="12" cy="12" r="2.500"/><path d="m4 20 16-16"/>');
 
-export type HubCard = 'resume' | 'settings' | 'log' | 'trophies' | 'photo' | 'guide' | 'lab' | 'travel' | 'map' | 'news' | 'tutorial' | 'worldmap' | 'micro' | 'saves';
+export type HubCard = 'resume' | 'settings' | 'log' | 'trophies' | 'photo' | 'guide' | 'lab' | 'travel' | 'map' | 'news' | 'tutorial' | 'worldmap' | 'micro' | 'saves' | 'animals';
 export type HubExtra = 'journal' | 'mute' | 'god' | 'dark' | 'boss';
 const CARDS: [HubCard, string, string, string][] = [
   ['resume', PLAY, 'Resume', 'Back to the water'], ['settings', GEAR, 'Controls & Settings', 'Keys, camera, invert, rumble'], ['log', COMPASS, 'Explorer’s Log', 'Collectibles and landmarks'],
@@ -22,6 +23,7 @@ const CARDS: [HubCard, string, string, string][] = [
   ['lab', FLASK, 'Creature Lab', 'Design an animal and be it'], ['travel', GLOBE, 'World & Era Travel', ''], ['map', PAD_ICON, 'Controller Map', 'Every button at a glance'],
   ['news', SPARKLE, 'What’s New', 'In version 12'], ['tutorial', LESSON, 'Replay Tutorial', 'Five quick steps'], ['worldmap', MAP_ICON, 'World Map', 'Eight seas, fifteen discoveries'],
   ['micro', LENS, 'Micro-Lens', 'Zoom from whatever is near you down to its atoms'],
+  ['animals', PAW, 'Animals', 'Be any of them, or start young'],
 ];
 const EXTRAS: [HubExtra, string, string][] = [['journal', JOURNAL, 'Journal'], ['mute', SOUND, 'Sound on'], ['god', GOD_ICON, 'God mode'], ['dark', DARK, 'Abyss'], ['boss', BEAST, 'Leviathan']];
 

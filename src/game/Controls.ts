@@ -12,7 +12,7 @@ import { ERA_STRIKE } from './Eras';
 import type { Game } from './Game';
 
 /** How each ability feels; anything not listed is a soft pulse. */
-export const ABILITY_FEEL: Partial<Record<FormId, Feel>> = { dolphin: 'sonar', bat: 'sonar', whale: 'song', orca: 'song', star: 'song', planet: 'song', lion: 'song', trex: 'song', crab: 'strike', shark: 'dash', 'giant-squid': 'dash', custom: 'sonar' };
+export const ABILITY_FEEL: Partial<Record<FormId, Feel>> = { dolphin: 'sonar', bat: 'sonar', whale: 'song', orca: 'song', star: 'song', planet: 'song', lion: 'song', trex: 'song', crab: 'strike', shark: 'dash', 'giant-squid': 'dash', 'sea-lion': 'song', urchin: 'thud', frog: 'strike', human: 'dash', chicken: 'dash', custom: 'sonar' };
 
 /** What a controller's buttons mean, body by body, and how it finds its way about the sheets. */
 export class Controls {
@@ -37,7 +37,7 @@ export class Controls {
       case B.X: if (kit && (lb || rb)) { i.pad.spend(B.X); g.kits.use(lb ? 1 : 2); } else g.act(); break; case B.Y: if (g.sandbox.scale === 'atom') g.sandbox.forge(); else i.onBecome(); break; case B.L3: g.sandbox.god(); break;
       case B.LB: U[B.LB] = 'held'; break; case B.RB: if (lb) { U[B.LB] = U[B.RB] = 'spent'; this.cycle(1); } else U[B.RB] = 'held'; break;
       case B.View: if (lb) i.onTrophies(); else this.view = 0; break; case B.Menu: if (lb) i.onMute(); else g.openHub(); break; case B.R3: if (lb) { i.onLog(); break; } if (g.dir.world === 'ocean' && g.quest.hunt.aim()) break; if (!g.sandbox.cycle(1)) g.centre(); break;
-      case B.Up: case B.Down: if (lb && g.earth.mini.shown) { spend(); g.earth.mini.zoomBy(b === B.Up ? 1 : -1); } else if (rb && b === B.Down) { spend(); g.lens.open(); } else if (b === B.Up) i.onRise(); else i.onDive(); break; case B.Left: if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (god) g.sandbox.aim(1); else i.onWorld(); break;
+      case B.Up: case B.Down: if (lb && g.earth.mini.shown) { spend(); g.earth.mini.zoomBy(b === B.Up ? 1 : -1); } else if (rb && b === B.Down) { spend(); g.lens.open(); } else if (b === B.Up) i.onRise(); else i.onDive(); break; case B.Left: if (lb && !god) { spend(); g.openCamo(); } else if (god) g.sandbox.aim(-1); else i.onFeed(); break; case B.Right: if (lb && !god) { spend(); i.onAnimals(); } else if (god) g.sandbox.aim(1); else i.onWorld(); break;
     }
   }
   /** One along the rail. Pressed again mid-journey it moves on from there, and the last one chosen is where you end up. */
@@ -52,12 +52,12 @@ export class Controls {
     if (g.map.open) { const a = p.now?.axes ?? [0, 0, 0, 0]; g.map.frame(this.verbs(), p.name, p.down, Math.hypot(a[0], a[1]) > 0.2, Math.hypot(a[2], a[3]) > 0.2); }
   }
   /** What the body moves through. */
-  medium(): Medium { const g = this.g, e = g.eras.here; if (g.fungi.inside) return 'air'; if (e) return e.body.m.gait === 'ground' ? 'walk' : e.body.m.gait; if (g.dir.world !== 'ocean') return 'cosmos'; return g.body.flyer ? 'air' : g.form === 'crab' ? 'walk' : 'swim'; }
+  medium(): Medium { const g = this.g, e = g.eras.here; if (g.fungi.inside) return 'air'; if (e) return e.body.m.gait === 'ground' ? 'walk' : e.body.m.gait; if (g.dir.world !== 'ocean') return 'cosmos'; return g.body.flyer ? 'air' : g.body.afoot ? 'walk' : 'swim'; }
   verbs(): PadVerbs {
-    const g = this.g, F = FORMS[g.form], M = this.medium(), era = !!g.eras.here, ab = F.ability.toLowerCase(), bite = era ? ERA_STRIKE[g.form] : g.hunting ? STRIKE_NAME[g.form] : undefined, sea = !era && M !== 'cosmos', leaps = sea && g.body.m.leap > 0, hops = era ? g.eras.here!.body.m.hop > 0 : g.form === 'crab';
-    const k = kitOf(g.form), kit = k && { two: k.slots[1].name, three: k.slots[2].name }; const s = g.sandbox.scale; if (s) { const x = s === 'atom' ? 'smash' : 'use power'; return { move: s === 'atom' ? 'steer the electron' : s === 'star' ? 'move the well' : F.move, look: null, a: s === 'atom' ? 'magnetic pulse' : ab, b: null, x, lt: s === 'planet' ? 'pull the Moon' : s === 'atom' ? 'magnetic pulse' : ab, rt: s === 'planet' ? 'push the Moon' : s === 'atom' ? 'speed, smash' : 'faster', become: false, kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger' }; }
+    const g = this.g, F = FORMS[g.form], M = this.medium(), era = !!g.eras.here, ab = g.does.toLowerCase(), bite = era ? ERA_STRIKE[g.form] : g.hunting ? STRIKE_NAME[g.form] : undefined, sea = !era && M !== 'cosmos', leaps = sea && g.body.m.leap > 0, hops = era ? g.eras.here!.body.m.hop > 0 : g.body.afoot;
+    const k = g.kits.kit ?? kitOf(g.form), kit = k && { two: k.slots[1].name, three: k.slots[2].name }; const s = g.sandbox.scale; if (s) { const x = s === 'atom' ? 'smash' : 'use power'; return { move: s === 'atom' ? 'steer the electron' : s === 'star' ? 'move the well' : F.move, look: null, a: s === 'atom' ? 'magnetic pulse' : ab, b: null, x, lt: s === 'planet' ? 'pull the Moon' : s === 'atom' ? 'magnetic pulse' : ab, rt: s === 'planet' ? 'push the Moon' : s === 'atom' ? 'speed, smash' : 'faster', become: false, kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger' }; }
     const move = g.input.pitching ? `${M === 'air' ? 'fly' : M === 'swim' ? 'swim' : F.move}, ${settings.invertPitch ? 'down' : 'up'} climbs` : F.move; return {
-      move, look: M === 'cosmos' ? null : 'look', a: M === 'cosmos' ? ab : leaps ? 'breach, then flip' : M === 'walk' ? (hops ? 'jump' : 'charge') : 'rise',
+      move, look: M === 'cosmos' ? null : 'look', a: M === 'cosmos' ? ab : leaps ? 'breach, then flip' : M === 'walk' ? (hops ? (g.form === 'crab' && !era ? 'swim' : 'jump') : 'charge') : 'rise',
       b: M === 'swim' ? 'dive' : M === 'air' ? 'swoop' : era ? 'crouch' : g.form === 'crab' ? 'burrow' : null, x: bite ? `${bite.toLowerCase()} + ${ab}` : sea ? `dash + ${ab}` : ab, lt: M === 'cosmos' ? ab : g.quest.hunt.active ? 'slow, lock on' : 'slow', rt: M === 'cosmos' ? 'faster' : 'boost', become: M !== 'cosmos', kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger',
     };
   }

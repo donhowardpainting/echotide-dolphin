@@ -34,7 +34,7 @@ export class Input {
   /** Playing something with a bite: F strikes. */ hunter = () => false; onTap = (_x: number, _y: number) => {}; onGesture = () => {};
   onAbility = () => {}; onSlot = (_: 1 | 2) => {}; onStrike = () => {}; onBecome = () => {}; /** Space: out of the water, off the ground, or a flip. */ onJump = () => {}; /** C: down, or get low. */ onSink = () => {}; onSly = () => {}; onBreach = () => {}; onDash = () => {}; onDive = () => {}; onRise = () => {}; onRung = (_: number) => {};
   /** The travel key kept down. */ onWhistle = () => {}; onGod = () => {}; onAbyss = () => {}; onPossess = () => {}; /** `[` and `]`, `,` and `.`: along the deck, along the God bar. */ onDeck = (_: 1 | -1) => {}; onBar = (_: 1 | -1) => {}; onFire = () => {};
-  onLog = () => {}; onTrophies = () => {}; onSummon = () => {}; onLock = () => {}; onNews = () => {}; onLab = () => {}; onGuide = () => {}; onRail = () => {}; onFeed = () => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onWorld = () => {}; /** Close what is open, or open the menu. */ onEscape = () => {};
+  onLog = () => {}; onTrophies = () => {}; onSummon = () => {}; onLock = () => {}; onNews = () => {}; onLab = () => {}; onGuide = () => {}; onRail = () => {}; onAnimals = () => {}; onCamo = () => {}; onFeed = () => {}; onReset = () => {}; onMute = () => {}; onJournal = () => {}; onWorld = () => {}; /** Close what is open, or open the menu. */ onEscape = () => {};
   private readonly keys = new Set<string>(); private stickId = -1; private lookId = -1; private lastX = 0; private lastY = 0; private readonly moved = new Map<number, number>(); private wheel = 0; private wheelAt = 0; private held = false; private boostAt = 0; private call = -1;
 
   constructor(private readonly el: HTMLElement) {
@@ -71,7 +71,8 @@ export class Input {
   through(e: PointerEvent, click: () => void) { this.el.dispatchEvent(new PointerEvent('pointerdown', e)); this.over = this.moved.has(e.pointerId) ? click : null; }
 
   /** The one far world whose stick tips a nose: the plankton cell. */ cell = false; /** The left stick's up and down are the pitch of a body, and not a direction across the ground or the picture. */ get pitching() { return this.direct || this.medium === 'air' || this.cell; }
-  /** Up tips the nose up, for everything that swims or flies. */ get direct() { return settings.simple && (this.medium === 'swim' || this.medium === 'air'); }
+  /** Swimming sideways: a stick that pushes the way it points, as on the ground. */ crabwise = false;
+  /** Up tips the nose up, for everything that swims or flies. */ get direct() { return settings.simple && !this.crabwise && (this.medium === 'swim' || this.medium === 'air'); }
   /** The last thing used was a thumb on glass. */ get touchMode() { return this.pad.device === 'touch'; }
   get locked() { return document.pointerLockElement === this.el; }
   /** Take the mouse, if that is wanted. @returns true if this press was spent on it. */
@@ -98,7 +99,7 @@ export class Input {
     this.onGesture(); if (this.onMenuKey(c, e.shiftKey)) { e.preventDefault(); return; }
     if (this.blocked()) { if (a === 'menu') { if (!e.repeat) this.onEscape(); } else if (c === 'KeyL' && !e.repeat) this.onLab(); else if (this.onSheetKey(c)) e.preventDefault(); return; }
     if (a || c === 'Space' || c === 'Backspace' || c.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; this.touched = true; this.keys.add(c); if (a) { this.act(a); return; }
-    const own = settings.simple ? this.simple(c) : this.classic(c), any: Record<string, (() => void) | undefined> = { KeyZ: this.onDive, KeyX: this.onRise, Backspace: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, Backquote: this.onGod, KeyB: this.onAbyss, KeyP: this.onPossess, KeyK: this.onTrophies, KeyY: this.onSummon, KeyU: this.onLock, KeyO: this.onNews, BracketLeft: () => this.onDeck(-1), BracketRight: () => this.onDeck(1), Comma: () => this.onBar(-1), Period: () => this.onBar(1), Enter: t instanceof HTMLButtonElement ? undefined : this.onFire, KeyL: this.onLab, KeyI: this.onGuide, KeyH: this.onRail, KeyV: this.onFeed };
+    const own = settings.simple ? this.simple(c) : this.classic(c), any: Record<string, (() => void) | undefined> = { KeyZ: this.onDive, KeyX: this.onRise, Backspace: this.onReset, KeyM: this.onMute, KeyJ: this.onJournal, Backquote: this.onGod, KeyB: this.onAbyss, KeyP: this.onPossess, KeyK: this.onTrophies, KeyY: this.onSummon, KeyU: this.onLock, KeyO: this.onNews, BracketLeft: () => this.onDeck(-1), BracketRight: () => this.onDeck(1), Comma: () => this.onBar(-1), Period: () => this.onBar(1), Enter: t instanceof HTMLButtonElement ? undefined : this.onFire, KeyL: this.onLab, KeyI: this.onGuide, KeyH: this.onRail, KeyV: this.onFeed, Slash: () => { e.preventDefault(); this.onAnimals(); }, NumpadDivide: this.onAnimals, Digit7: this.onCamo, Numpad7: this.onCamo };
     if (c === this.caller) this.call = 0; else if (own) own(); else if (any[c]) any[c]!(); else { const m = /^(?:Digit|Numpad)([1-7])$/.exec(c); if (m) this.onRung(+m[1] - 1); }
   }
   /** One of the keys that can be moved. Out among the atoms and the stars Space is the power, and Q and T are the Moon. */

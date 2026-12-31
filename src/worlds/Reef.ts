@@ -1,6 +1,7 @@
 import { setFurDetail } from '../creatures/lod';
 import { DepthTexture, DoubleSide, Group, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector3, WebGLRenderTarget, Mesh, type WebGLRenderer } from 'three';
-import { Creature, type Env } from '../creatures/Creature';
+import { Creature, NEWCOMERS, type Env } from '../creatures/Creature';
+import { footOf } from '../animals/Locomotion';
 import { Ecosystem, type Habitat, type WildHooks } from '../creatures/Ecosystem';
 import { Jellies, School } from '../creatures/School';
 import { G, setClimate, sunUnder } from '../core/globals';
@@ -21,7 +22,7 @@ import { oceanSkin, skyDome } from './SeaSkin';
 import { Island } from './Island';
 import { Streaks } from './Streaks';
 import { Thermals, type Column } from './Thermals';
-import { channelX, Terrain, type Bed, TIDE } from './Terrain';
+import { channelX, REEF_C, Terrain, type Bed, TIDE } from './Terrain';
 import type { WorldRegion } from './WorldRegions';
 
 type Home = [x: number, z: number, orbit: number, depth: number];
@@ -34,11 +35,14 @@ const HOMES: Record<OceanForm, Home[]> = {
   orca: [[40, 8, 19, -6.5]], shark: [[34, -14, 11, -8.5], [30, 26, 12, -8], [32, -52, 13, -8.5], [-14, -22, 13, -5.5]],
   bird: [[-52, -8, 24, 11], [-78, -22, 26, 17], [-30, 6, 28, 13], [-90, -30, 22, 22], [-60, 20, 20, 9], [-20, -40, 30, 18]], butterfly: [], dragonfly: [],
   octopus: [[-6.5, -5, 2.6, -9], [12, -11, 2.8, -9], [-15, -22, 2.8, -9]], squid: [[9, -15, 6.5, -4.4], [11.5, -17.5, 6.5, -5], [-13, -4, 7, -4.2]], 'giant-squid': [[64, -34, 19, -33]], custom: [[3, 4, 8, -5]],
+  urchin: [[2, 8, 0.5, 0], [-6, -9, 0.5, 0], [9, -14, 0.5, 0], [-12, -20, 0.5, 0]], 'sea-lion': [[-20, 6, 7, -2.6], [-24, -12, 8, -3]], sardine: [[7, -8, 2.2, -4.6], [8.5, -9, 2.4, -5], [6, -10, 2.2, -4.2], [9, -7, 2.4, -4.8], [7.5, -11, 2.6, -5.2], [10, -9, 2.4, -4.4]],
+  human: [[8, 5, 6, -1.7]], jellyfish: [[-3, 5, 1.6, -3.4], [5, -3, 1.8, -3.9], [-9, -12, 1.8, -3.2], [14, 9, 1.8, -3.6]], chicken: [], frog: [],
 };
 /** Pod places relative to the matriarch: right, up, behind. The last body is always her calf, tucked in at her side. */
 const POD: [number, number, number][] = [[0, 0, 0], [-5.8, -0.6, 2.4], [3.8, 1.1, -7.6]], CALF: [number, number, number] = [2.5, -0.75, -0.3];
 /** Animals that belong to one shore, and stay on it. */
-const LOCAL = new Set<OceanForm>(['crab', 'butterfly', 'dragonfly']), NONE: readonly Vector3[] = [];
+export const LOCAL: ReadonlySet<OceanForm> = new Set<OceanForm>(['crab', 'butterfly', 'dragonfly', 'urchin', 'chicken', 'frog']);
+const NONE: readonly Vector3[] = [];
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0), F = V(), A = V(), B = V();
 
 /** Where hot rock comes through when iron is forged or the plates crack: along the sand channel and down the canyon's edge. */
@@ -58,14 +62,14 @@ const sunCam = (d: Vector3) => { const c = new OrthographicCamera(-104, 104, 104
 export class Reef implements Habitat {
   readonly scene = new Scene(); readonly cam = new PerspectiveCamera(60, 1, 0.05, 2600); /** Everybody alive in the current country. */ creatures: Creature[] = []; private readonly pool: Creature[] = []; country: Country; readonly island: Island;
   readonly ter = new Terrain(); readonly flora: Flora; readonly school: School; readonly jellies: Jellies; readonly fx: Particles; readonly rings: Rings; readonly pulses = new Pulses(); readonly streaks: Streaks; readonly splashes = new Splashes(); readonly thermals: Thermals;
-  readonly env: Env; readonly eco: Ecosystem; readonly elements: Elements; /** Kelp canyon, glowing abyss and shipwreck trench, beyond the edges of the reef. */ readonly biomes: Biomes; private readonly root = new Group(); private statics = new Group(); private bg: Mesh; private drift: Drift; private readonly homeShade: Shade; private shade: Shade; private basin: Basin | null = null; /** The home reef's shadows were lost while you were away. */ private faded = false; private readonly dark = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false }); above = 0; t = 0; private rnd; energyT = 0;
+  readonly env: Env; readonly eco: Ecosystem; readonly elements: Elements; /** Kelp canyon, glowing abyss and shipwreck trench, beyond the edges of the reef. */ readonly biomes: Biomes; private readonly root = new Group(); private statics = new Group(); private bg: Mesh; private drift: Drift; private readonly homeShade: Shade; private shade: Shade; private basin: Basin | null = null; /** The home reef's shadows were lost while you were away. */ private faded = false; private readonly dark = new MeshBasicMaterial({ side: DoubleSide, colorWrite: false }); above = 0; t = 0; private rnd; /** The dice of the animals that came later, so that theirs never move anybody else's. */ private late = rng(1); energyT = 0;
 
   constructor(private r: WebGLRenderer, readonly seed: number, country: Country, q: { detail: number; shadow: number }, on: Pick<Env, 'landed' | 'thread' | 'trick'> & { splash(c: Creature, v: number, out: boolean): void; dashed(c: Creature): void; moment(c: Creature, k: Moment, power: number): void; wild: WildHooks }) {
-    setFurDetail(q.detail); this.country = country; const s = this.scene, root = this.root; s.add(this.statics, root); this.statics.add(this.ter.mesh); this.flora = new Flora(root, this.statics, this.ter, seed, q.detail); this.ter.dig(); this.rnd = rng(seed); this.island = new Island(root, this.statics, this.ter, this.flora, seed, q.detail);
+    setFurDetail(q.detail); this.country = country; const s = this.scene, root = this.root; s.add(this.statics, root); this.statics.add(this.ter.mesh); this.flora = new Flora(root, this.statics, this.ter, seed, q.detail); this.ter.dig(); this.rnd = rng(seed); this.late = rng(seed ^ 0xa417); this.island = new Island(root, this.statics, this.ter, this.flora, seed, q.detail);
     this.fx = new Particles(s); this.rings = new Rings(s); this.streaks = new Streaks(s); this.school = new School(s, 280, seed); this.jellies = new Jellies(s, 11, seed); this.thermals = new Thermals(s, AIR.map((c) => [...c] as Column));
     this.env = { t: 0, view: { yaw: 0, pitch: 0 }, dashed: (c) => { this.dashed(c); on.dashed(c); }, ter: this.ter, flora: this.flora, rnd: () => this.rnd(), landed: on.landed, thread: on.thread, trick: (c, id) => { this.fling(c, 48); on.trick(c, id); }, surf: (x, z) => this.ter.surf(x, z, this.t), ground: (x, z) => this.groundAt(x, z), perches: () => (this.abroad ? NONE : this.island.perches), splash: (c, v, out) => { this.splash(c, v, out); on.splash(c, v, out); }, lift: (p) => this.thermals.lift(p), wake: (c) => this.bow(c), moment: (c, k, p) => { this.moment(c, k, p); on.moment(c, k, p); } };
     const most = (f: OceanForm) => Math.max(FAUNA[f], ...Object.values(COUNTRIES).map((c) => c.fauna[f] ?? 0));
-    for (const f of Object.keys(FAUNA) as OceanForm[]) for (let i = 0; i < most(f); i++) { const c = new Creature(f, this.pool.length, this.env.rnd); this.pool.push(c); s.add(c.skin.mesh); }
+    for (const f of Object.keys(FAUNA) as OceanForm[]) for (let i = 0; i < most(f); i++) { const c = new Creature(f, this.pool.length, f in NEWCOMERS ? this.late : this.env.rnd); this.pool.push(c); s.add(c.skin.mesh); }
 
     s.add(oceanSkin(), (this.bg = skyDome()));
     this.drift = new Drift(s, this.rnd); this.elements = new Elements(s, { height: (x, z) => this.ter.height(x, z), surf: (x, z) => this.ter.surf(x, z, this.t), fx: this.fx, rings: this.rings, pulses: this.pulses }, seed, VENTS, q.detail); this.biomes = new Biomes(s, this.ter, this, seed, q.detail);
@@ -115,16 +119,24 @@ export class Reef implements Habitat {
   groundAt(x: number, z: number) { let y = this.ter.height(x, z); if (this.abroad) return y; const n = this.flora.near(x, z); if (n) for (const d of n) { const q = d.r * d.r - (x - d.x) ** 2 - (z - d.z) ** 2; if (q > 0) y = Math.max(y, d.y + Math.sqrt(q) * 0.86); } return y; }
 
   reset() {
-    this.rnd = rng(this.seed); this.t = 0; this.env.t = 0; for (const a of this.flora.arches) a.done = -99; this.fx.clear(); this.rings.clear(); this.streaks.clear(); this.pulses.clear(); this.splashes.clear(); this.school.reset(); G.uEnergy.value = 0; this.energyT = 0; this.elements.reset(); this.biomes.reset(); const k: Partial<Record<OceanForm, number>> = {};
-    for (const c of this.creatures) {
-      const i = (k[c.form] = (k[c.form] ?? -1) + 1); c.player = c.yours = c.isCalf = false; c.follow = c.pod = c.podId = null; c.scale = c.form === 'custom' ? SPECIMEN.genome.size : 1; c.vigor = 1; c.away = 0; c.glow = c.inking = 0; c.leapT = 7 + this.rnd() * 14; c.phase = this.rnd() * 6;
-      if (c.form === 'crab') this.homeCrab(c, i); else if (isInsect(c.form)) { const m = this.island.meadow; c.anchor.set(m.x + (this.rnd() - 0.5) * 7, 0, m.z + (this.rnd() - 0.5) * 7); c.orbit = 1.6 + this.rnd() * 2.6; c.depth = 0.7 + this.rnd() * 0.7; c.perchT = 1 + this.rnd() * 9; }
+    this.rnd = rng(this.seed); this.late = rng(this.seed ^ 0xa417); this.t = 0; this.env.t = 0; for (const a of this.flora.arches) a.done = -99; this.fx.clear(); this.rings.clear(); this.streaks.clear(); this.pulses.clear(); this.splashes.clear(); this.school.reset(); G.uEnergy.value = 0; this.energyT = 0; this.elements.reset(); this.biomes.reset(); const k: Partial<Record<OceanForm, number>> = {};
+    for (const c of this.creatures) this.apart(c, () => {
+      if (c.stage) c.age(null); const i = (k[c.form] = (k[c.form] ?? -1) + 1); c.player = c.yours = c.isCalf = false; c.follow = c.pod = c.podId = null; c.scale = c.form === 'custom' ? SPECIMEN.genome.size : 1; c.vigor = 1; c.away = 0; c.glow = c.inking = 0; c.leapT = 7 + this.rnd() * 14; c.phase = this.rnd() * 6;
+      if (c.form === 'crab') this.homeCrab(c, i); else if (c.form === 'chicken' || c.form === 'frog') { const m = this.island.meadow, s = this.strand(c.form === 'frog' ? 0.12 : 0.5, A); if (c.form === 'frog') c.anchor.set(s.x + (i - 1) * 0.5, 0, s.z + (i - 1) * 1.3); else c.anchor.set(m.x + (s.x - m.x) * (0.35 + 0.25 * i), 0, m.z + (s.z - m.z) * (0.35 + 0.25 * i) + (i - 1) * 1.6); c.orbit = c.form === 'frog' ? 0.8 : 1.8; c.depth = 0; } else if (isInsect(c.form)) { const m = this.island.meadow; c.anchor.set(m.x + (this.rnd() - 0.5) * 7, 0, m.z + (this.rnd() - 0.5) * 7); c.orbit = 1.6 + this.rnd() * 2.6; c.depth = 0.7 + this.rnd() * 0.7; c.perchT = 1 + this.rnd() * 9; }
       else { const H = HOMES[c.form], h = H[i % H.length], o = Math.floor(i / H.length) * 7; c.anchor.set(h[0] + o, 0, h[1] + o); c.orbit = h[2]; c.depth = h[3]; if (c.form === 'orca' && this.country.id === 'norway') { c.anchor.set(14, 0, -10); c.orbit = 17; c.depth = -5; } if (c.form === 'custom' && c.flyer) { c.anchor.set(-30, 0, 4); c.orbit = 20; c.depth = 10; } }
       const a = this.rnd() * TAU, r = c.form === 'crab' ? this.rnd() * 0.6 : c.orbit, x = c.anchor.x + Math.cos(a) * r, z = c.anchor.z + Math.sin(a) * r, dir = c.id % 2 ? 1 : -1, g = this.groundAt(x, z);
-      const y = c.form === 'crab' ? g + 0.034 : c.form === 'octopus' ? g + REST : c.flyer ? Math.max(g, 0) + c.depth : Math.max(c.depth, this.ter.height(x, z) + c.m.clear + 0.6); c.place(x, y, z, Math.atan2(Math.sin(a) * dir, -Math.cos(a) * dir)); c.pose(0.016);
-    }
+      const y = c.form === 'crab' ? g + 0.034 : c.form === 'octopus' ? g + REST : this.stands(c) ? g + this.stands(c) : c.flyer ? Math.max(g, 0) + c.depth : Math.max(c.depth, this.ter.height(x, z) + c.m.clear + 0.6); c.place(x, y, z, Math.atan2(Math.sin(a) * dir, -Math.cos(a) * dir)); c.pose(0.016);
+    });
     this.formPod(); this.eco.reset(); this.env.t = 0;
   }
+  /** Do this with the dice that belong to this body. */
+  private apart(c: Creature, f: () => void) { if (!(c.form in NEWCOMERS)) { f(); return; } const was = this.rnd; this.rnd = this.late; try { f(); } finally { this.rnd = was; } }
+  /** How high the middle of a body is when it stands on the ground, or 0 for those that never do. */
+  private stands(c: Creature) { return c.gait === 'foot' || c.form === 'frog' ? footOf(c)!.h * c.unitScale : 0; }
+  /** Walk from the meadow toward the open sea until the ground is this low. */
+  strand(low: number, o = V()) { const m = this.island.meadow, dx = REEF_C.x - m.x, dz = REEF_C.z - m.z, l = Math.hypot(dx, dz) || 1; for (let d = 0; d < l; d += 0.4) { o.set(m.x + (dx / l) * d, 0, m.z + (dz / l) * d); if (this.ter.height(o.x, o.z) <= low) break; } o.y = this.groundAt(o.x, o.z); return o; }
+  /** Set a crab down where a crab would live. */
+  homestead(c: Creature) { this.homeCrab(c, 0); c.place(c.anchor.x, this.groundAt(c.anchor.x, c.anchor.z) + 0.034 * c.unitScale, c.anchor.z, 0.4); }
   /** Let the Lab's current design loose here. There is only ever one of it. */
   adopt(): Creature {
     this.dismiss(); const c = new Creature('custom', this.pool.reduce((m, k) => Math.max(m, k.id), 0) + 1, this.env.rnd); c.scale = SPECIMEN.genome.size; c.anchor.set(3, 0, 4); c.orbit = 8; c.depth = c.flyer ? 10 : -5; this.pool.push(c); this.creatures.push(c); this.scene.add(c.skin.mesh); return c;
@@ -142,7 +154,7 @@ export class Reef implements Habitat {
   find(f: OceanForm, near: Vector3, not?: Creature | null): Creature { let b: Creature | null = null, d = 1e9; for (const c of this.creatures) if (c.form === f && c !== not) { const q = c.pos.distanceToSquared(near) * (c.yours ? 0.15 : 1) + (c.away > 0 ? 1e6 : 0) + (c.isCalf ? 1e4 : 0); if (q < d) { d = q; b = c; } } if (!b && this.abroad) { this.onHome(); return this.find(f, near, not); } if (b?.away) this.eco.comeBack(b); return b!; }
 
   private splash(c: Creature, v: number, out: boolean) {
-    const p = c.pos; if (c.form === 'crab') { this.sand(p, 7, 0.10); return; }
+    const p = c.pos; if (c.gait === 'crab' || c.afoot) { this.sand(p, c.gait === 'crab' ? 7 : 4, 0.10); return; }
     const k = c.size / 2.5, s = clamp(v / 10, 0.3, 1.5), n = Math.round(clamp(300 * s * Math.sqrt(k), 14, 540)); if (v > 2.4) { const w = clamp(s * Math.sqrt(k) * 0.9, 0.4, 3); this.splashes.fire(p.x, p.z, w); if (!out && v > 6) this.splashes.fire(p.x + c.vel.x * 0.12, p.z + c.vel.z * 0.12, w * 0.55); } const y = this.ter.surf(p.x, p.z, this.t), R = this.env.rnd;
     for (let i = 0; i < n; i++) { const a = R() * 6.28, u = R(), o = (0.7 + u) * s * 2.1 * Math.sqrt(k), r = R() * 0.5 * k; this.fx.emit(SPRAY, p.x + Math.cos(a) * r, y + 0.1, p.z + Math.sin(a) * r, Math.cos(a) * o + c.vel.x * 0.28, (1.6 + R() * 6.4) * s * Math.sqrt(k), Math.sin(a) * o + c.vel.z * 0.28, (0.018 + Math.pow(R(), 5) * 0.15) * Math.sqrt(k), 0.8 + R() * 1.1); }
     for (let i = 0; i < n * 0.17; i++) { const a = R() * 6.28, u = R(); this.fx.emit(MIST, p.x + Math.cos(a) * 0.4 * k, y + 0.2, p.z + Math.sin(a) * 0.4 * k, Math.cos(a) * 1.6 * u + c.vel.x * 0.2, (1.5 + 4 * R()) * s, Math.sin(a) * 1.6 * u + c.vel.z * 0.2, (0.5 + R() * 0.8) * Math.sqrt(k), 0.9 + R() * 0.8); }
@@ -159,7 +171,7 @@ export class Reef implements Habitat {
   /** The kick at the start of a dash: a ring of pushed water, then bubbles, or sand if there is ground to kick. */
   private dashed(c: Creature) {
     const p = c.pos, f = c.vel.length() > 0.3 ? F.copy(c.vel).normalize().clone() : c.forward(F).clone(), R = this.env.rnd, z = c.size; if (c !== this.star && p.distanceToSquared(this.cam.position) > 2500) return;
-    if (c.form === 'crab') { this.sand(p, 18, 0.13); return; } this.rings.fire(0, A.copy(p).addScaledVector(f, -z * 0.2), f, -z * 0.9, z * 0.10, z * 0.62, 0.55, c.burst.def.tint, 0, 0.7); if (c.flyer || p.y > 0) return;
+    if (c.afoot) { this.sand(p, c.form === 'crab' ? 18 : 9, 0.13); return; } this.rings.fire(0, A.copy(p).addScaledVector(f, -z * 0.2), f, -z * 0.9, z * 0.10, z * 0.62, 0.55, c.burst.def.tint, 0, 0.7); if (c.flyer || p.y > 0) return;
     const n = Math.round(26 + 6 * Math.sqrt(z)); for (let i = 0; i < n; i++) { const a = R() * TAU, r = z * 0.13 * Math.sqrt(R()), u = R() * z * 0.45; this.fx.emit(BUBBLE, p.x - f.x * u + Math.cos(a) * r, p.y - f.y * u + Math.sin(a) * r, p.z - f.z * u + Math.cos(a + 2) * r, -f.x * R() * z * 0.6, -f.y * R() * z * 0.6, -f.z * R() * z * 0.6, (0.008 + Math.pow(R(), 3) * 0.04) * Math.sqrt(z / 2.5), 0.7 + R() * 0.9); }
     if (c.form !== 'octopus' && c.form !== 'squid') return; /* the mantle slams shut: one hard column of water, straight back out of the siphon */ for (let i = 0; i < 3; i++) this.rings.fire(0, A.copy(p).addScaledVector(f, -z * 0.35), f, -z * (2.2 + i * 1.3), z * 0.05, z * (0.26 + i * 0.06), 0.6, c.burst.def.tint, i * 0.05, 0.7);
     for (let i = 0; i < 34; i++) { const v = z * (2 + 4 * R()), a = R() * TAU, r = z * 0.05; this.fx.emit(BUBBLE, p.x - f.x * z * 0.3 + Math.cos(a) * r, p.y - f.y * z * 0.3 + Math.sin(a) * r, p.z - f.z * z * 0.3 + Math.cos(a + 2) * r, -f.x * v, -f.y * v, -f.z * v, 0.006 + Math.pow(R(), 3) * 0.03, 0.6 + R() * 0.8); } if (c === this.star) this.env.moment(c, 'jet', 1);
@@ -178,6 +190,11 @@ export class Reef implements Habitat {
       case 'burrow': this.sand(p, 42, 0.15); break;
       case 'ambush': this.sand(p, Math.round(36 * power), 0.22); this.rings.fire(0, p, UP, 0, 0.04, 0.55 * power, 0.5, '#F2DFB6', 0, 0.7); break;
       case 'plunge': if (z > 0.5) { this.rings.fire(0, A.set(p.x, y + 0.05, p.z), UP, 0, 0.3, z * 2.6, 0.8, '#F7FBF9', 0, 0.6); for (let i = 0; i < 70; i++) { const a = R() * TAU, u = R(); fx.emit(SPRAY, p.x + Math.cos(a) * 0.3, y + 0.1, p.z + Math.sin(a) * 0.3, c.vel.x * 0.45 * u + Math.cos(a) * 1.6, 3 + R() * 7, c.vel.z * 0.45 * u + Math.sin(a) * 1.6, 0.02 + Math.pow(R(), 3) * 0.09, 0.9 + R() * 0.7); } } break;
+      case 'haul-out': case 'launch': this.sand(p, Math.round(10 + 20 * Math.min(1, z)), 0.10); for (let i = 0; i < 40 * Math.sqrt(z); i++) { const a = R() * TAU; fx.emit(SPRAY, p.x + Math.cos(a) * z * 0.3, y + 0.04, p.z + Math.sin(a) * z * 0.3, Math.cos(a) * z * 0.7, (0.4 + R() * 1.6) * Math.sqrt(z), Math.sin(a) * z * 0.7, (0.008 + R() * 0.02) * Math.sqrt(z), 0.6 + R() * 0.5); } break;
+      case 'paddle': this.sand(p, 16, 0.10); for (let i = 0; i < 22; i++) fx.emit(BUBBLE, p.x + (R() - 0.5) * 0.2, p.y, p.z + (R() - 0.5) * 0.2, (R() - 0.5) * 0.4, 0.3 * R(), (R() - 0.5) * 0.4, 0.003 + R() * 0.007, 0.9 + R()); break;
+      case 'settle': this.sand(p, 10, 0.08); break;
+      case 'low-breath': c.mouth(A); for (let i = 0; i < 24; i++) fx.emit(BUBBLE, A.x + (R() - 0.5) * 0.1, A.y + R() * 0.2, A.z + (R() - 0.5) * 0.1, (R() - 0.5) * 0.3, 0.6 + R() * 0.5, (R() - 0.5) * 0.3, 0.006 + R() * 0.02, 1.5 + R()); break;
+      case 'air': this.rings.fire(0, A.set(p.x, y + 0.02, p.z), UP, 0, 0.2, 1.5, 1.2, '#BFF6FF', 0, 0.5); for (let i = 0; i < 10; i++) fx.emit(MIST, p.x, y + 0.15, p.z, (R() - 0.5) * 0.4, 0.4 + R() * 0.4, (R() - 0.5) * 0.4, 0.06 + R() * 0.08, 0.6); break;
       case 'jet': case 'leap': case 'splashdown': case 'soar': case 'dive': break;
     }
   }
@@ -202,6 +219,7 @@ export class Reef implements Habitat {
   /** Everything Space can do in the sea. Returns how many living things it touched. */
   ability(c: Creature): number {
     const p = c.pos, f = c.forward(F).clone(), sc = this.school, R = this.env.rnd; c.act = 1; let hits = 0; const count = (r: number) => { for (const o of this.creatures) if (o !== c && o.pos.distanceTo(p) < r) { hits++; } hits += sc.within(p, r) > 20 ? 1 : 0; };
+    if (c.stage?.body || c.form in NEWCOMERS) { if (this.small(c, f, count)) return hits; }
     if (c.form === 'dolphin') { const o = p.clone().addScaledVector(f, 1.35); for (let i = 0; i < 5; i++) this.rings.fire(0, o, f, 15, 0.12, 2.9, 1.5, '#6CF6FF', i * 0.13, 1.5 - i * 0.14); const far = 30 * world.sonar; this.pulses.fire(o, 24, 52 * world.sonar, '#6CF6FF', 1.35); count(far); for (const o2 of this.creatures) if (o2 !== c && o2.pos.distanceTo(p) < far) o2.glow = Math.max(o2.glow, 0.24); }
     else if (c.form === 'whale') { const o = p.clone().addScaledVector(f, 6); for (let i = 0; i < 4; i++) { this.rings.fire(1, o, UP, 0, 1.5, 34, 3.2, i % 2 ? '#1FB6C1' : '#6CF6FF', i * 0.42, 0.34); this.rings.fire(0, o, f, 13, 1.6, 12, 2.7, '#6CF6FF', i * 0.3, 1); } this.pulses.fire(o, 24, 120, '#6CF6FF', 1.6); this.pulses.fire(o, 15, 90, '#1FB6C1', 1.5); this.energyT = Math.max(this.energyT, 7); sc.herd = { c: p.clone().addScaledVector(f, 17).add(V(0, 1.5, 0)), t: 11, r: 6.5, dir: f.clone().multiplyScalar(3.4) }; count(70); }
     else if (c.form === 'crab') { c.snapK = 1; const o = p.clone().addScaledVector(f, 0.13).add(V(0, 0.03, 0)), d = f.clone().multiplyScalar(0.5).add(UP).normalize(); for (let i = 0; i < 3; i++) this.rings.fire(2, o, d, 0.85 - i * 0.12, 0.025, 0.17 + i * 0.05, 2.3, '#F7FBF9', i * 0.16, 0.8); this.pulses.fire(o, 3.2, 6, '#FFB84D', 1.2); this.sand(o, 26, 0.16); for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.28; A.set(1, 0, 0).cross(d).normalize(); B.crossVectors(d, A); A.multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a)); this.fx.emit(BUBBLE, o.x + A.x * 0.03, o.y, o.z + A.z * 0.03, A.x * 0.10 + d.x * 0.6, d.y * 0.7 + R() * 0.2, A.z * 0.10 + d.z * 0.6, 0.003 + R() * 0.007, 1.8 + R() * 1.6); } count(7); }
@@ -223,6 +241,25 @@ export class Reef implements Habitat {
     return hits;
   }
 
+  /** The signature of the newer animals, and of anyone who is not grown up yet. @returns true if that was all of it. */
+  private small(c: Creature, f: Vector3, count: (r: number) => void): boolean {
+    const p = c.pos, sc = this.school, R = this.env.rnd, z = c.size, spark = (n: number, w: number, v: number, s: number, hue = () => R()) => { for (let i = 0; i < n; i++) this.fx.emit(SPARK, p.x + (R() - 0.5) * w, p.y + (R() - 0.3) * w, p.z + (R() - 0.5) * w, (R() - 0.5) * v, (R() - 0.3) * v, (R() - 0.5) * v, s * (0.5 + R()), 0.7 + R() * 0.9, hue()); };
+    const id = c.stage?.body?.model ?? c.form; switch (id) {
+      case 'urchin': c.guard = 2.6; c.speed = 0; this.rings.fire(1, p, UP, 0, 0.03, 0.42, 0.9, '#B78CFF', 0, 0.7); this.rings.fire(1, p, UP, 0, 0.03, 0.62, 1.3, '#FF9FD8', 0.12, 0.4); this.sand(p, 8, 0.05); for (const o of this.creatures) if (o !== c && !o.player && o.pos.distanceTo(p) < 1.6) { if (o.mind.foe === c) o.mind.rest(); o.vel.addScaledVector(A.copy(o.pos).sub(p).normalize(), 1.2); } count(3); break;
+      case 'sea-lion': { c.bark = 1.0; const o = c.mouth(new Vector3()); for (let i = 0; i < 3; i++) this.rings.fire(0, o, f, 9, 0.12, 1.9, 1.1, i % 2 ? '#F2DFB6' : '#FFB84D', i * 0.17, 0.9); this.pulses.fire(p, 20, 34, '#FFB84D', 1); if (!c.ashore) { c.barrel = TAU * (c.turnV < 0 ? 1 : -1); c.dash = 1; for (let i = 0; i < 40; i++) { const a = R() * TAU; this.fx.emit(BUBBLE, p.x + Math.cos(a) * 0.4 - f.x * R(), p.y + Math.sin(a) * 0.4, p.z - f.z * R(), c.vel.x * 0.2 + R() - 0.5, R() - 0.3, c.vel.z * 0.2 + R() - 0.5, 0.01 + R() * 0.03, 0.9 + R()); } } for (const k of this.creatures) if (k.form === 'sea-lion' && k !== c && k.pos.distanceTo(p) < 40) { k.bark = 1; k.act = 1; } count(24); break; }
+      case 'sardine': sc.herd = { c: p.clone().addScaledVector(f, 1.6), t: 9, r: 2.4, dir: f.clone().multiplyScalar(0.8) }; for (let i = 0; i < 4; i++) this.rings.fire(1, A.copy(p).setY(p.y - 0.9 + i * 0.6), UP, 0, 0.3, 2.9, 1.8, i % 2 ? '#F7FBF9' : '#BFE6FF', i * 0.13, 0.5); this.pulses.fire(p, 9, 22, '#BFE6FF', 1); spark(30, 1.4, 1.6, 0.02, () => 0.8 + R() * 0.2); for (const k of this.creatures) if (k !== c && k.form === 'sardine' && k.pos.distanceTo(p) < 40) { k.follow = c; k.orbit = 1.1; k.glow = Math.max(k.glow, 0.2); } count(12); break;
+      case 'chicken': if (c.held <= 0 && c.flutter <= 0) { c.flutter = 1.15; c.vy = 1.75; c.grounded = false; c.pos.y += 0.02; c.aloft = 0; } for (let i = 0; i < 12; i++) this.fx.emit(MIST, p.x + (R() - 0.5) * 0.4, p.y, p.z + (R() - 0.5) * 0.4, (R() - 0.5) * 0.5, 0.2 * R(), (R() - 0.5) * 0.5, 0.03 + R() * 0.03, 0.5); this.sand(p, 6, 0.06); count(6); break;
+      case 'human': c.glideT = 3; c.dash = 1; for (let i = 0; i < 3; i++) this.rings.fire(0, p, f, -1.6, 0.3, 1.2, 1, '#6CF6FF', i * 0.12, 0.8); for (let i = 0; i < 18; i++) this.fx.emit(BUBBLE, p.x - f.x * z * 0.5 + (R() - 0.5) * 0.3, p.y + (R() - 0.5) * 0.3, p.z - f.z * z * 0.5 + (R() - 0.5) * 0.3, 0, R() * 0.4, 0, 0.006 + R() * 0.015, 1 + R()); count(12); break;
+      case 'jellyfish': c.glow = 1; for (let i = 0; i < 4; i++) this.rings.fire(1, p, UP, 0, 0.12, 2.4, 1.9, ['#6CF6FF', '#B78CFF', '#FF9FD8', '#6CF6FF'][i], i * 0.2, 0.6); this.pulses.fire(p, 7, 16, '#6CF6FF', 1.3); spark(46, 0.4, 0.7, 0.02, () => R() * 0.25); for (const k of this.creatures) if (k !== c && k.pos.distanceTo(p) < 3.4) { if (k.mind.foe === c) k.mind.rest(); if (k.size < 4) k.stun = Math.max(k.stun, 0.7); } count(8); break;
+      case 'frog': case 'froglet': c.bite = 1; c.held = Math.max(c.held, 0.12); this.rings.fire(0, c.mouth(new Vector3()), f, 1.5, 0.004, 0.05 * (z / 0.1), 0.35, '#FF9FD8', 0, 0.8); spark(10, 0.05, 0.3, 0.006, () => 0.3); count(1.5); break;
+      case 'tadpole': case 'zoea': c.dash = 0.6; for (let i = 0; i < 16; i++) this.fx.emit(BUBBLE, p.x + (R() - 0.5) * z, p.y, p.z + (R() - 0.5) * z, (R() - 0.5) * 0.1, 0.1 * R(), (R() - 0.5) * 0.1, 0.0015 + R() * 0.003, 0.8 + R()); spark(12, z * 1.4, 0.12, 0.004, () => 0.15); this.pulses.fire(p, 1, 2, '#BFF6FF', 0.6); count(1); break;
+      case 'caterpillar': c.held = 0.4; spark(12, 0.08, 0.2, 0.006, () => 0.4); count(1); break;
+      case 'chrysalis': c.glow = 1; for (let i = 0; i < 3; i++) this.rings.fire(1, p, UP, 0, 0.02, 0.35, 1.3, i % 2 ? '#FFB84D' : '#9BE86C', i * 0.16, 0.8); this.pulses.fire(p, 2, 4, '#FFB84D', 1.2); spark(36, 0.1, 0.35, 0.008, () => 0.6 + R() * 0.3); count(2); break;
+      case 'hatchling': case 'young-turtle': c.dash = 1; if (c.afoot) this.sand(p, 14, 0.08); else this.rings.fire(0, p, f, -1.4, z * 0.3, z * 1.3, 0.9, '#1FB6C1', 0, 1); this.pulses.fire(p, 4, 6, '#1FB6C1', 0.8); count(5); break;
+      default: return false;
+    } return true;
+  }
+
   /** Whatever sense or weapon the Lab gave it, tried out in water. */
   private engineered(c: Creature, f: Vector3) {
     const p = c.pos, R = this.env.rnd, L = c.size, near = (r: number) => this.creatures.filter((o) => o !== c && o.away <= 0 && o.pos.distanceTo(p) < r); let n = 0; switch (SPECIMEN.genome.ability) {
@@ -238,26 +275,27 @@ export class Reef implements Habitat {
   step(dt: number, player: Creature | null, ctl: Parameters<Creature['step']>[1]) {
     this.star = player; this.t = this.env.t = G.uTime.value; const R = this.env.rnd; this.energyT = Math.max(0, this.energyT - dt); G.uEnergy.value = damp(G.uEnergy.value, this.energyT > 0 ? 1 : 0, 1.2, dt);
     this.eco.step(dt, player); this.elements.step(dt, this.cam.position); this.empower(dt, player);
-    for (const c of this.creatures) {
-      if (c.away > 0) continue; c.step(dt, c === player ? ctl : null, this.env); if (c.air && c.tricks.cur && R() < dt * 60) this.fling(c, 1 + Math.round(7 * c.tricks.whirl)); if (c.air && c.airT < 1.1 && c.pos.distanceToSquared(this.cam.position) < 900) for (let i = 0; i < 3; i++) if (R() < dt * 55) { const f = c.forward(F), u = (R() - 0.35) * c.size * 0.8, g = c.size * 0.09; this.fx.emit(SPRAY, c.pos.x - f.x * u + (R() - 0.5) * g, c.pos.y - f.y * u - g, c.pos.z - f.z * u + (R() - 0.5) * g, c.vel.x * 0.55 + R() - 0.5, c.vel.y * 0.45, c.vel.z * 0.55 + R() - 0.5, 0.02 + R() * 0.05, 0.9 + R() * 0.5); }
+    for (const c of this.creatures) this.apart(c, () => {
+      if (c.away > 0) return; c.step(dt, c === player ? ctl : null, this.env); if (c.air && c.tricks.cur && R() < dt * 60) this.fling(c, 1 + Math.round(7 * c.tricks.whirl)); if (c.air && c.airT < 1.1 && c.pos.distanceToSquared(this.cam.position) < 900) for (let i = 0; i < 3; i++) if (R() < dt * 55) { const f = c.forward(F), u = (R() - 0.35) * c.size * 0.8, g = c.size * 0.09; this.fx.emit(SPRAY, c.pos.x - f.x * u + (R() - 0.5) * g, c.pos.y - f.y * u - g, c.pos.z - f.z * u + (R() - 0.5) * g, c.vel.x * 0.55 + R() - 0.5, c.vel.y * 0.45, c.vel.z * 0.55 + R() - 0.5, 0.02 + R() * 0.05, 0.9 + R() * 0.5); }
       if (c.inking > 0) { c.inking -= dt; this.ink(c, 0.5); if (R() < 0.4) this.ink(c, 0.5); }
       if ((c.burst.active || c.stoop > 0.4 || (c === player && c.coast > 0 && c.speed > c.m.boost * 0.8)) && !c.air && (c === player || c.pos.distanceToSquared(this.cam.position) < 900)) this.streaks.trail(c, dt, R);
       if (c.ride > 0.3 && R() < dt * 42 * c.ride) { const f = c.forward(F), u = (R() - 0.6) * c.size; this.fx.emit(R() < 0.5 ? SPARK : BUBBLE, c.pos.x + f.x * u + (R() - 0.5) * 0.7, c.pos.y + 0.1 + (R() - 0.5) * 0.5, c.pos.z + f.z * u + (R() - 0.5) * 0.7, c.vel.x * 0.3, 0.5 + R() * 0.8, c.vel.z * 0.3, 0.012 + R() * 0.02, 0.7 + R() * 0.7, 0.1 + R() * 0.3); }
-      if (c.flyer) { this.wake(c, dt); continue; }
-      if (c.gripping) { if (c === player && c.speed > 0.7 && c.exhale(dt, 7)) this.sand(A.copy(c.pos).setY(c.pos.y - REST), 1, 0.05); if (c.glow > 0.3 && R() < dt * 8) this.fx.emit(SPARK, c.pos.x + (R() - 0.5) * 0.6, c.pos.y, c.pos.z + (R() - 0.5) * 0.6, 0, 0.2, 0, 0.03, 1.2, R()); continue; }
-      if (c.air || c.form === 'crab') { if (c.form === 'crab' && c === player && c.speed > 0.4 && c.grounded && c.exhale(dt, 9)) this.sand(c.pos, 1, 0.05); continue; }
-      const fast = c.speed / c.m.cruise; if ((c === player || fast > 1.5) && c.form !== 'fish' && c.exhale(dt, (fast > 1.4 ? 90 : 12) * (c.form === 'dolphin' ? 1 : 0.5))) { const f = c.forward(F), k = c.size * 0.5, sd = R() < 0.5 ? -1 : 1, w = c.size * 0.11; this.fx.emit(BUBBLE, c.pos.x - f.x * k + Math.cos(c.yaw) * w * sd, c.pos.y - f.y * k, c.pos.z - f.z * k - Math.sin(c.yaw) * w * sd, c.vel.x * 0.12, c.vel.y * 0.12, c.vel.z * 0.12, (0.008 + Math.pow(R(), 3) * 0.035) * Math.sqrt(c.size / 2.5), 0.8 + R() * 1.3); }
+      if (c.flyer) { this.wake(c, dt); return; }
+      if (c.gripping) { if (c === player && c.speed > 0.7 && c.exhale(dt, 7)) this.sand(A.copy(c.pos).setY(c.pos.y - REST), 1, 0.05); if (c.glow > 0.3 && R() < dt * 8) this.fx.emit(SPARK, c.pos.x + (R() - 0.5) * 0.6, c.pos.y, c.pos.z + (R() - 0.5) * 0.6, 0, 0.2, 0, 0.03, 1.2, R()); return; }
+      if (c.air || c.afoot) { if (c.afoot && c === player && c.grounded && c.speed > 0.4 && c.size > 0.05 && c.exhale(dt, 9)) this.sand(c.pos, 1, 0.05 * Math.min(1, c.size / 0.2)); return; }
+      if (c.paddling || c.gait === 'drift') { if (c === player && c.speed > 0.15 && c.exhale(dt, c.paddling ? 26 : 5)) this.fx.emit(BUBBLE, c.pos.x + (R() - 0.5) * c.size, c.pos.y, c.pos.z + (R() - 0.5) * c.size, -c.vel.x * 0.1, 0.05, -c.vel.z * 0.1, 0.002 + R() * 0.004, 0.6 + R() * 0.6); if (c.glow > 0.3 && R() < dt * 12) this.fx.emit(SPARK, c.pos.x + (R() - 0.5) * c.size, c.pos.y + (R() - 0.5) * c.size, c.pos.z + (R() - 0.5) * c.size, 0, 0.1, 0, 0.012, 1.4, R() * 0.3); return; }
+      const fast = c.speed / c.m.cruise; if ((c === player || fast > 1.5) && c.form !== 'fish' && c.form !== 'sardine' && c.exhale(dt, (fast > 1.4 ? 90 : 12) * (c.form === 'dolphin' ? 1 : 0.5))) { const f = c.forward(F), k = c.size * 0.5, sd = R() < 0.5 ? -1 : 1, w = c.size * 0.11; this.fx.emit(BUBBLE, c.pos.x - f.x * k + Math.cos(c.yaw) * w * sd, c.pos.y - f.y * k, c.pos.z - f.z * k - Math.sin(c.yaw) * w * sd, c.vel.x * 0.12, c.vel.y * 0.12, c.vel.z * 0.12, (0.008 + Math.pow(R(), 3) * 0.035) * Math.sqrt(c.size / 2.5), 0.8 + R() * 1.3); }
       if (c.glow > 0.3 && R() < dt * 14) this.fx.emit(SPARK, c.pos.x + (R() - 0.5) * c.size * 0.5, c.pos.y + (R() - 0.5) * c.size * 0.2, c.pos.z + (R() - 0.5) * c.size * 0.5, 0, 0.3, 0, 0.03 * Math.sqrt(c.size), 1.4, R());
-    }
-    this.school.leader = player?.form === 'fish' ? player.pos : null; const th = this.creatures.filter((c) => c.size > 1.2 && !c.air && !c.flyer && !c.away).map((c) => ({ p: c.pos, r: c.form === 'whale' ? 8.5 : 1.9 + c.speed * 0.13 })); this.school.step(dt, this.ter, th);
+    });
+    this.school.leader = player?.form === 'fish' || player?.form === 'sardine' ? player.pos : null; const th = this.creatures.filter((c) => c.size > 1.2 && !c.air && !c.flyer && !c.away).map((c) => ({ p: c.pos, r: c.form === 'whale' ? 8.5 : 1.9 + c.speed * 0.13 })); this.school.step(dt, this.ter, th);
     this.fx.step(dt, this.t); this.rings.step(dt); this.streaks.step(dt); this.thermals.step(dt, !!player?.flyer); this.pulses.step(dt); this.splashes.step(dt); if (!this.abroad) this.biomes.step(dt, player, this.cam.position, false);
-    const eye = this.cam.position, near = this.creatures.filter((c) => !c.air && !c.away && (c.form !== 'fish' || c === player)).sort((a, b) => (a === player ? -1 : b === player ? 1 : a.pos.distanceToSquared(eye) / a.size - b.pos.distanceToSquared(eye) / b.size)), blobs = G.uBlob.value;
+    const eye = this.cam.position, near = this.creatures.filter((c) => !c.air && !c.away && ((c.form !== 'fish' && c.size > 0.05) || c === player)).sort((a, b) => (a === player ? -1 : b === player ? 1 : a.pos.distanceToSquared(eye) / a.size - b.pos.distanceToSquared(eye) / b.size)), blobs = G.uBlob.value;
     blobs.forEach((b, i) => { const c = near[i]; if (c) b.set(c.pos.x, c.pos.y, c.pos.z, c.skin.shadow * c.scale); else b.w = -1; });
   }
   /** What the other scales lend to bodies here: size to the hunters, speed and breath to everyone, and warm water to ride above a vent. */
   private empower(dt: number, player: Creature | null) {
-    const g = world.grow, fast = world.speed - 1, rest = world.recharge - 1, heat = player && !player.air && !player.flyer ? (this.warm = this.elements.heat(player.pos)) : (this.warm = 0);
-    for (const c of this.creatures) { if (APEX.has(c.form) && !c.isCalf) c.grown = g; if (c.away > 0) continue; if (rest > 0) c.burst.wait -= dt * (c === player ? rest : Math.min(rest, 0.6)); if (fast > 0 && !c.air && c.form !== 'crab') c.pos.addScaledVector(c.vel, dt * (c === player ? fast : Math.min(fast, 0.14))); }
+    const g = world.grow, fast = world.speed - 1, rest = world.recharge - 1, heat = player && !player.air && !player.flyer && !player.afoot ? (this.warm = this.elements.heat(player.pos)) : (this.warm = 0);
+    for (const c of this.creatures) { if (APEX.has(c.form) && !c.isCalf) c.grown = g; if (c.away > 0) continue; if (rest > 0) c.burst.wait -= dt * (c === player ? rest : Math.min(rest, 0.6)); if (fast > 0 && !c.air && !c.afoot) c.pos.addScaledVector(c.vel, dt * (c === player ? fast : Math.min(fast, 0.14))); }
     if (heat > 0 && player) { player.burst.wait -= dt * 2.4 * heat; const top = this.ter.surf(player.pos.x, player.pos.z, this.t) - 1.2; if (player.pos.y < top) player.pos.y = Math.min(top, player.pos.y + 4.2 * heat * dt); }
   }
   /** How strongly a vent is lifting the player, 0..1. */ warm = 0;
