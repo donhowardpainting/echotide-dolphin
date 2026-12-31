@@ -60,7 +60,7 @@ export class WorldExplorer {
   /** Swim the whole way to a sea, from wherever you are: out into open water at once, facing it. @returns false for a body that could never do it. */
   voyage(id: SeaId): boolean {
     const g = this.g, f = g.body.form; if (this.port === id && !this.sailing) return false; if (f === 'crab' || isInsect(f) || LOCAL.has(f)) { g.hud.toast('Too far for so small a body', 'Become a dolphin, a whale or a bird, and set out again'); return false; }
-    this.afloat(() => { const L = this.lane; if (this.sailing && L) { this.head(id); return; } const from = this.port, way = setOff(REGIONS[from], id); g.audio.shift(true, 1.6); this.crossing.begin(OPEN, false, () => { this.lane = new Voyage(from, id, way); this.enter(OPEN); const b = g.body; this.put(CENTRE.x, b.flyer ? 9 : -6, CENTRE.z, Math.atan2(-DIR[way][0], -DIR[way][1])); this.arrived(); g.snapCam(); this.announce(); }); }); return true;
+    this.afloat(() => { const L = this.lane; if (this.sailing && L) { this.head(id); return; } const from = this.port, way = setOff(REGIONS[from], id); g.audio.shift(true, 1.6); this.crossing.begin(OPEN, false, () => { this.lane = new Voyage(from, id, way); this.enter(OPEN); const b = g.body; this.put(CENTRE.x, b.flyer ? 9 : -6, CENTRE.z, Math.atan2(-DIR[way][0], -DIR[way][1])); this.arrived(); g.snapCam(); g.giveWay(null); this.announce(); }); }); return true;
   }
   /** Out at sea already: make for another place, the way the body happens to be facing. */
   private head(id: SeaId) { const L = this.lane!, b = this.g.body, x = -Math.sin(b.yaw), z = -Math.cos(b.yaw); if (L.bound === id) { L.age = 0; return; } L.steer(id, Math.abs(x) > Math.abs(z) ? (x > 0 ? 'E' : 'W') : z > 0 ? 'S' : 'N'); this.turned(); }
@@ -120,7 +120,7 @@ export class WorldExplorer {
   /** The same without the journey. */
   arrive(id: RegionId) {
     if (id === OPEN) id = this.port;
-    const g = this.g, b = g.body; if (id === HOME_REGION && g.country.id !== 'bahamas') g.enter('bahamas'); this.enter(id); if (!this.crossing.swapping) this.fade = 1; if (id === HOME_REGION) g.spawn(b); else { const [x, y, z, yaw] = REGIONS[id].arrive; this.put(CENTRE.x + x, b.flyer ? 8 : y, CENTRE.z + z, yaw); } this.arrived(); g.snapCam(); this.settle(); this.announce();
+    const g = this.g, b = g.body; if (id === HOME_REGION && g.country.id !== 'bahamas') g.enter('bahamas'); this.enter(id); if (!this.crossing.swapping) this.fade = 1; if (id === HOME_REGION) g.spawn(b); else { const [x, y, z, yaw] = REGIONS[id].arrive; this.put(CENTRE.x + x, b.flyer ? 8 : y, CENTRE.z + z, yaw); } this.arrived(); g.snapCam(); g.giveWay(null); this.settle(); this.announce();
   }
   private put(x: number, y: number, z: number, yaw: number) { const b = this.g.body, R = this.g.reef, low = R.groundAt(x, z) + b.m.clear * b.scale + 1; b.place(x, b.flyer ? Math.max(y, low) : Math.min(Math.max(y, low), this.roof(x, z), -1.2), z, yaw); if (!b.flyer) R.solids.free(b.pos, b.m.radius * b.scale + b.size * 0.4 + 0.3); for (const o of R.creatures) if (o.pod === b) R.fallIn(o); }
   private roof(x: number, z: number) { const b = this.g.body, y = this.seas.scene?.roof(x, z) ?? 1e3; return y > 100 ? y : y - 0.5 - b.m.radius * b.scale; }
@@ -188,7 +188,7 @@ export class WorldExplorer {
   // ------------------------------------------------------------ finding things
   private look() { if (!this.sea || this.g.staging) return; for (const d of inRegion(this.here)) if (!this.log.has(d.id) && this.range(d) < d.r) this.discover(d); }
   discover(d: Discovery) {
-    if (!this.log.find(d.id)) return false; const g = this.g, n = this.log.count; this.hud.found(d, n, this.log.total); g.audio.fanfare(d.category === 'wonder' ? 1 : 0); g.audio.orb(); g.feel('wonder'); g.journal.add(250); g.kits.earn(10); const [x, y, z] = this.heart(d); /* a ripple of gold over the ground it stands on: a shell at its heart looks like a glass ball hung there */ g.reef.rings.fire(0, A.set(x, y - d.rise + 0.5, z), UP, 0, 6, 24, 2.4, '#FFD27A', 0, 0.45); g.reef.pulses.fire(A.set(x, y, z), 16, 40, '#FFD27A', 1.1); if (this.pinged === d) { this.beacon.clear(); this.pinged = null; this.hud.hush(); } this.map.state(this.here, this.save.quality, this.note + ' '); return true;
+    if (!this.log.find(d.id)) return false; const g = this.g, n = this.log.count; this.hud.found(d, n, this.log.total); g.audio.fanfare(d.category === 'wonder' ? 1 : 0); g.audio.orb(); g.feel('wonder'); g.journal.add(250); g.kits.earn(10); const [x, y, z] = this.heart(d); /* a ripple of gold over the ground it stands on: a shell at its heart looks like a glass ball hung there */ g.reef.rings.fire(0, A.set(x, y - d.rise + 0.5, z), UP, 0, 6, 24, 2.4, '#FFD27A', 0, 0.45, 0.14); g.reef.pulses.fire(A.set(x, y, z), 16, 40, '#FFD27A', 1.1); if (this.pinged === d) { this.beacon.clear(); this.pinged = null; this.hud.hush(); } this.map.state(this.here, this.save.quality, this.note + ' '); return true;
   }
   /** Sound the sonar by hand. As a dolphin it is your own voice, and does everything that does. */
   sound() { const g = this.g; if (!this.sea || g.busy) return null; if (g.form === 'dolphin' && !g.body.air && g.cooling <= 0) { g.useAbility(); return this.last; } g.audio.ability('dolphin'); return this.ping(false); }
