@@ -36,7 +36,7 @@ const O = new Object3D(), Q = new Quaternion(), UP = new Vector3(0, 1, 0), D = n
 
 /** One stop on the way down: everything there is to see at it, within its share of the instances. */
 export class Stage {
-  readonly root = new Group(); readonly parts: InstancedMesh[] = []; readonly marks: Mark[] = []; /** What the way down goes through, in its own space. */ readonly focus = new Vector3(); used = 0; tick?: (t: number, dt: number, eye: Vector3) => void; readonly R: Rng; readonly k: number; readonly det: number; readonly steps: number; private readonly spins: [Object3D, number, Vector3][] = []; private readonly junk: Material[] = [];
+  readonly root = new Group(); readonly parts: InstancedMesh[] = []; readonly marks: Mark[] = []; /** What the way down goes through, in its own space. */ readonly focus = new Vector3(); used = 0; tick?: (t: number, dt: number, eye: Vector3) => void; readonly R: Rng; readonly k: number; readonly det: number; readonly steps: number; private readonly spins: [Object3D, number, Vector3][] = []; private readonly backs: Group[] = []; private readonly junk: Material[] = [];
   constructor(readonly s: Subject, readonly q: MicroQuality, seed: number) { const h = SHARE[q]; this.k = h.k; this.det = h.det; this.steps = h.steps; this.R = rng(seed); }
   /** So many at the highest quality, fewer below it. */ n(high: number) { return Math.max(1, Math.round(high * this.k)); }
   group(on: Object3D = this.root) { const g = new Group(); on.add(g); return g; }
@@ -49,8 +49,9 @@ export class Stage {
   /** Flat cards for things that are only light. */ sparks(m: Material, items: readonly Item[], on?: Object3D, order = 6) { return this.put(new PlaneGeometry(2, 2), m, items, on, order); }
   mark(text: string, at: V3, on: Object3D = this.root) { this.marks.push({ text, on, at: new Vector3(...at) }); }
   spin(o: Object3D, rate: number, axis: V3 = [0, 1, 0]) { this.spins.push([o, rate, new Vector3(...axis).normalize()]); }
+  /** What is only scenery, and so stays on the far side however you turn. */ behind(on: Object3D = this.root) { const g = this.group(on); this.backs.push(g); return g; }
   own<T extends Material>(m: T) { this.junk.push(m); return m; }
-  step(t: number, dt: number, eye: Vector3) { for (const [o, r, a] of this.spins) o.rotateOnAxis(a, r * dt); this.tick?.(t, dt, eye); }
+  step(t: number, dt: number, eye: Vector3) { for (const [o, r, a] of this.spins) o.rotateOnAxis(a, r * dt); for (const b of this.backs) b.lookAt(eye); this.tick?.(t, dt, eye); }
   dispose() { for (const m of this.parts) { m.geometry.dispose(); m.dispose(); } for (const m of this.junk) m.dispose(); this.root.removeFromParent(); this.root.clear(); }
 }
 /** The point of a shape that faces `dir` most squarely, near the line through its middle. */
