@@ -6,7 +6,7 @@ import { AURA, GLOW_LAND, GLOW_SEA, VEIL } from '../creatures/skinkit';
 import { ERA_FRAG, ERA_HEAD, eraUniforms } from './shade';
 
 /** How a coat is drawn, all 0..1 weights except `freq`, which is pattern density. */
-export interface CoatLook { fur?: number; scales?: number; stripes?: number; spots?: number; glow?: number; freq?: number; mark?: [number, number, number]; light?: [number, number, number]; /** Wet hide: how much it shines. */ wet?: number }
+export interface CoatLook { fur?: number; scales?: number; stripes?: number; spots?: number; glow?: number; freq?: number; mark?: [number, number, number]; light?: [number, number, number]; /** Wet hide: how much it shines. */ wet?: number; /** Which of the octopus's patterns is painted over it in the second colour; 0 is none. */ paint?: number }
 /** Where the skeleton bends, along z: neck start and head, tail start and end; then the height of the neck joint. */
 export interface Bones { neck: [from: number, to: number, y: number]; tail: [from: number, to: number] }
 export type Setting = 'sea' | 'era' | 'studio';
@@ -53,6 +53,19 @@ const FRAG = `vec3 o = vO / uFrame.x, base = vCol.rgb; float kind = vCol.a, fr =
   if (kind < .5) {
     alb = base * (.80 + .40 * n1.r) * (.90 + .20 * n2.r); gloss = mix(.03, .5, uCoat2.w);
     float st = sin((o.z + o.y * .22) * fr + (n1.r - .5) * 7. + (n2.r - .5) * 1.6), bar = smoothstep(.18, .52, st) * smoothstep(-.17, .03, o.y + (n1.g - .5) * .1); alb = mix(alb, uMark * (.7 + .6 * n2.r), bar * uCoat.z);
+    #if PAINT > 0
+    { vec3 ink = uMark * (.8 + .4 * n2.r); float top = smoothstep(-.16, -.02, o.y + (n1.g - .5) * .08);
+      #if PAINT == 1
+      float m = smoothstep(.50, .60, texture(uNoise, o.zy * 1.35 + o.x * 1.1).g * .65 + n2.g * .35); alb = mix(alb, ink, m * .85 * (.35 + .65 * top));
+      #elif PAINT == 2
+      float m = sin(o.z * 38. + o.y * 7. + (n1.r - .5) * 5.), w = fwidth(o.z * 38.) + .12; alb = mix(alb, ink, smoothstep(.12 - w, .12 + w, m) * .92 * top);
+      #elif PAINT == 3
+      float q = texture(uNoise, o.zy * .95 + o.x * .6 + .13).g + (n2.r - .5) * .05, m = smoothstep(.53, .55, q); alb = mix(alb, ink, m); alb = mix(alb, vec3(.86, .82, .74), smoothstep(.030, .012, abs(q - .54)) * .75);
+      #else
+      float vein = pow(max(1. - abs(texture(uNoise, o.zy * .9 + o.x * .5).g - .5) * 9., 1e-5), 3.), run = .35 + .65 * pow(max(.5 + .5 * sin(o.z * 7. - uTime * 1.6), 1e-5), 3.); alb = mix(alb, ink, .25 * n1.r); emis += uGlowC * vein * run * .85;
+      #endif
+    }
+    #endif
     if (uCoat.w > .01) { vec3 k = cells(o.zy * fr * .62 + o.x * 2.); alb = mix(alb, uMark, smoothstep(.30, .20, length(k.yz)) * uCoat.w * smoothstep(-.12, .02, o.y)); }
     if (uCoat.y > .01) { /* hide: pebbles, a few larger bosses among them, and creases where it folds */
       float px = distance(vW, cameraPosition) / uFrame.x, near = exp(-px * px * .55); vec3 a = abs(N); vec2 q = a.y > .72 ? o.xz : o.zy + o.x * vec2(.31, .17); vec4 cr = texture(uNoise, q * vec2(2.2, 5.) + n1.ba * .25), lea = texture(uNoise, q * 9.);
@@ -92,9 +105,9 @@ export function beastSkin(g: BufferGeometry, bones: Bones, unit: number, look: C
   const swim = new Vector4(), act = new Vector4(), dir = new Vector4(), sway = new Vector4(0, 0, 0, 0), veil = new Vector4(0, 0, 0, 0) /* a bare Vector4 has w = 1, which is an aura at full strength */, V = (a: [number, number, number]) => new Vector3(...a), furW = { value: 1 }, cuts = g.userData.cuts as number[] | undefined;
   const m = usePart(seaMaterial({ coat: true,
     side: DoubleSide, vhead: VHEAD, local: LOCAL, fhead: FHEAD, frag: `${FRAG} ${setting === 'era' ? GLOW_LAND : GLOW_SEA} ${ERA_FRAG}`, fog: setting === 'era' ? 'air(c, vW)' : setting === 'studio' ? 'c' : undefined, noShadow: setting === 'studio',
-    uniforms: { ...eraUniforms, uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uVeil: { value: veil }, uSway: { value: sway }, uFurW: furW, uBones: { value: new Vector4(bones.neck[0], bones.neck[1], bones.tail[0], bones.tail[1]) }, uFrame: { value: { x: unit, y: bones.neck[2] } }, uCoat: { value: new Vector4(look.fur ?? 0, look.scales ?? 0, look.stripes ?? 0, look.spots ?? 0) }, uCoat2: { value: new Vector4(look.glow ?? 0, (born++ * 2.4) % 6.28, look.freq ?? 34, look.wet ?? 0) }, uMark: { value: V(look.mark ?? [0.03, 0.025, 0.02]) }, uGlowC: { value: V(look.light ?? [0.2, 1.6, 1.7]) }, uStudio: { value: setting === 'studio' ? V([0.30, 0.95, 1.25]) : V([0, 0, 0]) } },
+    uniforms: { ...eraUniforms, uSwim: { value: swim }, uAct: { value: act }, uDir: { value: dir }, uVeil: { value: veil }, uSway: { value: sway }, uFurW: furW, uBones: { value: new Vector4(bones.neck[0], bones.neck[1], bones.tail[0], bones.tail[1]) }, uFrame: { value: { x: unit, y: bones.neck[2] } }, uCoat: { value: new Vector4(look.fur ?? 0, look.scales ?? 0, look.stripes ?? 0, look.spots ?? 0) }, uCoat2: { value: new Vector4(look.glow ?? 0, (born++ * 2.4) % 6.28, look.freq ?? 34, look.wet ?? 0) }, uMark: { value: V(look.mark ?? [0.03, 0.025, 0.02]) }, uGlowC: { value: V(look.light ?? [0.2, 1.6, 1.7]) }, uStudio: { value: setting === 'studio' ? V([0.40, 1.10, 1.40]) : V([0, 0, 0]) } },
   }));
-  if (lightFur()) m.defines.LIGHT_FUR = ''; if (cuts) m.alphaToCoverage = true;
+  m.defines.PAINT = String(look.paint ?? 0); if (lightFur()) m.defines.LIGHT_FUR = ''; if (cuts) m.alphaToCoverage = true;
   const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.rotation.order = 'YXZ';
   /* The further off it is, the fewer and wider the cards of its coat. The geometry is shared, so this is settled afresh before every draw. */
   if (cuts) mesh.onBeforeRender = (_r, _s, cam) => { const n = cuts.length - 1, far = EYE_AT.setFromMatrixPosition(cam.matrixWorld).distanceTo(mesh.position) / (unit * mesh.scale.x), k = Math.min(1, Math.max(0.10, 3.2 / Math.max(far, 0.01))), i = Math.round(n * k); g.setDrawRange(0, cuts[i]); furW.value = Math.min(2.6, 1 / Math.sqrt(k)); m.uniformsNeedUpdate = true; };

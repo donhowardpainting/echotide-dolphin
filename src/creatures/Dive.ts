@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { isInsect } from '../core/forms';
+import { CUSTOM, isInsect } from '../core/forms';
 import { boostOf, type Ctl } from '../core/Input';
 import { clamp, damp, lerp } from '../core/math';
 import { still } from '../core/motion';
@@ -12,6 +12,8 @@ export const DIVE = { seconds: 8, deep: 6, rise: 2.6 };
 export const ESCAPE = { idle: 0.07, struggle: 0.17, dash: 0.5 };
 /** Seconds after coming out before the water will have it again. */ const SHAKE = { bird: 0.9, insect: 1.5 };
 const D = new Vector3();
+/** What a bird would do, unless it was built in the Lab for longer and deeper than that. */
+const lungs = (c: Creature) => (c.form === 'custom' ? { seconds: CUSTOM.water, deep: CUSTOM.swims ? 40 : DIVE.deep, rise: CUSTOM.swims ? Math.max(DIVE.rise, CUSTOM.stroke[0]) : DIVE.rise, swims: CUSTOM.swims } : { ...DIVE, swims: false });
 
 /** Open water below and just ahead, deep enough to go into, with no ice or rock over it. */
 function open(c: Creature, e: Env, need: number) {
@@ -33,14 +35,15 @@ function leave(c: Creature, e: Env, bug: boolean) {
 
 /** Wings half shut and rowing. The water is always pushing it back up, and it turns for the light while there is still air enough to get there. */
 export function swimBird(c: Creature, dt: number, ctl: Ctl, e: Env) {
-  const p = c.pos, deep = e.surf(p.x, p.z) - p.y; c.subT += dt; const boost = c.rising ? 0 : boostOf(ctl); c.boostK = damp(c.boostK, boost, 4, dt); c.o2 = Math.max(0, c.o2 - (dt / DIVE.seconds) * (1 + 0.4 * c.boostK));
-  if (!c.rising && c.o2 < (c.player ? 0.16 + Math.max(0, deep) / DIVE.rise / DIVE.seconds : 0.6)) { c.rising = true; if (c.player) e.moment(c, 'low-breath', 1); }
-  const y = c.rising ? 1 : deep > DIVE.deep ? Math.max(ctl.y, Math.min(1, deep - DIVE.deep)) : ctl.y; steer(c, dt, c.rising || deep > DIVE.deep ? { ...ctl, x: ctl.x * 0.6, y, aim: undefined } : ctl, boost, 0.25); if (c.rising) c.pitch = damp(c.pitch, 0.95, 5, dt);
-  const top = lerp(3.4, 5.6, boost) + c.dash * 2.5; c.speed = Math.min(damp(c.speed, top, c.speed > top ? 2.6 : 3, dt), 8 + 12 * Math.exp(-3 * c.subT));
-  c.forward(D).multiplyScalar(c.speed); D.y += 0.5 + 0.2 * Math.max(0, deep) + (c.rising ? 0.9 : 0); c.vel.lerp(D, 1 - Math.exp(-4.5 * dt)); p.addScaledVector(c.vel, dt);
+  const L = lungs(c), slow = c.form === 'custom' ? CUSTOM.stroke : [3.4, 5.6], p = c.pos, deep = e.surf(p.x, p.z) - p.y; c.subT += dt; const boost = c.rising ? 0 : boostOf(ctl); c.boostK = damp(c.boostK, boost, 4, dt); c.o2 = Math.max(0, c.o2 - (dt / L.seconds) * (1 + 0.4 * c.boostK));
+  if (!c.rising && c.o2 < (c.player ? 0.16 + Math.max(0, deep) / L.rise / L.seconds : L.swims ? 0.3 : 0.6)) { c.rising = true; if (c.player) e.moment(c, 'low-breath', 1); }
+  const y = c.rising ? 1 : deep > L.deep ? Math.max(ctl.y, Math.min(1, deep - L.deep)) : ctl.y; steer(c, dt, c.rising || deep > L.deep ? { ...ctl, x: ctl.x * 0.6, y, aim: undefined } : ctl, boost, 0.25); if (c.rising) c.pitch = damp(c.pitch, 0.95, 5, dt);
+  const top = lerp(slow[0], slow[1], boost) + c.dash * 2.5; c.speed = Math.min(damp(c.speed, top, c.speed > top ? 2.6 : 3, dt), 8 + 12 * Math.exp(-3 * c.subT));
+  c.forward(D).multiplyScalar(c.speed); D.y += (L.swims ? 0 : 0.5 + 0.2 * Math.max(0, deep)) + (c.rising ? 0.9 : 0); c.vel.lerp(D, 1 - Math.exp(-4.5 * dt)); p.addScaledVector(c.vel, dt);
   const floor = e.ground(p.x, p.z) + 0.35; if (p.y < floor) { p.y = Math.min(damp(p.y, floor, 14, dt), p.y + 10 * dt); if (c.vel.y < 0) c.vel.y = 0; if (c.pitch < 0.3) c.pitch = damp(c.pitch, 0.35, 6, dt); }
   c.beat = damp(c.beat, 0.3 + 0.35 * boost + 0.2 * Number(c.rising), 5, dt); c.tuck = damp(c.tuck, 0.55, 5, dt); c.phase += dt * (3 + 0.6 * c.speed);
-  const up = p.y - e.surf(p.x, p.z); if ((c.subT > 0.3 && up > -0.05 && c.vel.y > 0) || up > 0.3) leave(c, e, false);
+  let up = p.y - e.surf(p.x, p.z); if (L.swims && up > -0.3 && !c.rising && c.player && c.pitch < 0.3 && boost < 0.5) { /* a swimmer can stay in, and breathe where it is */ c.o2 = 1; if (up > -0.12) { p.y -= up + 0.12; up = -0.12; c.vel.y = Math.min(0, c.vel.y); c.pitch = Math.min(c.pitch, 0.05); } return; }
+  if ((c.subT > 0.3 && up > -0.05 && c.vel.y > 0) || up > 0.3) leave(c, e, false);
 }
 
 /** Wet wings: it hangs under the surface and fights its way up to it. The harder it struggles the sooner it is out, and the easier it is to see. */

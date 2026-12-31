@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { boostOf, type Ctl } from '../core/Input';
-import type { OceanForm } from '../core/forms';
+import { CUSTOM, type OceanForm } from '../core/forms';
 import { clamp, damp, lerp, smooth, TAU, wrapPi } from '../core/math';
 import type { Creature, Env } from '../creatures/Creature';
 import { restNear } from './Solidity';
@@ -60,7 +60,8 @@ function tread(b: Creature, dt: number, e: Env, F: Foot, k: number, led = false)
 /** At home in both: swims where there is water enough, stands up where there is not. */
 export function amphibious(b: Creature, dt: number, c: Ctl, e: Env, mine: boolean) {
   const F = footOf(b)!, k = b.unitScale, p = b.pos, surf = e.surf(p.x, p.z), g = e.ground(p.x, p.z), wade = F.wade * (b.stage?.body ? 1 : b.scale);
-  if (!b.ashore) { if (!b.air && e.ter.height(p.x, p.z) > surf - wade) { b.ashore = true; b.grounded = p.y - g < F.h * k * 2.2; b.vy = Math.min(1, b.vel.y); b.pitV = b.turnV = 0; if (mine) e.moment(b, 'haul-out', 1); } else { b.swim(dt, c, e, mine); return; } }
+  if (!b.ashore) { if (!b.air && e.ter.height(p.x, p.z) > surf - wade) { b.ashore = true; b.grounded = p.y - g < F.h * k * 2.2; b.vy = Math.min(1, b.vel.y); b.pitV = b.turnV = 0; if (mine) e.moment(b, 'haul-out', 1); } else { b.dip(dt, c, e, mine); return; } }
+  if (b.form === 'custom' && mine) { /* gills dry out: it slows to a crawl, and only the sea puts it right */ b.rising = b.under = false; b.o2 = CUSTOM.land === Infinity ? 1 : Math.max(0, b.o2 - dt / CUSTOM.land); if (b.o2 < 0.02) c = { ...c, x: c.x * 0.4, y: c.y * 0.4, boost: false }; }
   walk(b, dt, c, e, mine); if (e.ground(p.x, p.z, p.y) < surf - wade * 1.3 - 0.02 && p.y < surf + F.h * k * 1.5) { b.ashore = false; b.grounded = true; b.pitch = -0.12; b.pitV = 0; b.speed = Math.max(b.speed, b.m.cruise * 0.6); p.y = Math.min(p.y, surf - b.m.radius * b.scale * 0.7); if (mine) e.moment(b, 'launch', 1); }
 }
 
@@ -101,9 +102,9 @@ export interface Breath { /** 0..1 */ level: number; under: boolean; /** Going u
 /** Before the stroke: a diver who is nearly out turns up, gently, and keeps going until there is air. */
 export function mindful(b: Creature, c: Ctl, e: Env): Ctl { const deep = e.surf(b.pos.x, b.pos.z) - b.pos.y; if (b.o2 >= BREATH.low && !b.rising) return c; if (!b.rising) { b.rising = true; e.moment(b, 'low-breath', 1); } if (deep < 0.5) return { ...c, lift: 0.2, boost: false }; return { ...c, x: c.x * 0.5, y: c.direct ? 0 : c.y * 0.3, lift: 1, boost: false, aim: undefined } as Ctl; }
 /** After it: air goes out slowly, and comes back all at once. */
-export function breathe(b: Creature, dt: number, e: Env) {
-  const deep = e.surf(b.pos.x, b.pos.z) - b.pos.y, up = deep < 0.42; b.under = !up; b.glideT = Math.max(0, b.glideT - dt); b.calm = Math.max(0, b.calm - dt);
-  if (up) { if (b.o2 < 0.9) e.moment(b, 'air', 1 - b.o2); b.o2 = 1; b.rising = false; } else b.o2 = Math.max(0, b.o2 - (dt / BREATH.seconds) * (b.glideT > 0 || b.still > 0.5 ? 0.45 : 1 + 0.8 * b.boostK) * (b.calm > 0 ? 0.3 : 1));
+export function breathe(b: Creature, dt: number, e: Env, seconds = BREATH.seconds) {
+  const deep = e.surf(b.pos.x, b.pos.z) - b.pos.y, up = deep < Math.max(0.42, b.form === 'custom' ? b.m.radius * b.scale * 0.8 + 0.2 : 0); b.under = !up; b.glideT = Math.max(0, b.glideT - dt); b.calm = Math.max(0, b.calm - dt);
+  if (up) { if (b.o2 < 0.9) e.moment(b, 'air', 1 - b.o2); b.o2 = 1; b.rising = false; } else b.o2 = Math.max(0, b.o2 - (dt / seconds) * (b.glideT > 0 || b.still > 0.5 ? 0.45 : 1 + 0.8 * b.boostK) * (b.calm > 0 ? 0.3 : 1));
   if (b.glideT > 0) { b.coast = Math.max(b.coast, 0.3); b.speed = Math.max(b.speed, b.m.boost * 0.8); }
 }
 

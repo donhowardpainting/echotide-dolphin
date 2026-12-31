@@ -47,3 +47,9 @@
 
 /* a hunt on a narrow phone: the name of the sea sits under the threat, not across it */
 @media (max-width: 480px) and (min-height: 481px) { .compact.threatened .xp-top { top: calc(var(--t) + 206px); } }
+/* short, narrow phones: leave room for the last action on the survival summary */
+@media (max-width: 359px) and (max-height: 600px) and (min-height: 481px) {
+  #hud .run-stats { gap: 8px 16px; }
+  #hud .run-seas { margin-top: 8px; }
+  #hud .run-go { gap: 7px; margin-top: 10px; }
+}

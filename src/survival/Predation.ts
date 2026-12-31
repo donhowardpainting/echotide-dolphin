@@ -20,6 +20,7 @@ export interface PredationContext {
   /** Whether this body can blend in at all, so that it is only suggested to those who can. */ canCamouflage?: boolean;
   /** Is there a school near enough to join? */ schoolNear?: boolean;
   /** Above 1 for a hatchling, a larva or a juvenile. Counts in full against medium predators, and by half against tiny and giant ones. */ lifeStageMultiplier?: number;
+  /** Times the odds, for a body that is harder or easier to bring down than most: what the Creature Lab makes of armor and speed. 1 if left out. */ guard?: number;
   /** In a dash, or only just out of one. */ evading?: boolean;
   /** Seconds of safety left after arriving or changing body. */ grace?: number;
   /** 1 to 100, and 1 if nobody says. What training has done for each of them; see progression/stats.ts. */ predatorLevel?: number; preyLevel?: number;
@@ -62,7 +63,7 @@ export function evaluatePredationRisk(ctx: PredationContext): PredationRisk {
   const intent = (ctx.grace ?? 0) > 0 ? 0 : clamp(126 * speciesPreference * fit * lerp(0.45, 1, hunger) * visibility * distance * altitudeOrDepth * (1 - VEIL * camouflage) * stage * (evading ? 0.5 : 1), 0, 100);
   const powerFactor = strikeFactor({ predator: ctx.predator, predatorLevel: ctx.predatorLevel, prey: ctx.prey, preyLevel: ctx.preyLevel, hidden: Math.max(camouflage, cover, school), evading });
   return {
-    chance: Math.min(SURE, Math.round(intent * TUNING[ctx.difficulty ?? 'normal'].odds * powerFactor)), state: stateOf(intent), intent, powerFactor, predatorName: name, escapeTip: advise(ctx, spec?.tips ?? ['dash']),
+    chance: Math.min(SURE, Math.round(intent * TUNING[ctx.difficulty ?? 'normal'].odds * powerFactor * clamp(ctx.guard ?? 1, 0.3, 2))), state: stateOf(intent), intent, powerFactor, predatorName: name, escapeTip: advise(ctx, spec?.tips ?? ['dash']),
     factors: { hunger, sizeRatio, visibility, distance, altitudeOrDepth, speciesPreference, camouflageFactor: camouflage },
   };
 }

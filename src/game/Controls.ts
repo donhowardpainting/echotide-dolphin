@@ -52,7 +52,7 @@ export class Controls {
     if (g.map.open) { const a = p.now?.axes ?? [0, 0, 0, 0]; g.map.frame(this.verbs(), p.name, p.down, Math.hypot(a[0], a[1]) > 0.2, Math.hypot(a[2], a[3]) > 0.2); }
   }
   /** What the body moves through. */
-  medium(): Medium { const g = this.g, e = g.eras.here; if (g.fungi.inside) return 'air'; if (e) return e.body.m.gait === 'ground' ? 'walk' : e.body.m.gait; if (g.dir.world !== 'ocean') return 'cosmos'; return g.body.flyer ? 'air' : g.body.afoot ? 'walk' : 'swim'; }
+  medium(): Medium { const g = this.g, e = g.eras.here; if (g.fungi.inside) return 'air'; if (e) return e.body.m.gait === 'ground' ? 'walk' : e.body.m.gait; if (g.dir.world !== 'ocean') return 'cosmos'; return g.body.flyer && !g.body.ashore ? 'air' : g.body.afoot ? 'walk' : 'swim'; }
   verbs(): PadVerbs {
     const g = this.g, F = FORMS[g.form], M = this.medium(), era = !!g.eras.here, ab = g.does.toLowerCase(), bite = era ? ERA_STRIKE[g.form] : g.hunting ? STRIKE_NAME[g.form] : undefined, sea = !era && M !== 'cosmos', leaps = sea && g.body.m.leap > 0, hops = era ? g.eras.here!.body.m.hop > 0 : g.body.afoot;
     const k = g.kits.kit ?? kitOf(g.form), kit = k && { two: k.slots[1].name, three: k.slots[2].name }; const s = g.sandbox.scale; if (s) { const x = s === 'atom' ? 'smash' : 'use power'; return { move: s === 'atom' ? 'steer the electron' : s === 'star' ? 'move the well' : F.move, look: null, a: s === 'atom' ? 'magnetic pulse' : ab, b: null, x, lt: s === 'planet' ? 'pull the Moon' : s === 'atom' ? 'magnetic pulse' : ab, rt: s === 'planet' ? 'push the Moon' : s === 'atom' ? 'speed, smash' : 'faster', become: false, kit, ladder: F.in && F.out ? 'scale' : F.in ? 'smaller' : 'larger' }; }

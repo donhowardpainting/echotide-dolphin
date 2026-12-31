@@ -39,6 +39,11 @@ import { isScene, type PredatorScene } from './Life';
 import { SLOTS } from '../save/SaveManager';
 import { isDifficulty, isMode } from '../survival/Difficulty';
 import { lifeStages, type LifeStage } from '../survival/lifeStage';
+import { CUSTOM } from '../core/forms';
+import { profile } from '../core/genome';
+import { titleOf } from '../core/treeOfLife';
+import { encodeCreature } from '../save/creatures';
+import type { LabTab } from '../ui/Lab';
 import { evaluatePredationRisk, type PredationContext } from '../survival/Predation';
 import type { VitalSigns } from '../survival/Vitals';
 
@@ -181,7 +186,7 @@ export function expose(g: Game) {
     /** The current body's own ability, as Space. */ useAbility() { g.useAbility(); g.dirty = 3; }, /** Lie low, as N. */ stalk(on = true) { return land()?.crouch(on) ?? false; }, /** Hyenas try the pride. */ startChallenge() { return land()?.eco.challenge() ?? false; },
     /** Put the current era body somewhere exact. */ placeAt(x: number, y: number, z: number, yaw = 0) { const e = land(); if (!e) return false; e.body.place(x, y, z, yaw, e); e.snap(); g.target = g.findTarget(); g.dirty = 3; return true; },
     openFieldGuide(id?: string) { const f = id ? ALIAS[id] ?? (id as FormId) : g.form; if (!ALL_FORMS.includes(f)) return false; g.guide.show(f); return true; }, closeFieldGuide() { g.guide.hide(); },
-    openLab() { g.lab.toggle(true); }, closeLab() { g.lab.toggle(false); }, /** Change any part of the design; unknown values are ignored. */ setLabConfig(c: GenomeInput) { return g.lab.set(c); }, dropLabCreature(era?: string) { return g.lab.drop(isEra(era) ? era : undefined); },
+    openLab() { g.lab.toggle(true); }, closeLab() { g.lab.toggle(false); }, /** The Lab's tabs, tree and shelf. */ labTab(t: LabTab) { g.lab.show(t); }, labSpecies(id: string) { return g.lab.look(id); }, labBegin() { g.lab.begin(); }, get labShown() { const d = g.lab.shown; return { ...structuredClone(d), title: titleOf(d), profile: profile(d), locked: g.lab.locked.map((l) => l.name) }; }, get labShelf() { return g.creatures.data; }, get labStudio() { const s = g.lab.studio; return { builds: s.builds, mode: s.mode, rect: { ...s.rect } }; }, /** What the Lab animal can do, as the world has it. */ get customTraits() { return { ...CUSTOM }; }, creatureCode() { return encodeCreature(g.lab.shown); }, /** Change any part of the design; unknown values are ignored. */ setLabConfig(c: GenomeInput) { return g.lab.set(c); }, dropLabCreature(era?: string) { return g.lab.drop(isEra(era) ? era : undefined); },
     /** Become the nearest creature of a form (or a cosmic / microscopic form) at once. */
     becomeForm(id: string) {
       const f = ALIAS[id] ?? (id as FormId); if (!ALL_FORMS.includes(f)) return false; g.settle(); if (f === 'custom') g.revive(); const w = FORMS[f].world; if (isEraWorld(w)) { g.arrive(w, f); return true; } if (w !== 'ocean') { g.jump(w, f); g.dirty = 3; return true; }
