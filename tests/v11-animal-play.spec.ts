@@ -29,7 +29,7 @@ const frames = async (p: Page, n = 2) => {
 const CHROME = [
   '.id', '#menu-btn',
   '.rail-pill', '#scale-rail', '.gbar', '.wbadge', '#biome-badge',
-  '.crest [data-c=cam]', '.crest [data-c=cup]', '.crest [data-c=log]', '#activity-pill', '.crest .ver',
+  '.crest [data-c=cam]', '.crest [data-c=log]', '.crest [data-c=log]', '#activity-pill', '.crest .ver',
   '#boss-bar', '.hint', '.thint span:first-child', '.thint span:last-child',
   '.kit header', '.kit-slot[data-slot="1"]', '.kit-slot[data-slot="2"]', '.kit-slot[data-slot="3"]',
   '.act', '.dsh', '.stk', '.bec', '.rest'
