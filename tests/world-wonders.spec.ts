@@ -12,7 +12,7 @@ const TEN: Record<string, [region: string, says: RegExp]> = {
 };
 
 let errors: string[];
-test.beforeEach(({ page }) => { errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' || /WebGL|THREE\./.test(m.text())) errors.push(m.text().slice(0, 500)); }); });
+test.beforeEach(({ page }) => { errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { /* the browser's remark on the timer below, which waits for a pixel on purpose */ if (/GPU stall due to ReadPixels/.test(m.text())) return; if (m.type() === 'error' || /WebGL|THREE\./.test(m.text())) errors.push(m.text().slice(0, 500)); }); });
 test.afterEach(() => expect(errors, 'no WebGL, console or page errors').toEqual([]));
 
 const api = (p: Page, f: string, ...a: unknown[]) => p.evaluate(([f, a]) => (window as any).__echotide[f as string](...(a as unknown[])), [f, a] as const) as Promise<any>;
@@ -108,7 +108,7 @@ test.describe('pictures', () => {
   test.skip(process.env.NO_SHOTS === '1', 'asked not to'); test.setTimeout(3_000_000);
   const shoot = async (p: Page, name: string) => { mkdirSync(SHOTS, { recursive: true }); await frames(p); await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/${name}.png`, timeout: 180_000 }); };
   /** Swim a little, and wait for the news of it to pass, so that the place can be seen. */
-  const scene = async (p: Page, id: string, steps: number, keys: string[] = []) => { await api(p, 'visitWonder', id); for (const k of keys) await p.keyboard.down(k); await api(p, 'step', steps); for (const k of keys) await p.keyboard.up(k); const told = p.locator('#discovery-toast'); await expect(told).toHaveClass(/on/, { timeout: 90_000 }); await told.waitFor({ state: 'hidden', timeout: 400_000 }); await expect(p.locator('#region-banner')).toBeHidden({ timeout: 200_000 }); };
+  const scene = async (p: Page, id: string, steps: number, keys: string[] = []) => { await api(p, 'visitWonder', id); for (const k of keys) await p.keyboard.down(k); await api(p, 'step', steps); for (const k of keys) await p.keyboard.up(k); const told = p.locator('#discovery-toast'); await expect(told).toContainText(TEN[id][1], { timeout: 90_000 }); await expect(told).toHaveClass(/\bon\b/, { timeout: 90_000 }); await expect(told).not.toHaveClass(/\bon\b/, { timeout: 400_000 }); await told.waitFor({ state: 'hidden', timeout: 400_000 }); await expect(p.locator('#region-banner')).toBeHidden({ timeout: 200_000 }); await expect.poll(async () => (await get(p, 'minimap')).region, { timeout: 200_000 }).toBe(TEN[id][0]); await frames(p, 4); };
   test('desktop', async ({ page }) => {
     await page.setViewportSize(DESKTOP); await open(page, 'medium'); for (const [id, name, steps, keys] of [['mosquito-bay', '01-mosquito-bay-biolum', 90, ['a']], ['yucatan-cenote', '02-cenote-rays', 6, []], ['great-blue-hole', '03-great-blue-hole', 6, []], ['hydrothermal-vents', '04-hydrothermal-vents', 6, []], ['kelp-cathedral', '05-kelp-cathedral', 6, []], ['glacial-ice-caves', '06-antarctic-ice-cave', 6, []]] as [string, string, number, string[]][]) { await scene(page, id, steps, keys); await shoot(page, name); }
     for (const id of ['maldives-sea-of-stars', 'deep-sea-lights', 'mid-atlantic-ridge', 'coral-spawning']) { await scene(page, id, 6); await shoot(page, `extra-${id}`); } await api(page, 'openWorldMap', 'map'); await page.locator('.wm-gem[data-wonder="great-blue-hole"]').click(); await shoot(page, '07-world-map-wonders');
