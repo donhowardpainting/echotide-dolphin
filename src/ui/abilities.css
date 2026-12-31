@@ -42,8 +42,8 @@
   #hud:not(.compact) { --rw: 0px !important; } #hud:not(.compact) :is(.rail, .deck, .gbar, .wbadge, .crest, .boss, .feat) { display: none; } #hud:not(.compact) .id h1 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* a crab stands low, and its legs reach the key hints: on a desktop those hints move to the left, clear of the crab */
-@media (min-width: 1160px) { #hud.crab:not(.compact) #controls-bar { transform: translateX(-392px); max-width: 372px; } }
+/* the animal you are sits in the middle of the screen, and the key hints sat across it: on a desktop those hints move to the left, clear of the dolphin, the crab and the rest */
+@media (min-width: 1160px) { #hud:not(.compact) #controls-bar { transform: translateX(-392px); max-width: 372px; } }
 
-/* narrower desktops stack the hints over the abilities, across the crab: keep them in a short column on the left */
-@media (max-width: 1159px) { #hud.crab:not(.compact) #controls-bar { max-width: 236px; } }
+/* narrower desktops stack the hints over the abilities, across the animal: keep them in a short column on the left */
+@media (max-width: 1159px) { #hud:not(.compact) #controls-bar { max-width: 236px; } }
