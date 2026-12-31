@@ -14,7 +14,7 @@ import { SPECIMEN } from '../core/genome';
 import type { Moment } from '../creatures/Feel';
 import { REST } from '../creatures/Octopus';
 import { setPlumage } from '../creatures/wild';
-import { Particles, Pulses, Rings, Splashes, BUBBLE, INK, MIST, SAND, SPARK, SPRAY } from './Effects';
+import { Particles, Pulses, Rings, Splashes, BUBBLE, LIT, INK, MIST, SAND, SPARK, SPRAY } from './Effects';
 import { world } from '../core/WorldState';
 import { Biomes } from './Biomes';
 import { Drift } from './Drift';
@@ -165,12 +165,19 @@ export class Reef implements Habitat {
     if (c.stage) c.age(null); c.away = 0; c.mind.rest(); c.place(s.x, s.top(s.x, s.z) + stance(c), s.z, 0); c.anchor.set(s.x, 0, s.z); c.deck = s; c.skin.mesh.visible = true; if (!this.creatures.includes(c)) this.creatures.push(c); return c;
   }
   private splash(c: Creature, v: number, out: boolean) {
+    if (!out && c.flyer && !isInsect(c.form)) { this.crown(c); return; }
     const p = c.pos, tiny = isInsect(c.form) ? 0.12 : 1; if (c.gait === 'crab' || c.afoot) { this.sand(p, c.gait === 'crab' ? 7 : 4, 0.10); return; }
     const k = c.size / 2.5, s = clamp(v / 10, 0.3, 1.5), n = Math.round(clamp(300 * s * Math.sqrt(k), 14, 540)); if (v > 2.4) { const w = clamp(s * Math.sqrt(k) * 0.9, 0.4, 3); this.splashes.fire(p.x, p.z, w); if (!out && v > 6) this.splashes.fire(p.x + c.vel.x * 0.12, p.z + c.vel.z * 0.12, w * 0.55); } const y = this.ter.surf(p.x, p.z, this.t), R = this.env.rnd;
     for (let i = 0; i < n; i++) { const a = R() * 6.28, u = R(), o = (0.7 + u) * s * 2.1 * Math.sqrt(k), r = R() * 0.5 * k; this.fx.emit(SPRAY, p.x + Math.cos(a) * r, y + 0.1, p.z + Math.sin(a) * r, Math.cos(a) * o + c.vel.x * 0.28, (1.6 + R() * 6.4) * s * Math.sqrt(k), Math.sin(a) * o + c.vel.z * 0.28, (0.018 + Math.pow(R(), 5) * 0.15) * Math.sqrt(k), 0.8 + R() * 1.1); }
     for (let i = 0; i < n * 0.17; i++) { const a = R() * 6.28, u = R(); this.fx.emit(MIST, p.x + Math.cos(a) * 0.4 * k, y + 0.2, p.z + Math.sin(a) * 0.4 * k, Math.cos(a) * 1.6 * u + c.vel.x * 0.2, (1.5 + 4 * R()) * s, Math.sin(a) * 1.6 * u + c.vel.z * 0.2, (0.5 + R() * 0.8) * Math.sqrt(k), 0.9 + R() * 0.8); }
     if (out) for (let i = 0; i < n * 0.8; i++) { const u = R(), a = R() * 6.28, g = c.size * 0.12 * (1.3 - u); this.fx.emit(SPRAY, p.x + Math.cos(a) * g, y + 0.1, p.z + Math.sin(a) * g, c.vel.x * u * 0.8 + Math.cos(a) * 0.7, c.vel.y * u * 0.92, c.vel.z * u * 0.8 + Math.sin(a) * 0.7, (0.018 + Math.pow(R(), 4) * 0.11) * Math.sqrt(k), 1 + R() * 0.7); }
     for (let i = 0; i < n * (out ? 0.3 : 0.62); i++) { const a = R() * 6.28, r = R() * k; this.fx.emit(BUBBLE, p.x + Math.cos(a) * r, y - 0.4 * tiny - R() * 1.6 * k, p.z + Math.sin(a) * r, Math.cos(a) * 1.2 * tiny, -1.5 * R() * tiny, Math.sin(a) * 1.2 * tiny, (0.015 + Math.pow(R(), 3) * 0.09) * tiny, 1 + R() * 2); }
+  }
+  /** A diving bird goes in like a dart: a thin crown of drops round the hole it makes and a little air behind it, with no mist or wide foam to hide it. */
+  private crown(c: Creature) {
+    const p = c.pos, R = this.env.rnd, z = c.size, k = Math.sqrt(z / 1.5), y = this.ter.surf(p.x, p.z, this.t); this.splashes.fire(p.x, p.z, clamp(0.09 * k, 0.05, 0.2));
+    for (let i = 0; i < 90; i++) { const a = (i / 90) * TAU + R() * 0.1, u = R(), o = (1.3 + 0.9 * u) * k, r = z * (0.2 + 0.06 * R()); this.fx.emit(SPRAY, p.x + Math.cos(a) * r, y + 0.05, p.z + Math.sin(a) * r, Math.cos(a) * o + c.vel.x * 0.06, (1.8 + 3.4 * u) * k, Math.sin(a) * o + c.vel.z * 0.06, (0.035 + Math.pow(R(), 3) * 0.06) * k, 0.7 + R() * 0.5); }
+    for (let i = 0; i < 26; i++) { const a = R() * TAU, r = z * (0.2 + 0.25 * R()); this.fx.emit(BUBBLE, p.x + Math.cos(a) * r, y - 0.1 - R() * 0.5, p.z + Math.sin(a) * r, Math.cos(a) * 0.5, -0.8 * R(), Math.sin(a) * 0.5, (0.015 + Math.pow(R(), 3) * 0.035) * k, 0.6 + R() * 0.8); }
   }
   /** Water thrown off a turning body, along the direction each part of it is moving. */
   private fling(c: Creature, n: number) {
@@ -200,7 +207,7 @@ export class Reef implements Habitat {
       case 'breath': c.mouth(A); for (let i = 0; i < 46; i++) { const a = R() * TAU, u = R() * 0.16; fx.emit(BUBBLE, A.x + Math.cos(a) * u, Math.min(A.y, y - 0.06) - R() * 0.5, A.z + Math.sin(a) * u, Math.cos(a) * 0.35, 0.3 + R() * 0.7, Math.sin(a) * 0.35, 0.008 + Math.pow(R(), 3) * 0.05, 1 + R() * 1.6); } for (let i = 0; i < 16; i++) fx.emit(MIST, A.x, y + 0.08, A.z, (R() - 0.5) * 0.5 + c.vel.x * 0.3, 0.7 + R() * 0.9, (R() - 0.5) * 0.5 + c.vel.z * 0.3, 0.10 + R() * 0.14, 0.7 + R() * 0.5); this.rings.fire(0, A.set(p.x, y - 0.05, p.z), UP, 0, 0.2, 1.8, 1.4, '#BFF6FF', 0, 0.5); break;
       case 'burrow': this.sand(p, 42, 0.15); break;
       case 'ambush': this.sand(p, Math.round(36 * power), 0.22); this.rings.fire(0, p, UP, 0, 0.04, 0.55 * power, 0.5, '#F2DFB6', 0, 0.7); break;
-      case 'plunge': if (z > 0.5) { this.rings.fire(0, A.set(p.x, y + 0.05, p.z), UP, 0, 0.3, z * 2.6, 0.8, '#F7FBF9', 0, 0.6); for (let i = 0; i < 70; i++) { const a = R() * TAU, u = R(); fx.emit(SPRAY, p.x + Math.cos(a) * 0.3, y + 0.1, p.z + Math.sin(a) * 0.3, c.vel.x * 0.45 * u + Math.cos(a) * 1.6, 3 + R() * 7, c.vel.z * 0.45 * u + Math.sin(a) * 1.6, 0.02 + Math.pow(R(), 3) * 0.09, 0.9 + R() * 0.7); } } else this.rings.fire(0, A.set(p.x, y + 0.01, p.z), UP, 0, z * 0.3, z * 4, 1.1, '#BFF6FF', 0, 0.45); break;
+      case 'plunge': if (z > 0.5) { /* the drops are the crown's; this is the ring round it, and a blink of light that falls on things and never in front of them */ this.rings.fire(0, A.set(p.x, y + 0.04, p.z), UP, 0, z * 0.2, z * 0.7, 0.5, '#DDF6F4', 0, 0.3); this.pulses.fire(A, 16, 5, '#E6FBFF', 0.6); } else this.rings.fire(0, A.set(p.x, y + 0.01, p.z), UP, 0, z * 0.3, z * 4, 1.1, '#BFF6FF', 0, 0.45); break;
       case 'haul-out': case 'launch': this.sand(p, Math.round(10 + 20 * Math.min(1, z)), 0.10); for (let i = 0; i < 40 * Math.sqrt(z); i++) { const a = R() * TAU; fx.emit(SPRAY, p.x + Math.cos(a) * z * 0.3, y + 0.04, p.z + Math.sin(a) * z * 0.3, Math.cos(a) * z * 0.7, (0.4 + R() * 1.6) * Math.sqrt(z), Math.sin(a) * z * 0.7, (0.008 + R() * 0.02) * Math.sqrt(z), 0.6 + R() * 0.5); } break;
       case 'paddle': this.sand(p, 16, 0.10); for (let i = 0; i < 22; i++) fx.emit(BUBBLE, p.x + (R() - 0.5) * 0.2, p.y, p.z + (R() - 0.5) * 0.2, (R() - 0.5) * 0.4, 0.3 * R(), (R() - 0.5) * 0.4, 0.003 + R() * 0.007, 0.9 + R()); break;
       case 'settle': this.sand(p, 10, 0.08); break;
@@ -318,8 +325,12 @@ export class Reef implements Habitat {
   }
   /** The air a pair of wings takes down with it, let go a little at a time: thick just after the plunge, then a thread. */
   private trail(c: Creature, dt: number) {
-    const p = c.pos, R = this.env.rnd, bug = isInsect(c.form), z = c.size; if (!c.player && p.distanceToSquared(this.cam.position) > 900) return; const n = dt * ((bug ? 9 : 16) + (bug ? 14 : 60) * Math.exp(-2.2 * c.subT) + (bug ? 10 : 4) * Math.min(1, c.speed / c.m.cruise)) * (still() ? 0.4 : 1), f = c.forward(F);
-    for (let i = Math.floor(n) + Number(R() < n % 1); i > 0; i--) { const u = z * (0.1 + 0.4 * R()); this.fx.emit(BUBBLE, p.x - f.x * u + (R() - 0.5) * z * 0.4, p.y - f.y * u + (R() - 0.5) * z * 0.15, p.z - f.z * u + (R() - 0.5) * z * 0.4, c.vel.x * 0.12, c.vel.y * 0.12, c.vel.z * 0.12, bug ? 0.004 + Math.pow(R(), 3) * 0.008 : 0.02 + Math.pow(R(), 3) * 0.055, 1 + R() * 1.4); }
+    const p = c.pos, R = this.env.rnd, bug = isInsect(c.form), z = c.size; if (!c.player && p.distanceToSquared(this.cam.position) > 900) return; const n = dt * ((bug ? 9 : 44) + (bug ? 14 : 40) * Math.exp(-2.2 * c.subT) + (bug ? 10 : 4) * Math.min(1, c.speed / c.m.cruise)) * (still() ? 0.4 : 1), f = c.forward(F);
+    for (let i = Math.floor(n) + Number(R() < n % 1); i > 0; i--) {
+      if (bug) { const u = z * (0.1 + 0.4 * R()); this.fx.emit(BUBBLE, p.x - f.x * u + (R() - 0.5) * z * 0.4, p.y - f.y * u + (R() - 0.5) * z * 0.15, p.z - f.z * u + (R() - 0.5) * z * 0.4, c.vel.x * 0.12, c.vel.y * 0.12, c.vel.z * 0.12, 0.004 + Math.pow(R(), 3) * 0.008, 1 + R() * 1.4); continue; }
+      /* lit, and in three threads: one off the tail and one off each wingtip, which run back past the lens on either side and leave the bird in the clear. They are drawn along with it at first, or it would outrun them before they were seen */
+      const arm = Math.floor(R() * 3) - 1, u = z * (arm ? 0.1 + 0.2 * R() : 0.4 + 0.2 * R()), w = z * 0.1, o = arm * z * 0.4, h = Math.hypot(f.x, f.z) || 1; this.fx.emit(BUBBLE, p.x - f.x * u - (f.z / h) * o + (R() - 0.5) * w, p.y - f.y * u + (R() - 0.5) * w, p.z - f.z * u + (f.x / h) * o + (R() - 0.5) * w, c.vel.x * 0.9, c.vel.y * 0.9, c.vel.z * 0.9, 0.04 + Math.pow(R(), 3) * 0.07, 0.9 + R() * 1.1, LIT);
+    }
   }
   /** Call after posing the camera. */
   prepare() {
