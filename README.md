@@ -257,7 +257,7 @@ Playing never needs an account, and a guest causes no network requests. Signing 
 
 - `src/net/AccountClient.ts` signs in and out, and syncs: the newer copy of each slot wins, and progress is added together (`src/net/merge.ts`), never lowered. Settings, sound and graphics stay on the machine. If a second person signs in on the same browser, the first one's slots are put aside for them, though unlocked progress on that browser is shared.
 - `src/ui/AccountModal.ts` is the sheet for it.
-- `worker/` is the Cloudflare Worker: accounts and saves in D1, and `WorldRoom`, an empty Durable Object for multiplayer. It has no dependencies.
+- `worker/` is the Cloudflare Worker: accounts and saves in D1, and `WorldRoom`, the Durable Object behind multiplayer. It has no dependencies.
 
 ```sh
 cd worker
@@ -266,6 +266,16 @@ npx wrangler deploy
 ```
 
 `VITE_MP_API_URL` at build time points the game at another server; `?mpApi=http://localhost:8787` does so for one visit, for a server on the same machine only.
+
+## Playing together
+
+Whoever is signed in shares each area with up to 15 others: the home sea off each country, the other seas, the eras, and every scale from star to atom. The pill at the top says how many are here; it, or `T`, opens Online & Quick-Chat. Going offline is one button there, and without a server the game carries on alone.
+
+- There is no typing. Players choose from the twelve phrases in `src/net/quickChat.ts`; only the id is sent, and the server drops anything that is not one of them.
+- Mute and Report hide a player's name and phrases on this device (`echotide.mp.muted`). A report is not sent to anybody yet.
+- While signed in, `T` belongs to this under both schemes, so the third ability moves to `8` under Simple (`F` still works for animals that do not bite). Under Classic a held `T` still rises, and a tap opens the panel.
+- `src/net/MultiplayerClient.ts` keeps the line: rooms, reconnecting, 12 moves a second. `src/net/RemotePlayers.ts` draws the others, `src/ui/OnlineHud.ts` is the pill and the panel, `src/game/Online.ts` joins them to the game, and `src/net/protocol.ts` is what both ends agree on.
+- `worker/src/WorldRoom.ts` is one area: hibernating WebSockets, every number checked, one seat per player. The session token is in the address of the WebSocket, because a browser can send it no other way, so it can appear in the Worker's request logs.
 
 ## Review mode
 
@@ -298,7 +308,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `become(formId)`, `getReticleLabel()`, `openAnimals(on?)`; `setOctopusCamo({ sample | on | color, color2, pattern, papillae })`, `getOctopusCamo()`, `openCamoPicker()`; read `playerCamouflageFactor`, `foodChain`
 - `startLifeStage(line)`, `advanceLifeStage()`, `getLifeStageState()`, `setLifeStageState(state)`, `growLifeStage(k)`; read `predatorRiskMultiplier`; `getCrabSwimState()`, `getHumanBreath()`, `setHumanBreath(0..1)`
 - `openHub()`, `openSettings()`, `closeMenus()`, `startTutorial()`, `settings.set({ ... })`, `settings.bind(action, code)`, `settings.reset()`; read `settings`, `steering`, `menus`
-- `openAccount()`, `clearSlot(n)`; read `account`
+- `openAccount()`, `clearSlot(n)`; read `account`, and `mp` for multiplayer: `status`, `room`, `count`, `players`, `feed`, and `remotes` with where each is drawn
 - `openNews()`, `closeNews()`, `setMuted(on)`; read `newsOpen`, `muted`
 - `strike()`, `startHunt(formId)`; read `creatureHistory`, `wildlife` (every animal's AI state), `podDefense`, `wildlifeEvent`, `hunts`
 
@@ -311,7 +321,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `src/eras` savanna and Cretaceous: terrain, instanced plants, sculpted animals and the lab's chimera builder, their shared skin shader, movement, food web
 - `src/worlds` reef, biomes, Leviathan models, cosmetics, island and landmarks, star, planet, plankton, atom
 - `src/wonders` natural wonders: their facts and light, ground, living parts, and the manager that builds and frees them
-- `src/net` accounts and cloud saves
+- `src/net` accounts, cloud saves and multiplayer
 - `worker` the server behind them
 - `src/ui` HUD, the rail, wild feed, field guide, Creature Lab, country sheet, planet beacons
 - `src/shaders` sky, water optics, caustics, light shafts, lens, grade. `pow` of zero or less is undefined in GLSL and shows up as black streaks on some GPUs, so every `pow` is written `pow(max(x, 1e-5), y)`; a test checks it

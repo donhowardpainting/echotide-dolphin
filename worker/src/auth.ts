@@ -23,15 +23,17 @@ async function newSession(env: Env, userId: string) {
   return { token, expiresAt, insert };
 }
 
-export async function requireSession(request: Request, env: Env): Promise<Session> {
-  const token = /^Bearer ([\w-]{20,100})$/.exec(request.headers.get('Authorization') ?? '')?.[1];
-  if (token) {
+const TOKEN = /^[\w-]{20,100}$/;
+/** Whose token this is, or a 401 if it is nobody's any more. */
+export async function sessionFor(token: string | null | undefined, env: Env): Promise<Session> {
+  if (token && TOKEN.test(token)) {
     const tokenHash = await sha256Hex(token);
     const row = await env.DB.prepare('SELECT u.id, u.username, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?').bind(tokenHash, Date.now()).first<User & { expires_at: number }>();
     if (row) return { user: { id: row.id, username: row.username }, expiresAt: row.expires_at, tokenHash };
   }
   throw new HttpError(401, 'Please sign in again.');
 }
+export const requireSession = (request: Request, env: Env) => sessionFor(/^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1], env);
 
 export async function signup(request: Request, env: Env) {
   const body = await readJson(request, BODY), name = username(body.username), password = newPassword(body.password);

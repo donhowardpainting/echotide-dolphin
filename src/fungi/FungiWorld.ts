@@ -34,7 +34,7 @@ export class FungiWorld {
   bounces = 0; touched = 0; rush = 0; private readonly padAt = new Map<object, number>();
   constructor(private readonly g: Game) {
     this.hud = new HollowHUD(g.hud.root); const H = this.hud; H.onGesture = () => g.input.onGesture(); H.onPulse = () => this.pulse(); H.onOat = () => this.oat(); H.onLeave = () => this.leave(); this.door = new Doorway(g.reef.scene, g.seed);
-    /* Down here these keys would call up things that live in the sea. */ addEventListener('keydown', (e) => { if (!this.inside || typing(e.target) || g.sheet || g.quest.photo.open || e.metaKey || e.ctrlKey || e.altKey || !['KeyT', 'KeyU', 'KeyY', 'KeyB', 'KeyP', 'KeyN', 'Backquote', 'BracketLeft', 'BracketRight'].includes(e.code)) return; e.stopImmediatePropagation(); if (!e.repeat && e.code === 'KeyT') this.oat(); }, true);
+    /* Down here these keys would call up things that live in the sea. */ addEventListener('keydown', (e) => { if (!this.inside || (e.code === 'KeyT' && g.input.chatty()) || typing(e.target) || g.sheet || g.quest.photo.open || e.metaKey || e.ctrlKey || e.altKey || !['KeyT', 'KeyU', 'KeyY', 'KeyB', 'KeyP', 'KeyN', 'Backquote', 'BracketLeft', 'BracketRight'].includes(e.code)) return; e.stopImmediatePropagation(); if (!e.repeat && e.code === 'KeyT') this.oat(); }, true);
   }
   // ------------------------------------------------------------ what the game asks
   /** The body you are in, down there. */ get body() { return this.inside ? this.now : null; }

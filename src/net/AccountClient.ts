@@ -1,6 +1,7 @@
 import { decode, type SaveData } from '../save/codec';
 import { SLOTS, type SaveManager, type SlotId } from '../save/SaveManager';
 import { API_URL } from './config';
+import { kindly } from './kindWords';
 import { mergeProfiles, PROFILE_KEYS, read } from './merge';
 
 const TOKEN = 'echotide.auth.token', USER = 'echotide.auth.user', /** Whose saves are in this browser. */ OWNER = 'echotide.auth.owner', /** Saves put aside for somebody who used this browser before. */ KEPT = (id: string) => `echotide.auth.kept.${id}`;
@@ -27,6 +28,7 @@ export class AccountClient {
     saves.onWrite = (s) => { if (!this.user) return; this.due.add(s); this.plan(/\d/.test(s) ? SOON : Math.max(SOON, this.pushed + EVERY - Date.now())); };
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.due.size) void this.flush(true); }); addEventListener('online', () => { if (this.user && this.sync === 'offline') void this.syncWithCloud(); });
   }
+  /** What proves it is them, for the one other thing that talks to the server. */ get bearer() { return this.token; }
   onChange(f: () => void) { this.subs.add(f); return () => this.subs.delete(f); }
   private tell() { for (const f of this.subs) f(); }
   private state(s: SyncState, problem = '') { this.sync = s; this.problem = problem; if (s === 'synced') this.lastSync = Date.now(); this.tell(); }
@@ -34,7 +36,7 @@ export class AccountClient {
   // ------------------------------------------------------------ the server
   private async call<T>(method: string, path: string, body?: unknown, token = this.token, keepalive = false): Promise<T> {
     const r = await fetch(`${API_URL}/api${path}`, { method, keepalive, credentials: 'omit', signal: AbortSignal.timeout(WAIT), headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
-    const j = (await r.json().catch(() => null)) as ({ ok?: boolean; error?: string } & T) | null; if (r.ok && j?.ok) return j; throw new Refused(r.status, j?.error || 'The server could not do that just now. Try again soon');
+    const j = (await r.json().catch(() => null)) as ({ ok?: boolean; error?: string } & T) | null; if (r.ok && j?.ok) return j; throw new Refused(r.status, j?.error ? kindly(j.error) : 'The cloud couldn’t do that just now. Please try again soon.');
   }
   /** Anything that failed on the way to or from the cloud. The game goes on either way. */
   private failed(e: unknown) {
@@ -52,7 +54,7 @@ export class AccountClient {
   recover(username: string, recoveryCode: string, newPassword: string) { return this.begin('/auth/recover', { username, recoveryCode, newPassword }); }
   private async begin(path: string, body: unknown): Promise<Outcome> {
     try { const s = await this.call<Session>('POST', path, body, null); this.enter(s.user, s.token); void this.syncWithCloud(true); return { ok: true, recoveryCode: s.recoveryCode }; }
-    catch (e) { return { ok: false, error: e instanceof Refused ? e.message : 'The cloud cannot be reached. Check your connection and try again' }; }
+    catch (e) { return { ok: false, error: e instanceof Refused ? e.message : 'We can’t reach the cloud right now. Check your internet and try again. You can still play as a guest!' }; }
   }
   private enter(user: User, token: string) { this.token = token; this.user = user; put(TOKEN, token); put(USER, user.username); this.adopt(user.id); this.state('syncing'); }
   /** What is in this browser stays in it. */
