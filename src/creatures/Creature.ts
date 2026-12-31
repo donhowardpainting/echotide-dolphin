@@ -111,7 +111,7 @@ export class Creature {
   private whim = 0; private wx = 0; private wy = 0; /** Falling or jumping, m/s. */ vy = 0; grounded = true; readonly normal = new Vector3(0, 1, 0); private gy = new Spring(); private breath = 0;
   // How this body is being itself at the moment; see Feel.ts.
   /** Seconds of long glide left after a sprint, and 0..1 of how still the tail is. */ coast = 0; still = 0; /** 0..1 riding a wave face or a bow wave. */ ride = 0; /** Leaps in a row, and seconds since the last came down. */ porps = 0; private dryT = 99;
-  /** Octopus: 0..1 matched to the ground it sits on, and how long it has kept still. */ hush = 0; /** Wearing colours the player chose: keeping still no longer hides it, only wearing the right ones does. */ dressed = false; private quiet = 0;
+  /** Octopus: 0..1 matched to the ground it sits on, and how long it has kept still. */ hush = 0; /** Wearing colours the player chose: keeping still no longer hides it, only wearing the right ones does. */ dressed = false; private quiet = 0; /** A wild octopus or crab that has decided to be part of the reef for a moment. */ hiding = false;
   /** Crab: 0..1 under the sand; asked to dig in; seconds an ability keeps it there; seconds of springing out. */ buried = 0; digging = false; digT = 0; popT = 0; private dug = false; private spent = false;
   /** Turtle: seconds of fresh breath, of the breath being taken, and until the next is worth taking. */ fresh = 0; sip = 0; private lungs = 0;
   /** Wings: 0..1 carried by warm air, 0..1 folded into a stoop, seconds of the pull-up out of one, and which have been told. */ soar = 0; stoop = 0; pull = 0; soared = false; stooped = false;
@@ -175,9 +175,9 @@ export class Creature {
   }
   /** Timers, and the one thing an octopus does by doing nothing. */
   private moods(dt: number, e: Env) {
-    this.guard = Math.max(0, this.guard - dt); this.bark = Math.max(0, this.bark - dt); this.fresh = Math.max(0, this.fresh - dt); this.lungs = Math.max(0, this.lungs - dt); this.dryT += this.air ? 0 : dt; if (!this.player && this.buried > 0) this.buried = damp(this.buried, 0, 9, dt); if (this.form !== 'octopus') return;
-    const p = this.pos, near = this.player && this.speed < 0.3 && !this.burst.active && this.inking <= 0 && this.bite < 0.1 && this.stun <= 0 && (this.gripping || p.y - e.ground(p.x, p.z) < 0.9 || !!e.flora.near(p.x, p.z)); this.quiet = near ? this.quiet + dt : 0;
-    const was = this.hush; this.hush = damp(this.hush, this.quiet > 1.2 ? 1 : 0, this.quiet > 1.2 ? 2.2 : 8, dt); if (was <= 0.5 && this.hush > 0.5) e.moment(this, 'vanish', 1);
+    this.guard = Math.max(0, this.guard - dt); this.bark = Math.max(0, this.bark - dt); this.fresh = Math.max(0, this.fresh - dt); this.lungs = Math.max(0, this.lungs - dt); this.dryT += this.air ? 0 : dt; if (!this.player && (this.buried > 0 || this.hiding) && this.form !== 'octopus') { const p = this.pos, down = this.hiding && this.grounded && e.ground(p.x, p.z) - e.ter.height(p.x, p.z) < 0.03; this.buried = damp(this.buried, down ? 1 : 0, down ? 5.5 : 9, dt); } if (this.form !== 'octopus') return;
+    const p = this.pos, near = (this.player || this.hiding) && this.speed < 0.3 && !this.burst.active && this.inking <= 0 && this.bite < 0.1 && this.stun <= 0 && (this.gripping || p.y - e.ground(p.x, p.z) < 0.9 || !!e.flora.near(p.x, p.z)); this.quiet = near ? this.quiet + dt : 0;
+    const was = this.hush; this.hush = damp(this.hush, this.quiet > 1.2 ? 1 : 0, this.quiet > 1.2 ? 2.2 : 8, dt); if (this.player && was <= 0.5 && this.hush > 0.5) e.moment(this, 'vanish', 1);
   }
   /** Where the bite is. */
   mouth(o: Vector3) { this.forward(o); return o.multiplyScalar(this.size * 0.42).add(this.pos); }
@@ -346,7 +346,7 @@ export class Creature {
   private ai: Ctl = { x: 0, y: 0, boost: false };
   /** Circle an anchor, explore, keep formation, and now and then leap for no reason at all. */
   private instinct(dt: number, e: Env): Ctl {
-    const a = this.ai, p = this.pos; if (this.mind.urge && !this.air) return this.pursue(dt, a, e); if (this.flyer) return flyerInstinct(this, dt, e, a);
+    const a = this.ai, p = this.pos; if (this.mind.urge && !this.air) return this.pursue(dt, a, e); if (this.hiding) { a.x = 0; a.y = this.form === 'octopus' && !this.gripping ? -0.6 : 0; a.lift = 0; a.boost = false; return a; } if (this.flyer) return flyerInstinct(this, dt, e, a);
     this.whim -= dt; if (this.whim < 0) { this.whim = 1.5 + e.rnd() * 3.5; this.wx = (e.rnd() - 0.5) * 0.5; this.wy = (e.rnd() - 0.5) * 0.24; }
     if (this.form === 'sea-lion' && !this.air) { const l = lounge(this, e, a); if (l) { this.follow = null; this.pace = 1; return l; } }
     if (this.gait === 'crab') { this.follow = null; return this.scuttle(a, e.t); } if (this.gait === 'foot' || this.ashore) { this.follow = null; return potter(this, e, a); }

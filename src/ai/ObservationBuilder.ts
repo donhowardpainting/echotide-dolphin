@@ -32,7 +32,7 @@ export function buildObservation(out: Float32Array, at: number, a: AIAgentInput)
   out[at + 3] = unit(a.y / OBS_RANGE); out[at + 4] = share(a.stamina); out[at + 5] = share(Math.sqrt(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz) / top); out[at + 6] = share(a.skill); out[at + 7] = unit(a.role);
   place(out, at + 8, a, a.target, s, c); place(out, at + 12, a, a.threat, s, c);
   company(out, at + 16, a, a.ally1, s, c, top); company(out, at + 20, a, a.ally2, s, c, top);
-  const m = a.centroid; if (m) { const x = m.x - a.x, z = m.z - a.z; out[at + 24] = unit((x * c - z * s) / OBS_RANGE); out[at + 25] = unit((-x * s - z * c) / OBS_RANGE); } else out[at + 24] = out[at + 25] = 0;
+  const m = a.centroid; if (a.own) { out[at + 24] = share(a.own[0]); out[at + 25] = share(a.own[1]); } else if (m) { const x = m.x - a.x, z = m.z - a.z; out[at + 24] = unit((x * c - z * s) / OBS_RANGE); out[at + 25] = unit((-x * s - z * c) / OBS_RANGE); } else out[at + 24] = out[at + 25] = 0;
   for (let i = 0; i < 6; i++) out[at + 26 + i] = share(a.rays[i]);
   return at + OBS_DIM;
 }

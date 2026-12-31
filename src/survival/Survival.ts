@@ -36,7 +36,7 @@ const blank = (): RunStats => ({ time: 0, distance: 0, nearMisses: 0, hits: 0, m
 /** Survival mode: a body with needs, in a sea where some of the others are hungry too. In Explore none of it runs. */
 export class Survival {
   readonly vitals = new Vitals(); run = blank(); death: Death | null = null; threat: Threat | null = null; grace = GRACE; mercy = 0; /** What is being eaten just now, in words. */ eating = '';
-  /** For features that know more: how well the body is blended in, 0..1, over and above what it does by itself. */ readonly hooks: { camouflage: () => number } = { camouflage: () => 0 };
+  /** For features that know more: how well the body is blended in, 0..1, over and above what it does by itself. */ readonly hooks: { camouflage: () => number; /** Times the peace after an attack, for bodies with little to defend themselves with. */ respite: () => number } = { camouflage: () => 0, respite: () => 1 };
   onDeath = (_: Death) => {}; onHit = (_: number) => {};
   private rnd: Rng; private stalk: Stalk | null = null; private readonly fed = new WeakMap<object, number>(); private clock = 0; private glance = 0; private calm = 0; private prowl = 12; private prowler: { c: Creature; t: number } | null = null; private me: Animal | null = null; private place = ''; private readonly was = new Vector3(); private counts = { dash: 0, air: false }; private dashed = 9; private soaked = false; private base = 0; private mode: GameMode; private self: Self = { cover: 0, schooling: 0, schoolNear: false, altitude: 0, speed: 0, camouflage: 0 };
 
@@ -64,7 +64,7 @@ export class Survival {
   /** Lose health. @returns whether it counted. */
   wound(amount: number, cause: string, sure = false) {
     if (!this.on || this.death || !(amount > 0) || (!sure && (this.mercy > 0 || this.grace > 0 || this.g.sandbox.combat.invulnerable))) return false; const v = this.vitals, g = this.g;
-    if (!sure && v.health > STURDY) amount = Math.min(amount, v.health - LEFT); v.hurt(amount); this.mercy = MERCY; this.run.hits++; this.onHit(amount); g.feel('hurt', 0.7 + amount / 100); const eye = g.eras.here?.chase ?? g.chase; eye.shake = Math.max(eye.shake, 0.9 + amount / 60); if (v.health <= 0) this.die(cause); return true;
+    if (!sure && v.health > STURDY) amount = Math.min(amount, v.health - LEFT); v.hurt(amount); this.mercy = MERCY * Math.min(2, this.hooks.respite()); this.run.hits++; this.onHit(amount); g.feel('hurt', 0.7 + amount / 100); const eye = g.eras.here?.chase ?? g.chase; eye.shake = Math.max(eye.shake, 0.9 + amount / 60); if (v.health <= 0) this.die(cause); return true;
   }
   private die(cause: string) { if (this.death) return; this.release(); this.threat = null; this.vitals.health = 0; this.run.discoveries = Math.max(0, this.found - this.base); this.death = { cause, run: this.state.run, form: this.g.form, difficulty: settings.difficulty }; this.g.input.release(); this.onDeath(this.death); }
 
@@ -115,7 +115,7 @@ export class Survival {
       const r = evaluatePredationRisk(this.context(who, kind)), k = r.intent * (mine ? 1.35 : 1); if (!best || k > best.k) best = { who, kind, spec, r, k };
     }
     if (!best || (best.r.state === 'unnoticed' && best.who !== now?.who)) { if (!now) { this.threat = null; return; } if (!best) { this.release(); this.threat = null; return; } }
-    const b = best, rested = this.fed.get(b.who), idle = rested !== undefined && this.clock - rested < SATED; if (b.who !== now?.who) { this.release(); this.stalk = idle ? null : { who: b.who, spec: b.spec, kind: b.kind, phase: 'watch', notice: 0, t: 0, odds: 100 }; }
+    const b = best, rested = this.fed.get(b.who), idle = rested !== undefined && this.clock - rested < SATED * this.hooks.respite(); if (b.who !== now?.who) { this.release(); this.stalk = idle ? null : { who: b.who, spec: b.spec, kind: b.kind, phase: 'watch', notice: 0, t: 0, odds: 100 }; }
     const s = this.stalk, phase = s?.phase ?? 'watch'; this.threat = { ...b.r, chance: phase === 'strike' ? Math.min(s!.odds, b.r.chance) : b.r.chance, state: phase === 'watch' || b.r.state === 'unnoticed' ? b.r.state : 'striking', escapeTip: wild(me) && me.sub ? (isInsect(me.form) ? 'Struggle free of the water' : 'Break the surface') : phase !== 'watch' && b.spec.tips.includes('dash') && b.kind !== 'bird' && b.kind !== 'fish' && !me.burst.active && this.dashed >= WAKE ? TIPS.dash : b.r.escapeTip, distance: b.who.pos.distanceTo(me.pos), at: b.who.pos, phase, level: g.progress.wild(b.who.id) };
     if (s?.phase === 'watch' && b.r.state === 'unnoticed' && s.notice <= 0) { this.release(); this.threat = null; }
   }
@@ -138,7 +138,7 @@ export class Survival {
     if (this.wound(s.spec.damage * this.tuning.damage * g.progress.harm(s.kind, who.id) * (0.85 + 0.3 * this.rnd()), s.spec.death) && !this.death) g.hud.toast(`${s.spec.name} strike`, 'Get clear before it comes round again'); this.rest(s, 1.4);
   }
   private missed(s: Stalk, how: string) { const g = this.g; this.run.nearMisses++; g.progress.survived(); g.audio.dodge(); g.feel('pulse', 0.6); if (!g.staging) g.hud.toast('Near miss', how); this.rest(s, 1); }
-  private rest(s: Stalk, k: number) { this.fed.set(s.who, this.clock); this.calm = this.tuning.calm * k * (0.8 + 0.4 * this.rnd()); this.prowl = Math.max(this.prowl, this.calm + this.tuning.prowl[0] * 0.5); this.release(true); this.threat = null; }
+  private rest(s: Stalk, k: number) { this.fed.set(s.who, this.clock); this.calm = this.tuning.calm * k * this.hooks.respite() * (0.8 + 0.4 * this.rnd()); this.prowl = Math.max(this.prowl, this.calm + this.tuning.prowl[0] * 0.5); this.release(true); this.threat = null; }
   /** Let the hunter go back to its own life: a bird climbs away, and everyone else swims off. */
   private release(away = false) {
     const s = this.stalk; this.stalk = null; this.prowler = null; if (!s || !wild(s.who) || BUSY.has(s.who.mind.state)) return; const c = s.who, m = c.mind; m.rest(); if (!away) return; m.hunger = Math.max(m.hunger, 26); const f = c.forward(V); this.steer(c, W.copy(c.pos).addScaledVector(f, 40), true, 1.2, 1.4); m.goal.y = c.flyer ? 18 : clamp(c.pos.y - 2, -44, -1.5); m.left = 2.6;
@@ -161,7 +161,7 @@ export class Survival {
   private roam(dt: number) {
     const g = this.g, me = g.me, P = this.prowler; if (!wild(me)) return; if (P) { P.t -= dt; if (P.t < 0 || this.stalk || !this.free(P.c)) { this.prowler = null; return; } this.steer(P.c, W.copy(me.pos).setY(P.c.flyer ? 12 : me.pos.y - 1), false, 1.5, 1.4); return; }
     if (this.stalk || this.grace > 0 || (this.prowl -= dt) > 0) return; const [lo, hi] = this.tuning.prowl; this.prowl = lo + (hi - lo) * this.rnd(); const y = this.self.altitude, kinds = hunters(g.form).filter((k) => { const s = predatorSpec(k)!; return k !== 'orca' && k !== 'giant-squid' && y > s.reach[0] - s.reach[2] * 0.5 && y < s.reach[1] + s.reach[2] * 0.5; }); if (!kinds.length) return;
-    const kind = kinds[Math.floor(this.rnd() * kinds.length)] as OceanForm, spec = predatorSpec(kind)!, all = g.reef.creatures.filter((c) => c.form === kind && !c.podId && this.free(c) && this.clock - (this.fed.get(c) ?? -99) > SATED).sort((a, b) => a.pos.distanceToSquared(me.pos) - b.pos.distanceToSquared(me.pos)); if (!all.length) return; let c = all[0];
+    const kind = kinds[Math.floor(this.rnd() * kinds.length)] as OceanForm, spec = predatorSpec(kind)!, all = g.reef.creatures.filter((c) => c.form === kind && !c.podId && this.free(c) && this.clock - (this.fed.get(c) ?? -99) > SATED * this.hooks.respite()).sort((a, b) => a.pos.distanceToSquared(me.pos) - b.pos.distanceToSquared(me.pos)); if (!all.length) return; let c = all[0];
     if (c.pos.distanceTo(me.pos) > spec.sense * 1.3) { c = all[all.length - 1]; const at = this.unseen(c, spec.sense * 0.8); if (!at || this.seen(c.pos)) return; c.place(at.x, at.y, at.z, Math.atan2(at.x - me.pos.x, at.z - me.pos.z)); c.pose(0.016); } this.prowler = { c, t: 14 };
   }
   private seen(p: Vector3) { const cam = this.g.reef.cam; if (p.distanceTo(cam.position) > 90) return false; V.copy(p).project(cam); return V.z < 1 && Math.abs(V.x) < 1.15 && Math.abs(V.y) < 1.15; }

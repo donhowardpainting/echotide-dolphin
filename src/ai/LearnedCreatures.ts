@@ -7,6 +7,7 @@ import type { SchoolGuide } from '../creatures/School';
 import { POD_MAX } from '../creatures/OrcaSwarm';
 import type { Game } from '../game/Game';
 import { learnedAI, MAX_KEY } from './LearnedAIController';
+import { NextCreatures } from './NextCreatures';
 import { castRays, emptyInput, type Soundings } from './ObservationBuilder';
 import type { AIAlly, AISteerOutput, ScenarioName, Vec3Like } from './types';
 
@@ -47,17 +48,17 @@ function aim(vx: number, vy: number, vz: number, turn: number, top: number) {
  * anything fighting the player, is never touched. Switch it off and there is nothing left behind but where the animals happen to be.
  */
 export class LearnedCreatures {
-  private readonly sea: Soundings; private readonly guide: SchoolGuide; private charges: Charge[] = []; private readonly crowd = new Company(400); private readonly rest = new Float32Array(MAX_KEY); private ballRest = 0; private near: Creature | null = null; private leading = false;
+  /** The five newer policies, and the animals they are for. */ readonly next: NextCreatures; private readonly sea: Soundings; private readonly guide: SchoolGuide; private charges: Charge[] = []; private readonly crowd = new Company(400); private readonly rest = new Float32Array(MAX_KEY); private ballRest = 0; private near: Creature | null = null; private leading = false;
 
   constructor(private readonly g: Game) {
-    const R = g.reef; this.sea = { ground: (x, z) => R.groundAt(x, z), surf: (x, z) => R.ter.surf(x, z, R.t) }; this.guide = { want: new Float32Array(R.school.n * 3), say: new Float32Array(R.school.n) };
+    this.next = new NextCreatures(g); const R = g.reef; this.sea = { ground: (x, z) => R.groundAt(x, z), surf: (x, z) => R.ter.surf(x, z, R.t) }; this.guide = { want: new Float32Array(R.school.n * 3), say: new Float32Array(R.school.n) };
     const know = () => { learnedAI.context.mode = settings.gameMode; learnedAI.context.difficulty = settings.difficulty; }; settings.onChange(know); know(); /* whoever left it on last time: once the sea is up, not before */ setTimeout(() => void learnedAI.start(), 0);
   }
 
   /** Once a step, after everything has moved. */
   step(dt: number) {
-    if (!learnedAI.active || this.g.dir.world !== 'ocean') { this.release(); return; }
-    try { learnedAI.step(dt, () => this.gather()); if (!learnedAI.active) { this.release(); return; } this.leading = true; this.ballRest -= dt; this.bodies(dt); this.swarm(dt); this.school(); } catch (e) { this.release(); learnedAI.fail(e); }
+    const w = this.g.dir.world; if (w !== 'ocean') this.release(); if (!learnedAI.active || (w !== 'ocean' && w !== 'cretaceous')) { this.release(); this.next.release(); return; }
+    try { learnedAI.step(dt, () => { this.next.gather(); if (w === 'ocean') this.gather(); }); if (!learnedAI.active) { this.release(); this.next.release(); return; } this.next.step(dt); if (w !== 'ocean') return; this.leading = true; this.ballRest -= dt; this.bodies(dt); this.swarm(dt); this.school(); } catch (e) { this.release(); this.next.release(); learnedAI.fail(e); }
   }
   private release() { if (!this.leading) return; this.leading = false; this.g.reef.school.guide = null; this.charges = []; this.near = null; }
 
@@ -69,7 +70,7 @@ export class LearnedCreatures {
     const R = this.g.reef, E = R.eco, ring = E.ring, ball = R.school.centre, L: Charge[] = (this.charges = []), add = (c: Creature, scene: ScenarioName, say: number, role: number, target: Vec3Like | null, threat: Vec3Like | null) => { const key = scene === 'orca_pod' ? POD_MAX + c.id : c.id; if (key < MAX_KEY) L.push({ c, scene, key, say, role, target, threat }); };
     const quarry = ring.active ? (ring.ball ? ball : ring.prey?.pos ?? null) : null;
     for (const c of R.creatures) {
-      if (!this.free(c)) continue; const m = c.mind, s = m.state; if (quarry && ring.has(c)) { add(c, 'orca_pod', SAY.pod, 1, quarry, null); continue; } if (c.form === 'crab' || c.form === 'octopus') continue;
+      if (!this.free(c) || this.next.claims(c)) continue; const m = c.mind, s = m.state; if (quarry && ring.has(c)) { add(c, 'orca_pod', SAY.pod, 1, quarry, null); continue; } if (c.form === 'crab' || c.form === 'octopus') continue;
       if (s === 'hunting' || s === 'stalking') { const q = m.ball ? ball : m.prey?.player ? null : m.prey?.pos; if (q) add(c, 'predator_prey', SAY.chase, 1, q, this.bigger(c)); }
       else if (s === 'fleeing' || s === 'scattering') { if (m.foe) add(c, 'predator_prey', SAY.chase, -1, c.anchor, m.foe.pos); }
       else if (c.form === 'fish' && c.pos.y > -4) { /* something is skating about on the roof */ const b = this.insect(c.pos); if (b) { add(c, 'predator_prey', SAY.surface, 1, b.pos, this.bigger(c)); if (this.free(b) && !L.some((k) => k.c === b)) add(b, 'predator_prey', SAY.surface, -1, b.anchor, c.pos); } }

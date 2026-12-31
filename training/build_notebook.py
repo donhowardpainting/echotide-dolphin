@@ -177,6 +177,124 @@ print('Saved webgl_benchmark.json, .csv and .png to', BENCHMARKS)
 """, "10. Live WebGL benchmark")
 
 
+md("""
+# More creatures: raptors, sharks, sea lions, octopus and crab
+
+Five more policies, trained separately. *Run all* skips this part until you tick **TRAIN_NEW_CREATURES** in cell 11, and nothing here touches the first three policies: everything goes to its own folder, `MyDrive/ECHOTIDE Training/new_creatures`.
+
+**To train only these:** run cells 1, 2 and 3, tick the box in cell 11, then run cells 11 to 18. Cells 4 to 10 are not needed.
+
+| Policy | Who | Steps | T4, estimated | Limit per session |
+|---|---|---|---|---|
+| `raptor_dive` | Seabirds and Pteranodon | 50 M | 12 min | 45 min |
+| `raptor_pack` | Velociraptors | 50 M | 16 min | 60 min |
+| `shark_hunt` | Shark | 40 M | 8 min | 45 min |
+| `sea_lion_hunt` | Sea lions | 50 M | 11 min | 45 min |
+| `reef_stealth` | Octopus and crab | 50 M | 12 min | 45 min |
+| **All five** | | **240 M** | **about 1 h, 2 to 3 units** | **4 h, about 9 units** |
+
+The minutes are worked out from how fast the first three ran on a T4, not measured, and could be half as long again. The units assume 2.17 an hour. Each cell prints its real speed and time left as it runs.
+""")
+
+code("""
+TRAIN_NEW_CREATURES = False  #@param {type:"boolean"}
+#@markdown Tick the box above, then run this cell. Untick any policy you do not want.
+TRAIN_RAPTOR_DIVE = True  #@param {type:"boolean"}
+TRAIN_RAPTOR_PACK = True  #@param {type:"boolean"}
+TRAIN_SHARK_HUNT = True  #@param {type:"boolean"}
+TRAIN_SEA_LION_HUNT = True  #@param {type:"boolean"}
+TRAIN_REEF_STEALTH = True  #@param {type:"boolean"}
+RAPTOR_DIVE_STEPS = 50000000  #@param {type:"integer"}
+RAPTOR_PACK_STEPS = 50000000  #@param {type:"integer"}
+SHARK_HUNT_STEPS = 40000000  #@param {type:"integer"}
+SEA_LION_HUNT_STEPS = 50000000  #@param {type:"integer"}
+REEF_STEALTH_STEPS = 50000000  #@param {type:"integer"}
+RAPTOR_DIVE_HOURS = 0.75  #@param {type:"number"}
+RAPTOR_PACK_HOURS = 1.0  #@param {type:"number"}
+SHARK_HUNT_HOURS = 0.75  #@param {type:"number"}
+SEA_LION_HUNT_HOURS = 0.75  #@param {type:"number"}
+REEF_STEALTH_HOURS = 0.75  #@param {type:"number"}
+NEW_RESUME = True  #@param {type:"boolean"}
+NEW_NUM_ENVS = 0  #@param {type:"integer"}
+#@markdown NEW_NUM_ENVS 0 chooses by GPU memory: 2048 on a T4, 4096 on an L4, 8192 on an A100.
+
+from IPython.display import Image, display
+if not (CODE / 'training/next_envs.py').exists():
+    raise SystemExit(f'The {BRANCH} branch does not have the new creatures yet. Merge them, or set BRANCH in cell 3 to the branch that has them, and run cell 3 again.')
+NEW_ROOT = ROOT / 'new_creatures'
+NEW_CHECKPOINTS, NEW_POLICIES, NEW_CHARTS = NEW_ROOT / 'checkpoints', NEW_ROOT / 'policies', NEW_ROOT / 'charts'
+for p in (NEW_CHECKPOINTS, NEW_POLICIES, NEW_CHARTS):
+    p.mkdir(parents=True, exist_ok=True)
+NEW_SCENARIOS = ('raptor_dive', 'raptor_pack', 'shark_hunt', 'sea_lion_hunt', 'reef_stealth')
+new_envs = NEW_NUM_ENVS or (2048 if GPU_GB < 20 else 4096 if GPU_GB < 32 else 8192)
+new_failed = {}
+
+def export_new(scenario):
+    run(sys.executable, 'training/export_onnx.py', '--scenario', scenario, '--checkpoint-dir', NEW_CHECKPOINTS, '--export-dir', NEW_POLICIES)
+
+def train_new(scenario, wanted, steps, hours):
+    '''Train, evaluate and export one policy. If it fails it says so, and the next cell still runs.'''
+    if not (TRAIN_NEW_CREATURES and wanted):
+        return print('Skipped' if TRAIN_NEW_CREATURES else 'Skipped: tick TRAIN_NEW_CREATURES in cell 11 and run that cell first')
+    new_failed.pop(scenario, None)
+    try:
+        run(sys.executable, 'training/train.py', '--scenario', scenario, '--steps', steps, '--num-envs', new_envs, '--max-hours', hours,
+            '--checkpoint-dir', NEW_CHECKPOINTS, '--save-every', 10, *(['--resume'] if NEW_RESUME else []))
+        export_new(scenario)
+    except RuntimeError as e:
+        new_failed[scenario] = str(e)
+        print(f'*** {scenario} FAILED: {e} The others are not affected. ***')
+
+print(f'{"On" if TRAIN_NEW_CREATURES else "OFF: tick TRAIN_NEW_CREATURES to train"}, {new_envs} worlds at once, resume {"on" if NEW_RESUME else "off"}, saving to {NEW_ROOT}')
+""", "11. New creatures: settings")
+
+md("## 12. Seabird and Pteranodon dive\nThey circle until a fish comes near the surface, dive, grab it and climb away. `captured` counts only fish carried up to 12 m.")
+code("train_new('raptor_dive', TRAIN_RAPTOR_DIVE, RAPTOR_DIVE_STEPS, RAPTOR_DIVE_HOURS)", "12. Train raptor_dive")
+
+md("## 13. Raptor pack\n3 to 6 Raptors surround a hadrosaur and bring it down, sometimes with a T-Rex standing by. `survived` is the share of Raptors left.")
+code("train_new('raptor_pack', TRAIN_RAPTOR_PACK, RAPTOR_PACK_STEPS, RAPTOR_PACK_HOURS)", "13. Train raptor_pack")
+
+md("## 14. Shark hunt\nOne shark against fish, a turtle, squid or a sea lion. Squid and sea lions are nearly as fast as it is, so expect lower scores there.")
+code("train_new('shark_hunt', TRAIN_SHARK_HUNT, SHARK_HUNT_STEPS, SHARK_HUNT_HOURS)", "14. Train shark_hunt")
+
+md("## 15. Sea lion hunt\nTwo sea lions chase fish or squid, come up for air, and keep clear of a shark. `captured` means at least two catches.")
+code("train_new('sea_lion_hunt', TRAIN_SEA_LION_HUNT, SEA_LION_HUNT_STEPS, SEA_LION_HUNT_HOURS)", "15. Train sea_lion_hunt")
+
+md("## 16. Octopus and crab\nBoth find food and hide from what eats them. Watch `captured` (fed) and `survived` together: an animal that hides all day is safe and starves.")
+code("train_new('reef_stealth', TRAIN_REEF_STEALTH, REEF_STEALTH_STEPS, REEF_STEALTH_HOURS)", "16. Train reef_stealth")
+
+md("## 17. How did the new creatures do?\nLearning curves, novice against expert, and the expert against each kind of prey or danger. A matchup near 0% was not learned, however good the average looks.")
+code("""
+sys.path.insert(0, str(CODE / 'training'))
+from plots import plot_matchups, plot_training
+if any(NEW_CHECKPOINTS.glob('*_metrics.json')):
+    display(Image(str(plot_training(NEW_CHECKPOINTS, NEW_CHARTS / 'training_curves.png'))))
+    if any(NEW_CHECKPOINTS.glob('*_eval.json')):
+        display(Image(str(plot_matchups(NEW_CHECKPOINTS, NEW_CHARTS / 'matchups.png'))))
+else:
+    print('Nothing trained yet, so nothing to draw')
+""", "17. New creatures: charts")
+
+md("## 18. Export the new creatures\nEach policy was already exported when it finished. This exports them again, one by one, and lists what is on Drive.\n\n**These are not for `public/ai/policies` yet:** the game does not know the new names. `training/README.md` says what has to be connected first.")
+code("""
+for s in NEW_SCENARIOS:
+    if not (NEW_CHECKPOINTS / f'{s}_latest.pt').exists():
+        print(f'{s}: not trained yet, so not exported')
+        continue
+    try:
+        export_new(s)
+    except RuntimeError as e:
+        new_failed[s] = str(e)
+        print(f'*** {s} FAILED to export: {e} ***')
+for folder in (NEW_POLICIES, NEW_CHECKPOINTS, NEW_CHARTS):
+    print(f'\\n{folder}')
+    for p in sorted(folder.iterdir()):
+        print(f'  {p.name:<34}{p.stat().st_size:>12,} bytes')
+if new_failed:
+    raise SystemExit('Needs another look: ' + '; '.join(f'{k}: {v}' for k, v in new_failed.items()))
+""", "18. New creatures: export and file list")
+
+
 def main() -> None:
     nb = new_notebook(cells=CELLS, metadata={
         "accelerator": "GPU", "colab": {"provenance": [], "gpuType": "L4", "machine_shape": "hm", "toc_visible": True},

@@ -3,7 +3,7 @@
   "obsDim": 32,
   "actionDim": 4,
   "trainedOn": "colab-gpu",
-  "updatedAt": "2026-12-31T08:41:10Z",
+  "updatedAt": "2026-12-31T10:23:25Z",
   "opset": 17,
   "input": "obs",
   "output": "action",
@@ -153,6 +153,321 @@
           "return": 2.7003,
           "mean_speed": 0.9669
         }
+      }
+    },
+    "raptor_dive": {
+      "file": "raptor_dive.onnx",
+      "description": "Seabirds and Pteranodon circle, dive on fish near the surface and climb away with them",
+      "sizeBytes": 26611,
+      "sha256": "21b100c6510515c0971962c8668d476f3ddf0db9257bb6f289ac7f5030330d72",
+      "algorithm": "MAPPO",
+      "trainSteps": 50069504,
+      "updates": 382,
+      "trainedOn": "colab-gpu",
+      "placeholder": false,
+      "eval": {
+        "team@0.2": {
+          "episodes": 512.0,
+          "captured": 1.0,
+          "survived": 1.0,
+          "length": 8.6027,
+          "grabbed": 1.0,
+          "dives": 1.4121,
+          "captured/seabird_fish": 1.0,
+          "captured/seabird_sardine": 1.0,
+          "captured/pteranodon_fish": 1.0,
+          "return": 6.1905,
+          "mean_speed": 0.6784
+        },
+        "team@0.95": {
+          "episodes": 512.0,
+          "captured": 1.0,
+          "survived": 1.0,
+          "length": 7.7512,
+          "grabbed": 1.0,
+          "dives": 1.334,
+          "captured/seabird_fish": 1.0,
+          "captured/seabird_sardine": 1.0,
+          "captured/pteranodon_fish": 1.0,
+          "return": 18.6162,
+          "mean_speed": 0.7331
+        }
+      },
+      "integration": {
+        "forms": {
+          "hunters": [
+            "bird",
+            "pteranodon"
+          ],
+          "prey": [
+            "fish",
+            "sardine"
+          ]
+        },
+        "role": 1,
+        "target": "nearest fish above -2 m if there is one, else nearest fish; once it has a fish, a point 40 m ahead at y = 18",
+        "threat": null,
+        "allies": "other birds of the flock",
+        "special": "dash (DASHES.bird / BUILDS.pteranodon)",
+        "rays": "castRays(..., flies = true)",
+        "maxSpeed": "MOTION.bird.boost / BUILDS.pteranodon.run"
+      }
+    },
+    "raptor_pack": {
+      "file": "raptor_pack.onnx",
+      "description": "A pack of 3-6 Raptors surrounds and brings down a hadrosaur, and gives way to a T-Rex",
+      "sizeBytes": 26611,
+      "sha256": "aaa97261c62ee2cc642c80ad228f4e6e78298c79c05fe0ca760385de6c3d1669",
+      "algorithm": "MAPPO",
+      "trainSteps": 50069504,
+      "updates": 382,
+      "trainedOn": "colab-gpu",
+      "placeholder": false,
+      "eval": {
+        "team@0.2": {
+          "episodes": 512.0,
+          "captured": 1.0,
+          "survived": 1.0,
+          "length": 4.5332,
+          "flanking": 0.0705,
+          "strikes": 6.498,
+          "captured/hadrosaur": 1.0,
+          "captured/young_hadrosaur": 1.0,
+          "captured/guarded_by_trex": 1.0,
+          "return": 7.0056,
+          "mean_speed": 0.8027
+        },
+        "team@0.95": {
+          "episodes": 512.0,
+          "captured": 1.0,
+          "survived": 1.0,
+          "length": 4.0107,
+          "flanking": 0.0795,
+          "strikes": 6.457,
+          "captured/hadrosaur": 1.0,
+          "captured/young_hadrosaur": 1.0,
+          "captured/guarded_by_trex": 1.0,
+          "return": 18.45,
+          "mean_speed": 0.8694
+        }
+      },
+      "integration": {
+        "forms": {
+          "hunters": [
+            "velociraptor"
+          ],
+          "prey": [
+            "hadrosaur"
+          ],
+          "threats": [
+            "trex"
+          ]
+        },
+        "role": 1,
+        "target": "the hadrosaur the pack is after",
+        "threat": "nearest T-Rex",
+        "allies": "the two nearest raptors; centroid is the rest of the pack",
+        "y": "metres above the ground under it, not above the sea",
+        "special": "pounce",
+        "pitchAction": "ignored on land",
+        "rays": "castRays(..., flies = true) with ground heights measured from the animal's own ground",
+        "maxSpeed": "BUILDS.velociraptor.run"
+      }
+    },
+    "shark_hunt": {
+      "file": "shark_hunt.onnx",
+      "description": "A shark intercepts fish, turtles, squid and sea lions",
+      "sizeBytes": 26610,
+      "sha256": "47dd4c46e2dba38fd975e099c94bbf81b0b09266f174412119adec87b82af516",
+      "algorithm": "PPO",
+      "trainSteps": 40108032,
+      "updates": 306,
+      "trainedOn": "colab-gpu",
+      "placeholder": false,
+      "eval": {
+        "team@0.2": {
+          "episodes": 512.0,
+          "captured": 0.0664,
+          "survived": 1.0,
+          "length": 29.4737,
+          "catches": 0.0664,
+          "lunges": 6.4375,
+          "captured/fish": 0.0534,
+          "captured/turtle": 0.1761,
+          "captured/squid": 0.0088,
+          "captured/sea_lion": 0.0079,
+          "return": -2.2545,
+          "mean_speed": 0.4562
+        },
+        "team@0.95": {
+          "episodes": 512.0,
+          "captured": 0.2559,
+          "survived": 1.0,
+          "length": 28.6001,
+          "catches": 0.3438,
+          "lunges": 9.248,
+          "captured/fish": 0.7634,
+          "captured/turtle": 0.1901,
+          "captured/squid": 0.0,
+          "captured/sea_lion": 0.0317,
+          "return": 6.0701,
+          "mean_speed": 0.5659
+        }
+      },
+      "integration": {
+        "forms": {
+          "hunters": [
+            "shark"
+          ],
+          "prey": [
+            "fish",
+            "turtle",
+            "squid",
+            "sea-lion"
+          ]
+        },
+        "role": 1,
+        "target": "nearest prey",
+        "threat": null,
+        "allies": null,
+        "special": "lunge (DASHES.shark)",
+        "rays": "castRays(..., flies = false)",
+        "maxSpeed": "MOTION.shark.boost"
+      }
+    },
+    "sea_lion_hunt": {
+      "file": "sea_lion_hunt.onnx",
+      "description": "Sea lions chase fish and squid, come up for air and keep clear of a shark",
+      "sizeBytes": 26613,
+      "sha256": "36525ab7958694b7ff3779396aebc66cc70abd43376c1ba555bbf53677cc14a8",
+      "algorithm": "MAPPO",
+      "trainSteps": 50069504,
+      "updates": 382,
+      "trainedOn": "colab-gpu",
+      "placeholder": false,
+      "eval": {
+        "team@0.2": {
+          "episodes": 512.0,
+          "captured": 0.6387,
+          "survived": 0.958,
+          "length": 43.478,
+          "catches": 2.3887,
+          "breaths": 1.1816,
+          "out_of_breath": 0.0312,
+          "captured/fish": 0.9837,
+          "captured/sardine": 0.8848,
+          "captured/squid": 0.0,
+          "return": -3.1764,
+          "mean_speed": 0.83
+        },
+        "team@0.95": {
+          "episodes": 512.0,
+          "captured": 0.6152,
+          "survived": 0.9619,
+          "length": 42.8841,
+          "catches": 2.2715,
+          "breaths": 1.1816,
+          "out_of_breath": 0.0391,
+          "captured/fish": 0.9293,
+          "captured/sardine": 0.8606,
+          "captured/squid": 0.0123,
+          "return": 4.8441,
+          "mean_speed": 0.9069
+        }
+      },
+      "integration": {
+        "forms": {
+          "hunters": [
+            "sea-lion"
+          ],
+          "prey": [
+            "fish",
+            "sardine",
+            "squid"
+          ],
+          "threats": [
+            "shark"
+          ]
+        },
+        "role": 1,
+        "target": "nearest prey",
+        "threat": "nearest shark",
+        "allies": "the other sea lion",
+        "obs24": "breath left, 0..1 (instead of the centroid)",
+        "obs25": "0",
+        "special": "dash (DASHES.sea-lion)",
+        "rays": "castRays(..., flies = false)",
+        "maxSpeed": "MOTION.sea-lion.boost"
+      }
+    },
+    "reef_stealth": {
+      "file": "reef_stealth.onnx",
+      "description": "Octopus and crab find food on the reef and hide from what eats them. obs[7] picks which",
+      "sizeBytes": 26612,
+      "sha256": "14a764b03602e92ea6056e48337bc5356bce459339fb2d6543365673b2e0f45f",
+      "algorithm": "MAPPO",
+      "trainSteps": 50069504,
+      "updates": 382,
+      "trainedOn": "colab-gpu",
+      "placeholder": false,
+      "eval": {
+        "team@0.2": {
+          "episodes": 512.0,
+          "captured": 0.7832,
+          "survived": 0.3018,
+          "length": 31.5228,
+          "octopus_fed": 0.8926,
+          "crab_fed": 0.6738,
+          "octopus_survived": 0.543,
+          "crab_survived": 0.0605,
+          "hidden_in_danger": 0.3522,
+          "captured/shark": 0.7951,
+          "captured/dolphin": 0.7724,
+          "return": 6.1463,
+          "mean_speed": 0.3763
+        },
+        "team@0.95": {
+          "episodes": 512.0,
+          "captured": 0.7686,
+          "survived": 0.2334,
+          "length": 28.2504,
+          "octopus_fed": 0.873,
+          "crab_fed": 0.6641,
+          "octopus_survived": 0.418,
+          "crab_survived": 0.0488,
+          "hidden_in_danger": 0.0,
+          "captured/shark": 0.8074,
+          "captured/dolphin": 0.7332,
+          "return": 27.8498,
+          "mean_speed": 0.6867
+        }
+      },
+      "integration": {
+        "forms": {
+          "hunters": [
+            "octopus"
+          ],
+          "foragers": [
+            "crab"
+          ],
+          "threats": [
+            "shark",
+            "dolphin",
+            "octopus (to a crab)"
+          ]
+        },
+        "role": "octopus 1, crab -1",
+        "target": "octopus: nearest crab. Crab: the scrap of food or patch of reef it is making for",
+        "threat": "nearest animal that eats it",
+        "allies": "others of its kind",
+        "obs24": "how well hidden, 0..1 (octopus: hush; crab: buried) (instead of the centroid)",
+        "obs25": "cover, 0..1: beside coral or rock",
+        "throttle": "at or below -0.8: stop and hide (octopus camouflages, crab digs in); above it, as everywhere else",
+        "special": "octopus: jet; crab: dash",
+        "pitchAction": "ignored by the crab",
+        "yaw": "crab: the way it is going, not the way its shell faces",
+        "rays": "castRays(..., flies = false)",
+        "maxSpeed": "MOTION.octopus.boost / MOTION.crab.boost"
       }
     }
   }

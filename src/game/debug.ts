@@ -93,7 +93,7 @@ export function expose(g: Game) {
     /** The controller: who is connected, which device the prompts are for, the sticks after their dead zones, and what has been felt. */
     get gamepad() { const p = g.input.pad; return { connected: p.connected, id: p.now?.id ?? null, index: p.now?.index ?? null, mapping: p.now?.mapping ?? null, name: p.name || null, device: p.device, move: { ...p.left }, look: { ...p.right }, thrust: p.thrust, lift: p.lift, pressed: p.down.flatMap((d, i) => (d ? [i] : [])), mapOpen: g.map.open, rumbles: g.haptics.log.map((r) => ({ ...r })), lastRumble: g.haptics.log.at(-1) ?? null }; },
 
-    /** The learned creature AI: on or off, how it is doing, and why not. More in `__echotideAI`. */ get learnedAI() { return learnedAI.status; },
+    /** The learned creature AI: on or off, how it is doing, and why not. More in `__echotideAI`. */ get learnedAI() { return learnedAI.status; }, /** What the five newer policies are steering, their limits, and how the animals are getting on. */ get creaturePolicies() { return g.learned.next.state; }, /** Set up a moment for one of them, near enough to watch. @returns whether it could be. */ stageCreaturePolicy(s: string) { g.dirty = 3; return g.learned.next.stage(s); },
     /** How the player likes to play. */ get settings() { return SET; }, /** What the body was last told to do. */ get steering() { const c = g.told; return { x: c.x, y: c.y, lift: c.lift ?? 0, boost: c.boost, slow: c.slow ?? 0, direct: !!c.direct }; },
 
     /** How the body is moving, read only: the verb is what it is doing with itself in a word. */

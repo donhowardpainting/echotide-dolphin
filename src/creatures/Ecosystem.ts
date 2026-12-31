@@ -27,7 +27,7 @@ const DIET: Partial<Record<OceanForm, Partial<Record<Quarry, number>>>> = {
 };
 const SENSE: Partial<Record<OceanForm, number>> = { shark: 32, orca: 42, 'giant-squid': 40, dolphin: 24, bird: 60, octopus: 7 };
 /** Odds that a strike lands on something that is trying hard not to be caught. */
-const CATCH: Partial<Record<Quarry, number>> = { ball: 0.7, fish: 0.65, crab: 0.3, squid: 0.35, octopus: 0.3, manta: 0.08 };
+const CATCH: Partial<Record<Quarry, number>> = { ball: 0.7, fish: 0.65, sardine: 0.6, crab: 0.3, squid: 0.35, octopus: 0.3, manta: 0.08 };
 /** Bites it takes the player, as each hunter, to finish each kind of prey. Anything not listed is an enemy and not a meal. */
 const BITES: Partial<Record<OceanForm, Partial<Record<OceanForm, number>>>> = {
   shark: { fish: 1, crab: 1, squid: 1, octopus: 1, turtle: 2, manta: 2 }, orca: { fish: 1, crab: 1, squid: 1, octopus: 1, turtle: 1, manta: 1, shark: 2 }, 'giant-squid': { fish: 1, crab: 1, squid: 1, octopus: 1, turtle: 2, manta: 2, shark: 3 },
@@ -68,6 +68,9 @@ const D = new Vector3(), M = new Vector3(), Q = new Vector3(), W = new Vector3()
 export class Ecosystem {
   readonly pod: PodDefense; readonly ring: PodHunt; event: WildEvent | null = null; readonly log: string[] = []; /** Every state change this session, as form:state. */ readonly seen = new Set<string>();
   guard: Guard<Creature> = OPEN; /** What levels are worth: times what the player's blows do, and times what one from this animal does to the player. */ edge: { might(a: Creature): number; tough(by: Creature): number } = { might: () => 1, tough: () => 1 }; hunts = { started: 0, caught: 0, escaped: 0 }; /** Blows the player has landed and taken, and prey it has eaten. */ strikes = 0; hits = 0; eaten = 0; /** Every line, banner or not. */ onSay = (_: WildEvent) => {}; /** A hunt near the player has ended. */ onHunt = (_: boolean) => {};
+  /* For the learned AI, which sets these while it is on and puts them back when it is not. */
+  /** Hunters that otherwise only cruise, and their appetites. */ guests: Partial<Record<OceanForm, Partial<Record<Quarry, number>>>> = {}; /** Times the appetite of `by` for one animal, or for the bait ball if there is none. */ taste: (by: Creature, prey: Creature | null) => number = () => 1; /** Times the odds that a strike by this one lands. */ fair: (by: Creature) => number = () => 1; /** A wild hunter has caught something. */ onCatch = (_: Creature) => {};
+  private diet(f: OceanForm) { return DIET[f] ?? this.guests[f]; }
   private rnd: Rng; private gap = 0; private tick = 0; private spooked = 0; private readonly told = new Map<string, number>(); private now = 0; private readonly hit = new Set<Creature>(); private player: Creature | null = null; private ballHit = false; /** How long the player has been crowding the pod, and seconds until the pod minds again. */ private crowd = 0; private truce = 0; private readonly homes = new Map<Creature, Vector3>();
 
   constructor(readonly home: Habitat, private seed: number, readonly on: WildHooks) { this.rnd = rng(seed ^ 0xec0); this.pod = new PodDefense(this); this.ring = new PodHunt(this); }
@@ -128,16 +131,16 @@ export class Ecosystem {
 
   // ------------------------------------------------------------ hunting
   private mayHunt(c: Creature) {
-    if (!DIET[c.form] || c.follow || c.yours || c.isCalf || c.air || c.mind.state === 'hunting' || c.mind.state === 'stalking') return false;
+    if (!this.diet(c.form) || (this.guests[c.form] && (c.ashore || c.cling || c.deck || c.haul)) || c.follow || c.yours || c.isCalf || c.air || c.mind.state === 'hunting' || c.mind.state === 'stalking') return false;
     if (c.podId && (this.pod.active || this.ring.active)) return false; if (c.form === 'shark' && this.orcas(c, 28)) return false;
     return !c.podId || !!c.pod; // the matriarch never starts a hunt; her escorts do
   }
-  private choose(c: Creature, sense = SENSE[c.form]!) {
-    const diet = DIET[c.form]!, m = c.mind; let live = 0; for (const o of this.home.creatures) if (o.mind.state === 'hunting' || o.mind.state === 'stalking') live++; if (live >= (c.podId ? 1 : MOST_HUNTS)) return false;
+  private choose(c: Creature, sense = SENSE[c.form] ?? 26) {
+    const diet = this.diet(c.form)!, m = c.mind; let live = 0; for (const o of this.home.creatures) if (o.mind.state === 'hunting' || o.mind.state === 'stalking') live++; if (live >= (c.podId ? 1 : MOST_HUNTS)) return false;
     if (c.podId) { const on = this.ring.start(c, sense); if (on) { this.gap = 16 + this.rnd() * 12; } else m.hunger = 6 + this.rnd() * 8; return on; }
     let best: Creature | null = null, ball = false, bs = 0; const score = (d: number, k: number) => (d < sense ? k * (1.2 - d / sense) * (0.5 + this.rnd()) : 0);
-    if (diet.ball) { bs = score(c.pos.distanceTo(this.home.school.centre), diet.ball); ball = bs > 0; }
-    for (const o of this.home.creatures) { const k = diet[o.form]; if (!k || o === c || o.player || o.away > 0 || o.yours || o.mind.state === 'fleeing') continue; const s = score(o.pos.distanceTo(c.pos), k) * (this.guarded(o, c) ? 0.15 : 1) * (1.3 - 0.3 * o.vigor); if (s > bs) { bs = s; best = o; ball = false; } }
+    if (diet.ball) { bs = score(c.pos.distanceTo(this.home.school.centre), diet.ball) * this.taste(c, null); ball = bs > 0; }
+    for (const o of this.home.creatures) { const k = diet[o.form]; if (!k || o === c || o.player || o.away > 0 || o.yours || o.mind.state === 'fleeing') continue; const s = score(o.pos.distanceTo(c.pos), k) * (this.guarded(o, c) ? 0.15 : 1) * (1.3 - 0.3 * o.vigor) * this.taste(c, o); if (s > bs) { bs = s; best = o; ball = false; } }
     if (!best && !ball) { m.hunger = 6 + this.rnd() * 8; return false; }
     m.prey = best; m.ball = ball; this.be(c, 'stalking'); this.hunts.started++; this.gap = 12 + this.rnd() * 12; const what = LABEL[ball ? 'ball' : best!.form]; this.say(c.form === 'bird' ? `Seabird circling over ${what}` : `${Label(c.form)} stalking ${what}`, 'hunt', c.pos); return true;
   }
@@ -160,13 +163,13 @@ export class Ecosystem {
     m.urge = m.boost = true; m.pace = 1; m.keen = 1.9; const v = m.prey?.vel, d = q.distanceTo(c.pos); m.goal.copy(q); if (v) m.goal.addScaledVector(v, clamp(d / 14, 0, 0.7));
     if (bird) {
       m.goal.y = 0; const h = c.pos.y - this.home.env.surf(c.pos.x, c.pos.z);
-      if (h < 1.4 && this.home.ter.height(c.pos.x, c.pos.z) < -0.6) { this.home.env.splash(c, 5.5, false); const got = Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < 9 && this.rnd() < 0.7; if (got && m.prey) this.take(m.prey); if (m.ball) this.home.school.scatter(c.vel); if (m.ball && got) this.home.school.eat(c.pos, 9, 1); this.say(got ? 'Seabird snatched a fish' : 'Seabird missed and climbed away', got ? 'strike' : 'escape', c.pos); this.count(got, c.pos); this.sated(c); m.urge = m.boost = true; m.left = 2.6; m.goal.copy(c.forward(D).multiplyScalar(40).add(c.pos)).setY(18); return; }
+      if (h < 1.4 && this.home.ter.height(c.pos.x, c.pos.z) < -0.6) { this.home.env.splash(c, 5.5, false); const got = Math.hypot(q.x - c.pos.x, q.z - c.pos.z) < 9 && this.rnd() < 0.7 * this.fair(c); if (got) this.onCatch(c); if (got && m.prey) this.take(m.prey); if (m.ball) this.home.school.scatter(c.vel); if (m.ball && got) this.home.school.eat(c.pos, 9, 1); this.say(got ? 'Seabird snatched a fish' : 'Seabird missed and climbed away', got ? 'strike' : 'escape', c.pos); this.count(got, c.pos); this.sated(c); m.urge = m.boost = true; m.left = 2.6; m.goal.copy(c.forward(D).multiplyScalar(40).add(c.pos)).setY(18); return; }
       if (m.t > 7) { this.count(false, c.pos); this.sated(c); } return;
     }
     if (d < 5 + c.size * 1.5 && c.burst.ready && c.facing(q) > 0.75) c.burst.ask();
     const hit = m.ball ? d < 1.6 + c.size * 0.3 : this.touches(c, m.prey!, 0.35);
     if (hit) {
-      const k = this.kind(c), got = this.rnd() < (CATCH[k] ?? 0); c.bite = 1; c.forward(D); this.home.impact(c.mouth(M), D, Math.min(c.size, 3) * 0.5, got); if (m.ball) { this.home.school.scatter(c.vel); if (got) this.home.school.eat(c.pos, 2.6, 2); } else { m.prey!.jolt.addScaledVector(D, 3); if (got) this.take(m.prey!); else this.bolt(m.prey!, c, 5); }
+      const k = this.kind(c), got = this.rnd() < (CATCH[k] ?? 0) * this.fair(c); if (got) this.onCatch(c); c.bite = 1; c.forward(D); this.home.impact(c.mouth(M), D, Math.min(c.size, 3) * 0.5, got); if (m.ball) { this.home.school.scatter(c.vel); if (got) this.home.school.eat(c.pos, 2.6, 2); } else { m.prey!.jolt.addScaledVector(D, 3); if (got) this.take(m.prey!); else this.bolt(m.prey!, c, 5); }
       this.say(got ? `${Label(c.form)} caught ${a(LABEL[k])}` : k === 'turtle' ? "Sea turtle's shell held" : `${Label(k)} slipped away from the ${LABEL[c.form]}`, got ? 'strike' : 'escape', c.pos); this.count(got, c.pos); this.sated(c); return;
     }
     if (m.t > (c.form === 'octopus' ? 4 : 8)) { this.say(`${Label(c.form)} gave up the chase`, 'escape', c.pos); this.count(false, c.pos); this.sated(c); }
@@ -202,7 +205,7 @@ export class Ecosystem {
   /** Something enormous has come out of the sea: every seabird in sight goes to turn over the place for a while, then home. */
   wheel(at: Vector3) { for (const c of this.home.creatures) if (c.form === 'bird' && !c.player && c.away <= 0 && !c.follow && !c.mind.urge && c.pos.distanceTo(at) < 130) { c.anchor.set(at.x, 0, at.z); this.flock.set(c, 16 + this.rnd() * 6); if (c.leapT < 0) c.leapT = 10; } }
   private disperse(dt: number) { for (const [c, t] of this.flock) { if (t - dt > 0 && !c.player && !c.follow) { this.flock.set(c, t - dt); continue; } this.flock.delete(c); const h = this.homes.get(c); if (h && !c.player && !c.follow && !c.yours) c.anchor.copy(h); } }
-  private fears(c: Creature, p: Creature) { if (c.flyer || c.yours || c.podId || isHunter(c.form) || c.form === 'whale') return false; return DIET[p.form]?.[c.form] !== undefined || isHunter(p.form); }
+  private fears(c: Creature, p: Creature) { if (c.flyer || c.yours || c.podId || isHunter(c.form) || c.form === 'whale') return false; return (p.player ? DIET[p.form] : this.diet(p.form))?.[c.form] !== undefined || isHunter(p.form); }
   /** Run for it, each in its own way. */
   bolt(c: Creature, foe: Creature, sec: number) {
     if (c.player || c.flyer) return; const m = c.mind, fresh = m.state !== 'fleeing' && m.state !== 'scattering'; m.rest(); this.be(c, c.form === 'fish' ? 'scattering' : 'fleeing'); m.foe = foe; m.left = sec; m.urge = m.boost = true; m.keen = c.form === 'turtle' || c.form === 'manta' ? 2.6 : 1.7;

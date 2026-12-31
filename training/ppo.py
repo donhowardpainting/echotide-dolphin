@@ -1,11 +1,12 @@
 """PPO / MAPPO in plain PyTorch.
 
-One actor is shared by every learned animal in a scenario. With `centralized=True` (orca_pod, fish_schooling) the critic
-also sees the averaged observations of both teams (CTDE); with False (predator_prey) it sees only what the actor sees.
+One actor is shared by every learned animal in a scenario. With `centralized=True` (all but predator_prey and shark_hunt) the
+critic also sees the averaged observations of both teams (CTDE); with False it sees only what the actor sees.
 The actor is exactly the network that ships, so exporting it is a matter of copying six arrays.
 """
 from __future__ import annotations
 
+import csv
 import json
 import math
 import os
@@ -18,7 +19,18 @@ import torch
 from torch import Tensor, nn
 
 from envs import SCENARIOS, VectorizedOceanEnv
+from next_envs import NEXT_SCENARIOS, NextCreatureEnv
 from physics_config import ACTION_DIM, CONTRACT_VERSION, OBS_DIM
+
+
+ALL_SCENARIOS = (*SCENARIOS, *NEXT_SCENARIOS)
+INDEPENDENT = ("predator_prey", "shark_hunt")       # plain PPO: rivals, or an animal on its own
+
+
+def make_env(scenario: str, num_envs: int, device, seed: int, pod_size: int | None = None, handicap: bool = True) -> VectorizedOceanEnv:
+    if scenario in NEXT_SCENARIOS:
+        return NextCreatureEnv(scenario, num_envs, device, seed=seed, handicap=handicap)
+    return VectorizedOceanEnv(scenario, num_envs, device, seed=seed, pod_size=pod_size, handicap=handicap)
 
 
 class ActorMLP(nn.Module):
@@ -79,7 +91,7 @@ class PPOConfig:
 
     @property
     def centralized(self) -> bool:
-        return self.scenario != "predator_prey"
+        return self.scenario not in INDEPENDENT
 
 
 def checkpoint_path(directory: str | Path, scenario: str) -> Path:
@@ -91,6 +103,15 @@ def _replace(path: Path, write) -> None:
     tmp = path.with_name(path.name + ".tmp")
     write(tmp)
     os.replace(tmp, path)
+
+
+def write_csv(path: Path, rows: list[dict]) -> None:
+    """One line per update. A column that turns up late, or is empty for a while, still gets its place."""
+    names = list(dict.fromkeys(k for r in rows for k in r))
+    with path.open("w", newline="") as f:
+        w = csv.DictWriter(f, names)
+        w.writeheader()
+        w.writerows(rows)
 
 
 def load_checkpoint(directory: str | Path, scenario: str, device: str = "cpu") -> dict | None:
@@ -114,7 +135,7 @@ def load_checkpoint(directory: str | Path, scenario: str, device: str = "cpu") -
 
 class Trainer:
     def __init__(self, cfg: PPOConfig):
-        if cfg.scenario not in SCENARIOS:
+        if cfg.scenario not in ALL_SCENARIOS:
             raise ValueError(cfg.scenario)
         if cfg.rollout * cfg.num_envs < cfg.minibatches:
             raise ValueError("rollout * num_envs must be at least the number of minibatches")
@@ -146,6 +167,8 @@ class Trainer:
             os.replace(path, path.with_suffix(".prev.pt"))
         _replace(path, lambda p: torch.save(state, p))
         _replace(path.with_name(f"{c.scenario}_metrics.json"), lambda p: p.write_text(json.dumps(self.history)))
+        if c.scenario in NEXT_SCENARIOS:
+            _replace(path.with_name(f"{c.scenario}_metrics.csv"), lambda p: write_csv(p, self.history))
         return path
 
     def resume(self) -> bool:
@@ -169,7 +192,7 @@ class Trainer:
         c = self.cfg
         per_update = c.num_envs * c.rollout
         goal = max(1, math.ceil(c.total_steps / per_update))
-        self.env = env = VectorizedOceanEnv(c.scenario, c.num_envs, c.device, seed=c.seed + 1009 * self.updates, pod_size=c.pod_size)
+        self.env = env = make_env(c.scenario, c.num_envs, c.device, seed=c.seed + 1009 * self.updates, pod_size=c.pod_size)
         self.L = L = env.A if c.scenario == "predator_prey" else env.n0
         T, E, A = c.rollout, c.num_envs, env.A
         zeros = lambda *s, dtype=torch.float32: torch.zeros(T, E, *s, dtype=dtype, device=self.device)
@@ -310,7 +333,7 @@ def evaluate(actor: ActorMLP, scenario: str, skills: tuple[float, ...] = (0.2, 0
     out: dict[str, dict] = {}
     for side, team in sides.items():
         for skill in skills:
-            env = VectorizedOceanEnv(scenario, num_envs, device, seed=seed, pod_size=6 if scenario == "orca_pod" else None, handicap=False)
+            env = make_env(scenario, num_envs, device, seed=seed, pod_size=6 if scenario == "orca_pod" else None, handicap=False)
             env.one_episode = True
             env.fixed_skill = (skill, 0.5) if team == 0 else (0.5, skill)
             obs = env.reset()
