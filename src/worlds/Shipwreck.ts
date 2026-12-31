@@ -1,8 +1,9 @@
-import { Color, DoubleSide, Mesh, Vector3, type BufferGeometry, type Group } from 'three';
+import { Color, DoubleSide, Matrix4, Mesh, Vector3, type BufferGeometry, type Group } from 'three';
 import { noise3, rng, TAU, type Rng } from '../core/math';
 import { seaMaterial, usePart } from '../core/materials';
 import { Geo, type V3 } from '../creatures/Geo';
 import { scatter, P } from './scatter';
+import { Hull, Spar, type Solids } from './Solids';
 
 /** Half the length, half the beam and the depth of the hold, metres. */
 const L = 17, B = 5.4, DEEP = 6.2;
@@ -35,6 +36,11 @@ const WOOD = `vec4 a = texture(uNoise, vUv * vec2(1.3, .5) + vPart.z), b = textu
   float grown = smoothstep(.50, .66, m.r + .22 * max(N.y, 0.)); alb = mix(alb, mix(vec3(.12, .20, .11), vec3(.62, .27, .20), smoothstep(.45, .62, m.g)), grown * .72); float barn = smoothstep(.72, .80, texture(uNoise, vW.xy * 1.9 + vW.z * .7).g); alb = mix(alb, vec3(.56, .55, .49), barn * .45);
   alb = mix(alb, SAND * .55, smoothstep(.45, .95, N.y) * .5); N = normalize(N + vec3(a.b - .5, b.a - .5, m.b - .5) * 1.2); ao = .65 + .35 * a.g; gloss = .04;`;
 
+/** What of her cannot be swum through: the planking, the keel and the three spars, as they lie. The hold is open to whoever comes over the rail. */
+export function wreckSolids(S: Solids, m: Matrix4) {
+  S.add(new Hull('wreck', m, (s, t) => { const q = hull(s, t, 1); return [q[0], q[1]]; }, L, B)); const spar = (a: V3, b: V3, r: number) => S.add(new Spar('wreck', new Vector3(...a).applyMatrix4(m), new Vector3(...b).applyMatrix4(m), r));
+  spar([0, -DEEP - 0.15, -0.8 * L], [0, -DEEP - 0.15, L], 0.4); spar([0, -3.4, -L - 0.1], [0, 2.9, -L - 1.7], 0.36); spar([0, 2.2, -L - 0.7], [0.2, 5, -L - 8], 0.24); spar([0, -5.8, -1.4], [1.2, 8.4, -1], 0.44); spar([1.5, 8.9, -0.8], [9.4, 1, 2.6], 0.34); spar([9.4, 1, 2.6], [13.5, -3.9, 4.6], 0.24); spar([-0.4, -5.5, 8.6], [-1, 6.6, 9.5], 0.32);
+}
 /** The wreck and everything that spilled out of her. */
 export function shipwreck(root: Group, seed: number, x: number, z: number, height: (x: number, z: number) => number) {
   const R = rng(seed ^ 0x9a3e), y = height(x, z) + 5.4, m = usePart(seaMaterial({ side: DoubleSide, noShadow: true, frag: WOOD })), hulk = new Mesh(ship(R), m); hulk.position.set(x, y, z); hulk.rotation.set(0.05, 0.42, 0.26, 'YXZ'); hulk.updateMatrix(); hulk.matrixAutoUpdate = false; root.add(hulk);

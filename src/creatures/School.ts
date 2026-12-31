@@ -2,9 +2,11 @@ import { Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Qu
 import { clamp, rng } from '../core/math';
 import { seaMaterial, usePart } from '../core/materials';
 import type { Terrain } from '../worlds/Terrain';
+import type { Solid, Solids, Touch } from '../worlds/Solids';
 import { fishGeo } from './models';
 import { Geo } from './Geo';
 
+const T: Touch = { d: 0, n: new Vector3(), solid: null as unknown as Solid };
 const M = new Matrix4(), Q = new Quaternion(), S = new Vector3(), P = new Vector3(), D = new Vector3();
 
 /** Seconds before an eaten fish is replaced, of which the first few tenths are spent disappearing. */
@@ -24,7 +26,7 @@ export class School {
     this.mesh = new InstancedMesh(g, m, n); this.mesh.frustumCulled = false; const c = new Color(); for (let i = 0; i < n; i++) { this.mesh.setColorAt(i, c.setScalar(0.8 + R() * 0.35)); this.ph.setX(i, R() * 6); } scene.add(this.mesh); this.reset();
   }
   reset() { const R = rng(911); this.centre.copy(this.home); this.herd = null; this.burst = 0; this.t = 0; this.gone.fill(0); this.cut.set(0, 0, 0); for (let i = 0; i < this.n; i++) { const a = R() * 6.28, r = 1 + R() * 2.4, y = (R() - 0.5) * 3.4; this.pos.set([this.centre.x + Math.cos(a) * r, this.centre.y + y, this.centre.z + Math.sin(a) * r], i * 3); this.vel.set([-Math.sin(a) * 1.6, 0, Math.cos(a) * 1.6], i * 3); } }
-  step(dt: number, ter: Terrain, threats: { p: Vector3; r: number }[]) {
+  step(dt: number, ter: Terrain, threats: { p: Vector3; r: number }[], solids: Solids) {
     const p = this.pos, v = this.vel, n = this.n; this.t += dt; this.tick++; this.burst = Math.max(0, this.burst - dt * 0.7);
     const goal = this.leader ?? P.set(this.home.x + 9 * Math.sin(this.t * 0.07), this.home.y + 1.2 * Math.sin(this.t * 0.11), this.home.z + 9 * Math.cos(this.t * 0.05) - 9);
     if (this.herd) { this.herd.t -= dt; this.herd.c.addScaledVector(this.herd.dir, dt); this.centre.lerp(this.herd.c, 1 - Math.exp(-1.5 * dt)); if (this.herd.t < 0) this.herd = null; } else this.centre.lerp(goal, 1 - Math.exp(-(this.leader ? 2.2 : 0.5) * dt));
@@ -39,7 +41,7 @@ export class School {
       if (this.burst > 0.3) { const f = (this.burst - 0.3) * 34 / (Math.hypot(dx, dy, dz) + 0.4); ax += dx * f; ay += dy * f; az += dz * f; const h = this.cut, s = Math.sign(dx * h.x + dz * h.z) * (this.burst - 0.3) * 40; ax += h.x * s; az += h.z * s; scare = 1; }
       if (this.guide) { const g = this.guide.want, w = this.guide.say[i] * 1.8; ax += (g[j] - v[j]) * w; ay += (g[j + 1] - v[j + 1]) * w; az += (g[j + 2] - v[j + 2]) * w; }
       v[j] += ax * dt; v[j + 1] += ay * dt; v[j + 2] += az * dt; const s = Math.hypot(v[j], v[j + 1], v[j + 2]), top = (this.leader || this.herd ? 4.2 : 2.5) + scare * 5, lo = 1.1, k = s > top ? 1 + (top / s - 1) * Math.min(1, dt * 7) : s < lo ? lo / Math.max(s, 0.01) : 1; v[j] *= k; v[j + 1] *= k * 0.995; v[j + 2] *= k;
-      x += v[j] * dt; y += v[j + 1] * dt; z += v[j + 2] * dt; const fl = ter.height(x, z) + 0.35; if (y < fl) { y = fl; v[j + 1] = Math.abs(v[j + 1]) * 0.5; } if (y > -0.7) { y = -0.7; v[j + 1] = -Math.abs(v[j + 1]) * 0.5; } p[j] = x; p[j + 1] = y; p[j + 2] = z; this.ph.setX(i, this.ph.getX(i) + dt * (6 + s * 5));
+      x += v[j] * dt; y += v[j + 1] * dt; z += v[j + 2] * dt; if (solids.touch(x, y, z, 0.12, T)) { const q = Math.min(0.12 - T.d, 6 * dt), vn = v[j] * T.n.x + v[j + 1] * T.n.y + v[j + 2] * T.n.z; x += T.n.x * q; y += T.n.y * q; z += T.n.z * q; if (vn < 0) { v[j] -= T.n.x * vn; v[j + 1] -= T.n.y * vn; v[j + 2] -= T.n.z * vn; } } const fl = ter.height(x, z) + 0.35; if (y < fl) { y = fl; v[j + 1] = Math.abs(v[j + 1]) * 0.5; } if (y > -0.7) { y = -0.7; v[j + 1] = -Math.abs(v[j + 1]) * 0.5; } p[j] = x; p[j + 1] = y; p[j + 2] = z; this.ph.setX(i, this.ph.getX(i) + dt * (6 + s * 5));
     }
   }
   draw() { for (let i = 0; i < this.n; i++) { const j = i * 3; D.set(this.vel[j], this.vel[j + 1] * 0.8, this.vel[j + 2]).normalize(); const yaw = Math.atan2(-D.x, -D.z), pit = Math.asin(clamp(D.y, -1, 1)); Q.set(Math.sin(pit / 2) * Math.cos(yaw / 2), Math.cos(pit / 2) * Math.sin(yaw / 2), -Math.sin(pit / 2) * Math.sin(yaw / 2), Math.cos(pit / 2) * Math.cos(yaw / 2)); const g = this.gone[i], s = (1.05 + ((i * 0.77) % 1) * 0.5) * (g <= 0 ? 1 : Math.max(0.0001, (g - GONE + SUCK) / SUCK)); M.compose(P.set(this.pos[j], this.pos[j + 1], this.pos[j + 2]), Q, S.set(s, s * 1.1, s)); this.mesh.setMatrixAt(i, M); } this.mesh.instanceMatrix.needsUpdate = true; this.ph.needsUpdate = true; }

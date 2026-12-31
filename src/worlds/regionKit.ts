@@ -4,6 +4,7 @@ import { seaMaterial, usePart, type SeaMat } from '../core/materials';
 import { noise3, TAU, type Rng } from '../core/math';
 import { Geo } from '../creatures/Geo';
 import { LAMP_GLSL, LAMPS } from './lamps';
+import { floeRim, rockSkin } from './Solids';
 
 const M = new Matrix4(), Q = new Quaternion(), E = new Quaternion(), S = new Vector3(), P = new Vector3(), T = new Vector3(), UP = new Vector3(0, 1, 0);
 export const C = (h: string) => new Color(h);
@@ -35,9 +36,14 @@ export const mesh = (g: BufferGeometry, m: Material, x = 0, y = 0, z = 0, yaw = 
 // ------------------------------------------------------------ shapes
 /** A stone with flat facets and a rough skin; `det` 0 to 4. */
 export function rock(det: number, rough: number, seed: number, sq = 1): BufferGeometry {
-  const g = new IcosahedronGeometry(1, det), p = g.attributes.position, v = new Vector3(), n = g.attributes.normal, at = (q: Vector3) => 1 + rough * (noise3(q.x * 1.5 + seed, q.y * 1.5, q.z * 1.5) + 0.5 * noise3(q.x * 3.7 + seed, q.y * 3.7, q.z * 3.7)), e = new Vector3(), r = new Vector3();
+  const g = new IcosahedronGeometry(1, det), p = g.attributes.position, v = new Vector3(), n = g.attributes.normal, skin = rockSkin(rough, seed), at = (q: Vector3) => skin(q.x, q.y, q.z), e = new Vector3(), r = new Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const k = at(v), d = 0.06; r.set(at(e.copy(v).setX(v.x + d).normalize()) - k, at(e.copy(v).setY(v.y + d).normalize()) - k, at(e.copy(v).setZ(v.z + d).normalize()) - k).multiplyScalar(1 / d); e.copy(v).addScaledVector(r.addScaledVector(v, -r.dot(v)), -1).normalize(); n.setXYZ(i, e.x, e.y, e.z); p.setXYZ(i, v.x * k, v.y * k * sq, v.z * k); }
   g.setAttribute('aPart', new BufferAttribute(new Float32Array(p.count * 4), 4)); return g;
+}
+/** A plate of pack ice: flat on top, a lip, and a keel drawn in underneath. */
+export function floePlate(n: number) {
+  const g = new Geo(), t = g.v(0, 1, 0, 0.5, 0.5, [1, 0, 0, 0]), b = g.v(0, -1.6, 0, 0.5, 0.5, [0, 0, 0, 0]), ring = (y: number, k: number, p: number) => { const s = g.n; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, r = k * floeRim(Math.cos(a), Math.sin(a)); g.v(Math.cos(a) * r, y, Math.sin(a) * r, i / n, y, [p, 0, 0, 0]); } return s; };
+  const r1 = ring(1, 0.96, 1), r2 = ring(0.85, 1, 0), r3 = ring(-0.6, 0.95, 0), r4 = ring(-1.4, 0.6, 0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; g.idx.push(t, r1 + j, r1 + i, b, r4 + i, r4 + j); for (const [p, q] of [[r1, r2], [r2, r3], [r3, r4]]) g.idx.push(p + i, p + j, q + i, p + j, q + j, q + i); } return g.build();
 }
 /** A block of layered cliff: square shouldered, with harder bands standing proud. */
 export function strata(rings: number, seg: number, seed: number) { return new Geo().blob([0, 0, 0], [1, 1, 1], rings, seg, [0, 0, 0, 0], (x, y, z) => 1 + 0.13 * noise3(x * 1.8 + seed, y * 3, z * 1.8) + 0.05 * noise3(x * 5, y * 9 + seed, z * 5) + 0.045 * Math.sign(Math.sin(y * 13)), 0.42).build(); }
@@ -72,6 +78,7 @@ export interface Tuned { tune(density: number, reach: number): void; update(eye:
  * nothing beyond the reach of the water. Which is which is worked out again whenever the lens has moved a little.
  */
 export class LodField implements Tuned {
+  /** So many at the head of the list are solid: they are drawn however thin the rest are spread, since nobody should run into what cannot be seen. */ firm = 0;
   private readonly hi: InstancedMesh; private readonly lo: InstancedMesh; private readonly at: Matrix4[]; private readonly eye = new Vector3(1e9, 0, 0); private density = 1; private reach = 1;
   constructor(root: Object3D, near: BufferGeometry, mid: BufferGeometry, mat: Material, private readonly spots: Spot[], private readonly far: { near: number; far: number }) {
     const n = Math.max(1, spots.length); this.hi = new InstancedMesh(near, mat, n); this.lo = new InstancedMesh(mid, mat, n); this.at = spots.map((p) => { Q.setFromUnitVectors(UP, T.set(p.lean?.[0] ?? 0, 1, p.lean?.[1] ?? 0).normalize()).multiply(E.setFromAxisAngle(UP, p.yaw ?? 0)); return new Matrix4().compose(P.set(p.x, p.y, p.z), Q, S.set(...p.s)); });
@@ -79,7 +86,7 @@ export class LodField implements Tuned {
   }
   tune(density: number, reach: number) { this.density = density; this.reach = reach; this.eye.x = 1e9; }
   update(eye: Vector3, force = false) {
-    if (!force && this.eye.distanceToSquared(eye) < 9) return; this.eye.copy(eye); const n = Math.ceil(this.spots.length * this.density), a = this.far.near * this.reach, b = this.far.far * this.reach; let i = 0, j = 0;
+    if (!force && this.eye.distanceToSquared(eye) < 9) return; this.eye.copy(eye); const n = Math.max(this.firm, Math.ceil(this.spots.length * this.density)), a = this.far.near * this.reach, b = this.far.far * this.reach; let i = 0, j = 0;
     for (let k = 0; k < n; k++) { const p = this.spots[k], d = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z) - Math.max(p.s[0], p.s[1]) * 0.7; if (d > b) continue; if (d < a) { this.hi.setMatrixAt(i, this.at[k]); this.hi.setColorAt(i++, p.col ?? WHITE); } else { this.lo.setMatrixAt(j, this.at[k]); this.lo.setColorAt(j++, p.col ?? WHITE); } }
     for (const [m, c] of [[this.hi, i], [this.lo, j]] as const) { m.count = c; m.visible = c > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }

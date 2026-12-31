@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, Points, Quaternion, ShaderMaterial, Vector3, type Scene } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, Points, Quaternion, ShaderMaterial, Vector3, type Object3D, type Scene } from 'three';
 import { BIOMES, biomeAt, canyonX, presence, SITES, type BiomeDef, type BiomeId } from '../core/biomes';
 import type { Country } from '../core/countries';
 import { G, setClimate } from '../core/globals';
@@ -8,7 +8,8 @@ import { Geo } from '../creatures/Geo';
 import { BUBBLE, SAND, SPARK, type Particles, type Pulses, type Rings } from './Effects';
 import { fan, frondKelp, PART, sponge, staghorn } from './Flora';
 import { boulder, BUMP, scatter, SWAY } from './scatter';
-import { shipwreck } from './Shipwreck';
+import { shipwreck, wreckSolids } from './Shipwreck';
+import type { Solids } from './Solids';
 import type { Terrain } from './Terrain';
 
 const M = new Matrix4(), Q = new Quaternion(), S = new Vector3(), UP = new Vector3(0, 1, 0), A = new Vector3(), COL = new Color(), C = (h: string) => new Color(h);
@@ -44,12 +45,13 @@ export class Biomes {
   /** Where the player is, and everywhere they have been. */ here: BiomeId = 'shallows'; readonly found = new Set<BiomeId>(['shallows']); onEnter: ((b: BiomeId, first: boolean) => void) | null = null; onBreak: ((k: CrateKind, left: number) => void) | null = null; onOrb: (() => void) | null = null;
   /** How strongly each is felt at the lens, 0..1. */ readonly at: Record<BiomeId, number> = { shallows: 1, kelp: 0, abyss: 0, wreck: 0 };
   readonly crates: Crate[] = []; broken = 0; collected = 0; /** What the water is doing to the player just now. */ riding: 'current' | 'vent' | null = null; pace = 0;
+  private readonly wreck: Object3D; /** Put what is solid here with the rest. */ solids(S: Solids) { wreckSolids(S, this.wreck.matrix.clone()); }
   private readonly groups = {} as Record<BiomeId, Group>; private readonly grow = { value: 1 }; private readonly boxes: InstancedMesh; private readonly gems: InstancedMesh; private readonly orbs: Orb[] = []; private readonly glow: Points; private tinted = false; private puff = 0; private readonly vents: Vector3[];
 
   constructor(scene: Scene, private readonly ter: Terrain, private readonly fx: { fx: Particles; rings: Rings; pulses: Pulses }, seed: number, q: number) {
     for (const id of ['shallows', 'kelp', 'abyss', 'wreck'] as const) { const g = (this.groups[id] = new Group()); scene.add(g); } const R = rng(seed ^ 0x6b10), N = (n: number) => Math.round(n * (0.35 + 0.65 * q)), y = (x: number, z: number) => ter.height(x, z);
     this.shallows(this.groups.shallows, R, q, N, y); this.kelp(this.groups.kelp, R, N, y); this.vents = VENTS.map(([x, z]) => new Vector3(x, y(x, z), z)); this.deep(this.groups.abyss, R, q, N, y);
-    const W = this.groups.wreck, w = BIOMES.wreck; shipwreck(W, seed, w.x, w.z, y);
+    const W = this.groups.wreck, w = BIOMES.wreck; this.wreck = shipwreck(W, seed, w.x, w.z, y);
     const near = (n: number, r0: number, r1: number) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + R() * 0.35, r = r0 + R() * (r1 - r0), x = w.x + Math.cos(a) * r, z = w.z + Math.sin(a) * r; return new Vector3(x, y(x, z), z); });
     for (const p of near(14, 7.5, 21)) this.crates.push({ kind: 'crate', at: p.setY(p.y + 0.55), r: 0.62 + R() * 0.24, yaw: R() * TAU, gone: 0, i: this.crates.length }); for (const p of near(10, 9, 25)) this.crates.push({ kind: 'crystal', at: p, r: 0.9 + R() * 0.6, yaw: R() * TAU, gone: 0, i: this.crates.length - 14 });
     this.boxes = new InstancedMesh(new BoxGeometry(2, 2, 2), seaMaterial({ noShadow: true, frag: 'vec2 q = abs(vUv * 2. - 1.); vec4 a = texture(uNoise, vUv * vec2(.35, 1.7) + vTint.xy), m = texture(uNoise, vW.xz * .7 + vW.y); float edge = step(.78, max(q.x, q.y)), brace = step(abs(vUv.x - vUv.y), .085) * (1. - edge); alb = mix(vec3(.24, .155, .085), vec3(.60, .42, .245), a.g); alb *= mix(1. - .5 * step(.94, abs(fract(vUv.y * 4.) * 2. - 1.)), 1.18, max(edge, brace)); alb = mix(alb, vec3(.10, .17, .10), smoothstep(.56, .70, m.r) * .7); alb = mix(alb, vec3(.60, .58, .50), smoothstep(.74, .82, m.g) * .6); if (max(q.x, q.y) > .80 && min(q.x, q.y) > .80) alb = vec3(.75, .52, .20) * (.6 + .5 * a.g); ao = .7 + .3 * edge; emis = vec3(1., .62, .18) * .10 * (1. - edge) * smoothstep(.93, 1., abs(fract(vUv.y * 4.) * 2. - 1.)) * (1.4 + sin(uTime * 2.)); N = normalize(N + vec3(a.b - .5, a.a - .5, m.b - .5) * .8);' }), 14);

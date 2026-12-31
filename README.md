@@ -468,6 +468,15 @@ The numbers are in `src/core/abilities.ts`, what they do is in `src/game/Kits.ts
 
 `src/animals` holds the new models, how they get about, the camouflage and the life stages; `src/core/foodChain.ts` says who eats whom.
 
+## Solid things
+
+Icebergs, floes, sea stacks, boulders, coral heads and the wreck are solid to you and to the wildlife. A swimmer that meets one is pushed out along its face and turned to run beside it. `src/worlds/Solids.ts` holds their shapes, worked out from the same noise the meshes are drawn with; `src/animals/Solidity.ts` says what a body does when it meets one.
+
+- **Over.** A leap with ice or a low rock in its way is made high and long enough to clear it, up to what that animal can do. Whoever comes down on the ice without legs slides off. A whale is too heavy to clear one reliably.
+- **Up.** Swim or walk a sea lion, crab, frog or hen into a berg, floe or low stack and it climbs out on top. `Dive` lets go; to go back in, walk off the edge. Up there the readout says *On the ice* or *On the rocks*.
+- **Down.** A gull steered down, or slowed, close over ice or rock lands and shuts its wings; steer up, or boost, to leave.
+- Not solid yet: the big blue whale, the orca swarm and the Leviathans pass through; the wreck's hold is open and its decks cannot be stood on; the great Antarctic ice shelf can be skimmed by a gull but not landed or hauled out on.
+
 ## Quests, levels and the Home Den
 
 The level beside your size opens the **Quest Board** (`+`, or *Quest Board*, *Creature Levels* and *Home Den* in the menu). It is ringed in gold when something is waiting to be collected.
@@ -543,6 +552,7 @@ The checkpoint is simulated to the same state every time, then held in near-stil
 - `openTrophies()`, `closeTrophies()`, `unlockCosmetic(slot?, id?)`, `equipCosmetic(slot, id)`; read `trophies`
 - `openPhoto()`, `closePhoto()`, `setPhotoFilter('natural'|'vivid'|'golden'|'noir'|'neon')`, `swingPhoto(yaw, pitch, zoom)`, `snapPhoto()`; read `photo`
 - `become(formId)`, `getReticleLabel()`, `openAnimals(on?)`; `setOctopusCamo({ sample | on | color, color2, pattern, papillae })`, `getOctopusCamo()`, `openCamoPicker()`; read `playerCamouflageFactor`, `foodChain`
+- `solidList(kind?)`, `nearestSolid(kind?, maxPeak?)` with `iceberg`, `floe`, `sea-stack`, `rock`, `coral` or `wreck`; `solidDistance(x, y, z)`, `solidTop(id, x, z)`, `faceSolid(id, gap, depth, angle)`, `standOn(id)`, `dropOn(id, high)`; read `solidCounts` and `solidState`: `touching`, `contact`, `distance`, `clearance`, `penetration`, `climbing`, `hauledOut`, `perched`, `on`, `deckHeight`
 - `startLifeStage(line)`, `advanceLifeStage()`, `getLifeStageState()`, `setLifeStageState(state)`, `growLifeStage(k)`; read `predatorRiskMultiplier`; `getCrabSwimState()`, `getHumanBreath()`, `setHumanBreath(0..1)`
 - `creatureLevel(formId?)`, `setCreatureLevel(formId, 1..100)`, `effectivePower(base, level)`, `powerOf(id, level)`, `strikeHarm(predator, level, prey, level)`, `wildLevel(id)`, `earnXp(n)`, `noteQuest(metric, n?, key?)`, `claimQuest(id)`, `setQuestDay('YYYY-MM-DD'|null)`, `openBoard('quests'|'creature'|'badges'|'collection'|'den')`, `decorateDen(id, x, y)`, `clearDen()`, `wearUnlock('skin'|'trail', id)`, `nextPopup()`; read `progression`
 - `openHub()`, `openSettings()`, `closeMenus()`, `startTutorial()`, `settings.set({ ... })`, `settings.bind(action, code)`, `settings.reset()`; read `settings`, `steering`, `menus`

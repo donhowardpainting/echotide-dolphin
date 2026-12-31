@@ -6,6 +6,7 @@ import { clamp, damp, lerp, smooth, wrapPi } from '../core/math';
 import { afar, LEE, range, REEF_C, REEF_R, TIDE } from '../worlds/Terrain';
 import type { Creature, Env } from './Creature';
 import { FEEL } from './Feel';
+import { roost } from '../animals/Solidity';
 
 const D = new Vector3(), HUB = { x: 0, z: 0 }, SKY_R = 175;
 /** Steering shared by everything with wings: smoothed turn and pitch rates, and a wind that leans you home. */
@@ -19,7 +20,7 @@ function steer(c: Creature, dt: number, ctl: Ctl, boost: number, level: number) 
 }
 /** Keep above water and ground, easing the nose up before contact rather than bouncing off it. */
 function cushion(c: Creature, dt: number, e: Env, gap: number, look: number) {
-  const p = c.pos, v = c.vel, floor = (x: number, z: number) => Math.max(e.ground(x, z), e.surf(x, z)) + gap, here = floor(p.x, p.z), ahead = floor(p.x + v.x * look, p.z + v.z * look), soft = Math.max(here, ahead);
+  const p = c.pos, v = c.vel, S = e.solids(), ice = (x: number, z: number, y: number) => (S.paved ? -1e9 : Math.max(S.deck(x, z, y), S.shelf?.(x, z) ?? -1e9)), floor = (x: number, z: number, y: number) => Math.max(e.ground(x, z), e.surf(x, z), ice(x, z, y)) + gap, here = floor(p.x, p.z, p.y + 0.6), ahead = floor(p.x + v.x * look, p.z + v.z * look, 1e9), soft = Math.max(here, ahead);
   const room = p.y - soft; if (room < gap * 3 && c.pitch < 0.5) { const k = 1 - smooth(0, gap * 3, room); c.pitch = damp(c.pitch, ahead > p.y ? 0.85 : 0.12, 7 * k, dt); }
   if (p.y < here) { /* over a cliff's edge the ground leaps up; the bird climbs to it */ p.y = Math.min(Math.max(damp(p.y, here, 16, dt), here - gap * 0.7), p.y + (8 + 2 * c.speed) * dt); if (v.y < 0) v.y = 0; } return room;
 }
@@ -65,6 +66,7 @@ export function flyerInstinct(c: Creature, dt: number, e: Env, a: Ctl): Ctl {
     if (c.perch && c.perchT < 0) { const d = c.perch.distanceTo(p); if (d < 0.16) { c.sit = 2.2 + e.rnd() * 4; c.perchT = c.sit + 4 + e.rnd() * 9; return a; } aim(c, a, c.perch, d < 0.6 ? 4 : 2); if (c.perchT < -14) { c.perch = null; c.perchT = 3; } return a; }
     if (c.perch && c.perchT > 0) c.perch = null; const an = e.t * (0.25 + 0.05 * (c.id % 3)) * (c.id % 2 ? 1 : -1) + c.id * 2.1; D.set(c.anchor.x + Math.cos(an) * c.orbit, 0, c.anchor.z + Math.sin(an * 1.3) * c.orbit); D.y = e.ground(D.x, D.z) + c.depth + 0.25 * Math.sin(e.t * 0.9 + c.id); return aim(c, a, D, 2);
   }
+  const ice = roost(c, e); if (ice) { D.set(ice.x, ice.peak + 0.9, ice.z); a.slow = Math.hypot(c.pos.x - ice.x, c.pos.z - ice.z) < 26 ? 1 : 0; return aim(c, a, D, 2.4); } a.slow = 0;
   if (c.follow) { c.anchor.lerp(c.follow.pos, 1 - Math.exp(-0.6 * dt)); }
   c.leapT -= dt; if (c.leapT < -4) c.leapT = 12 + e.rnd() * 14; const swoop = c.leapT < 0, dir = c.id % 2 ? 1 : -1, { x: hx, z: hz } = TIDE.abroad ? range(c.anchor, c.orbit, HUB) : c.anchor, an = Math.atan2(p.z - hz, p.x - hx) + dir * 0.7; D.set(hx + Math.cos(an) * c.orbit, 0, hz + Math.sin(an) * c.orbit);
   const low = Math.max(e.ground(D.x, D.z), 0); D.y = swoop ? low + 1.6 : Math.max(c.depth + 3 * Math.sin(e.t * 0.2 + c.id * 2), low + 5); return aim(c, a, D, 1.5);

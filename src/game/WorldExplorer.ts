@@ -19,11 +19,13 @@ import { haven, REEF_R } from '../worlds/Terrain';
 import { WorldRegion } from '../worlds/WorldRegions';
 import { isWonder } from '../wonders/wondersData';
 import { WondersManager } from '../wonders/WondersManager';
+import type { Solid, Touch } from '../worlds/Solids';
 import { Crossing, RISE } from './Crossing';
 import type { Game } from './Game';
 
 /** What each setting asks for: most pixels per point, share of the scenery, and how far it is drawn. Auto walks down STEPS. */
 interface Detail { cap: number; density: number; reach: number }
+const INTO: Touch = { d: 0, n: new Vector3(), solid: null as unknown as Solid };
 const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1 }, { cap: 1.25, density: 0.62, reach: 0.9 }, { cap: 1, density: 0.42, reach: 0.75 }, { cap: 0.85, density: 0.28, reach: 0.62 }], FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: STEPS[0], medium: STEPS[1], low: STEPS[3] };
 /** How far from an edge the sea beyond it is begun on, metres. */ const AHEAD = 58;
 /** The living-light sheen a body can wear, by its number in the skins. */ const GLOW = 3;
@@ -85,7 +87,7 @@ export class WorldExplorer {
   arrive(id: RegionId) {
     const g = this.g, b = g.body; if (id === HOME_REGION && g.country.id !== 'bahamas') g.enter('bahamas'); this.enter(id); if (!this.crossing.swapping) this.fade = 1; if (id === HOME_REGION) g.spawn(b); else { const [x, y, z, yaw] = REGIONS[id].arrive; this.put(CENTRE.x + x, b.flyer ? 8 : y, CENTRE.z + z, yaw); } this.arrived(); g.snapCam(); this.settle(); this.announce();
   }
-  private put(x: number, y: number, z: number, yaw: number) { const b = this.g.body, R = this.g.reef, low = R.groundAt(x, z) + b.m.clear * b.scale + 1; b.place(x, b.flyer ? Math.max(y, low) : Math.min(Math.max(y, low), this.roof(x, z), -1.2), z, yaw); for (const o of R.creatures) if (o.pod === b) R.fallIn(o); }
+  private put(x: number, y: number, z: number, yaw: number) { const b = this.g.body, R = this.g.reef, low = R.groundAt(x, z) + b.m.clear * b.scale + 1; b.place(x, b.flyer ? Math.max(y, low) : Math.min(Math.max(y, low), this.roof(x, z), -1.2), z, yaw); if (!b.flyer) R.solids.free(b.pos, b.m.radius * b.scale + b.size * 0.4 + 0.3); for (const o of R.creatures) if (o.pod === b) R.fallIn(o); }
   private roof(x: number, z: number) { const b = this.g.body, y = this.seas.scene?.roof(x, z) ?? 1e3; return y > 100 ? y : y - 0.5 - b.m.radius * b.scale; }
   private announce() { this.hud.banner(this.place, this.region.color); if (!this.g.staging) this.g.audio.arrive(this.here === 'mariana-trench' ? 'abyss' : 'shallows'); }
   private arrived() { const g = this.g; g.body.speed = Math.max(g.body.speed, g.body.m.cruise); this.hush = 3; g.target = g.findTarget(); g.dirty = 3; }
@@ -93,7 +95,7 @@ export class WorldExplorer {
   private cross(d: Compass) {
     const id = this.region.next[d], [ex, ez] = OPPOSITE[d]; this.crossing.begin(id, true, () => {
       const g = this.g, R = g.reef, b = g.body, at = b.pos.clone(), yaw = b.yaw, u = at.x - CENTRE.x, v = at.z - CENTRE.z, with_ = R.creatures.filter((c) => c === b || c.pod === b || c.pos.distanceTo(at) < 24).map((c) => ({ c, p: c.pos.clone() })); this.enter(id);
-      /* as near the same depth as this side allows: straight across, or a little along the edge */ let x = 0, z = 0, best = 1e9; const need = b.m.clear * b.scale + 1.5, arm = g.chase.offset, /* with room for the lens behind as well: were the ground there to lift it, the picture would jump */ floor = (px: number, pz: number) => Math.max(R.groundAt(px, pz) + need, b.air ? -1e3 : R.groundAt(px + arm.x, pz + arm.z) + 0.7 - arm.y); for (let far = 98; far >= 58; far -= 5) for (const s of [0, 9, -9, 18, -18, 30, -30, 44, -44]) { const px = CENTRE.x + (ex ? ex * far : clamp(u, -55, 55) + s), pz = CENTRE.z + (ez ? ez * far : clamp(v, -55, 55) + s), low = floor(px, pz), k = Math.max(0, low - at.y, low + 5) * 40 + Math.max(0, at.y - this.roof(px, pz)) * 40 + (98 - far) + Math.abs(s) * 0.5 + /* never in a corner, already over the next edge */ Math.max(0, Math.hypot(px - CENTRE.x, pz - CENTRE.z) - 100) * 4; if (k < best) { best = k; x = px; z = pz; } }
+      /* as near the same depth as this side allows: straight across, or a little along the edge */ let x = 0, z = 0, best = 1e9; const need = b.m.clear * b.scale + 1.5, arm = g.chase.offset, /* with room for the lens behind as well: were the ground there to lift it, the picture would jump */ floor = (px: number, pz: number) => Math.max(R.groundAt(px, pz) + need, b.air ? -1e3 : R.groundAt(px + arm.x, pz + arm.z) + 0.7 - arm.y); for (let far = 98; far >= 58; far -= 5) for (const s of [0, 9, -9, 18, -18, 30, -30, 44, -44]) { const px = CENTRE.x + (ex ? ex * far : clamp(u, -55, 55) + s), pz = CENTRE.z + (ez ? ez * far : clamp(v, -55, 55) + s), low = floor(px, pz), k = Math.max(0, low - at.y, low + 5) * 40 + Math.max(0, at.y - this.roof(px, pz)) * 40 + (98 - far) + Math.abs(s) * 0.5 + /* never in a corner, already over the next edge */ Math.max(0, Math.hypot(px - CENTRE.x, pz - CENTRE.z) - 100) * 4 + /* nor inside the ice */ (R.solids.touch(px, clamp(at.y, low, 40), pz, b.size * 0.5 + 1, INTO) ? 600 : 0); if (k < best) { best = k; x = px; z = pz; } }
       if (g.body !== b) this.put(x, Math.min(at.y, -3), z, yaw); else {
         const low = floor(x, z), y = b.air ? at.y : b.flyer ? Math.max(at.y, low) : Math.min(Math.max(at.y, low), this.roof(x, z), Math.max(at.y, -1.2)); A.set(x, y, z).sub(at); const by = A.clone(); for (const { c, p } of with_) { if (!R.creatures.includes(c)) continue; c.pos.copy(p).add(by); if (c !== b && !c.air) c.pos.y = Math.max(c.pos.y, R.ter.height(c.pos.x, c.pos.z) + c.m.clear * c.scale + 0.3); } R.fx.carry(by); R.streaks.carry(by);
       } this.shut = Math.exp(Math.min(0, at.y - b.pos.y) * 0.045); /* the same stroke, at the same speed */ const pace = b.speed; this.arrived(); b.speed = pace; this.hush = COOL; this.course = null; this.told = 0; g.poseOcean(); this.announce(); });
