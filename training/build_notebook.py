@@ -65,23 +65,19 @@ print('Saving to', ROOT)
 md("## 3. Get the code")
 code("""
 import os, signal, subprocess, sys
-REPO, BRANCH = 'https://github.com/donhowardpainting/echotide-dolphin', 'feat/learned-creature-ai'
+REPO, BRANCH = 'https://github.com/donhowardpainting/echotide-dolphin', 'main'
 CODE = Path('/content/echotide-dolphin')
 
 def sh(*cmd, **kw):
     return subprocess.run([str(c) for c in cmd], check=True, **kw)
 
-def has(branch):
-    return bool(subprocess.run(['git', 'ls-remote', '--heads', REPO, branch], capture_output=True, text=True).stdout.strip())
-
-branch = BRANCH if has(BRANCH) else 'main'
 if (CODE / '.git').exists():
-    sh('git', '-C', CODE, 'fetch', '--depth', '1', 'origin', branch)
-    sh('git', '-C', CODE, 'checkout', '-q', '-B', branch, 'FETCH_HEAD')
+    sh('git', '-C', CODE, 'fetch', '--depth', '1', 'origin', BRANCH)
+    sh('git', '-C', CODE, 'checkout', '-q', '-B', BRANCH, 'FETCH_HEAD')
 else:
-    sh('git', 'clone', '-q', '--depth', '1', '--branch', branch, REPO, CODE)
+    sh('git', 'clone', '-q', '--depth', '1', '--branch', BRANCH, REPO, CODE)
 if not (CODE / 'training/train.py').exists():
-    raise SystemExit(f'The {branch} branch has no training/ folder. Push {BRANCH} to GitHub (or merge it into main), then run this cell again.')
+    raise SystemExit(f'The {BRANCH} branch has no training/ folder. Set BRANCH to one that has, then run this cell again.')
 sh(sys.executable, '-m', 'pip', 'install', '-q', 'onnx', 'onnxruntime', 'onnxscript', 'matplotlib')
 
 def run(*cmd):
@@ -99,7 +95,7 @@ def run(*cmd):
         raise RuntimeError(f'Stopped with exit code {p.returncode}; the reason is printed above.')
 
 commit = subprocess.run(['git', '-C', str(CODE), 'log', '-1', '--format=%h %s'], capture_output=True, text=True).stdout.strip()
-print(f'Ready: {branch} at {commit}')
+print(f'Ready: {BRANCH} at {commit}')
 """, "3. Clone the repo and install packages")
 
 md("""

@@ -26,6 +26,7 @@ from ppo import ActorMLP, load_checkpoint
 MAX_BYTES = 200_000
 OPSET, IR_VERSION = 17, 8
 TOLERANCE = 1e-5
+BOUND_SLACK = 1e-6      # ONNX Runtime's float32 Tanh can land one ulp (1.2e-7) outside [-1, 1]; the game clamps every action anyway
 ABOUT = {
     "orca_pod": "Orca pod cooperative hunting: 4-12 orcas against a seal, a tuna school or a whale calf",
     "predator_prey": "Chase and escape for both sides: shark/fish, seabird/fish, fish/insect. obs[7] picks the side",
@@ -49,6 +50,18 @@ def build_model(actor: ActorMLP, name: str) -> onnx.ModelProto:
     return model
 
 
+def check_actions(y: np.ndarray, batch: int, name: str) -> None:
+    """Raise, saying what is wrong, unless `y` is one finite action in [-1, 1] for each agent. Rounding is forgiven; nothing else is."""
+    if y.shape != (batch, ACTION_DIM):
+        raise RuntimeError(f"{name}: bad output for batch {batch}: shape {y.shape}, expected {(batch, ACTION_DIM)}")
+    if not np.isfinite(y).all():
+        raise RuntimeError(f"{name}: bad output for batch {batch}: {int((~np.isfinite(y)).sum())} of {y.size} values are NaN or infinite")
+    over = np.abs(y.astype(np.float64)) - 1
+    if over.max() > BOUND_SLACK:
+        raise RuntimeError(f"{name}: bad output for batch {batch}: {int((over > BOUND_SLACK).sum())} of {y.size} values outside [-1, 1], "
+                           f"by up to {over.max():.3g} (allowed {BOUND_SLACK:g}); range {float(y.min())!r} to {float(y.max())!r}")
+
+
 def verify(path: Path, actor: ActorMLP | None = None) -> dict:
     """Raise if the file breaks the contract; otherwise say how big, how exact and how quick it is."""
     size = path.stat().st_size
@@ -65,8 +78,7 @@ def verify(path: Path, actor: ActorMLP | None = None) -> dict:
     for batch in (1, 8, 64):
         x = rng.uniform(-1, 1, (batch, OBS_DIM)).astype(np.float32)
         y = sess.run(["action"], {"obs": x})[0]
-        if y.shape != (batch, ACTION_DIM) or not np.isfinite(y).all() or np.abs(y).max() > 1:
-            raise RuntimeError(f"{path.name}: bad output for batch {batch}: {y.shape}")
+        check_actions(y, batch, path.name)
         if actor is not None:
             with torch.no_grad():
                 worst = max(worst, float(np.abs(actor.cpu()(torch.from_numpy(x)).numpy() - y).max()))
