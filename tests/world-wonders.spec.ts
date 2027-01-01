@@ -1,5 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { FULL_HUD } from './full-hud';
+
+/* on a phone this is about every button there is */ test.use(FULL_HUD);
 
 /** Ten real natural wonders in the eight seas: built near you and given back behind you, found, kept in the codex, and marked on both maps. */
 type Any = Record<string, any>;

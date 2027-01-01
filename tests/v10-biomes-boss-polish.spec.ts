@@ -1,5 +1,8 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { FULL_HUD } from './full-hud';
+
+/* on a phone this is about every button there is */ test.use(FULL_HUD);
 
 type Snap = Record<string, any>;
 const SHOTS = process.env.SHOTS_V10 ?? '/workspace/opus-games-wave2/shots/echotide-v10';

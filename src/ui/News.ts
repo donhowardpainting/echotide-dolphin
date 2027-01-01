@@ -23,6 +23,6 @@ export class News {
   private mark() { for (const li of this.el.querySelectorAll<HTMLElement>('[data-feature]')) { const id = li.dataset.feature as FeatureId; li.querySelector<HTMLElement>('.new-tag')!.hidden = !updates.isNew(id); li.classList.toggle('tried', updates.tried(id)); } this.el.querySelector<HTMLElement>('[data-hush]')!.hidden = !updates.any; }
   get seen() { return updates.read; }
   /** Open it by itself the first time. Review links and automated browsers are left alone unless they ask with `?news=1`; `?news=0` never shows it. */
-  greet(review: boolean, ask: string | null) { if (ask === '1') { this.toggle(true); return; } if (ask === '0' || review || navigator.webdriver || this.seen) return; this.toggle(true); }
-  toggle(on = !this.open) { if (on === this.open) return; this.open = on; if (on) this.el.querySelector('.sheet-card')!.scrollTop = 0; else updates.markRead(); this.el.classList.toggle('on', on); this.onToggle(on); }
+  greet(review: boolean, ask: string | null) { if (ask === '1') { this.toggle(true); return; } if (ask === '0' || review || navigator.webdriver || this.seen) return; this.toggle(true); /* once is once, even if the page is put away before it is answered */ updates.markRead(); }
+  toggle(on = !this.open) { if (on === this.open) return; this.open = on; if (on) this.el.querySelector('.sheet-card')!.scrollTop = 0; else updates.markRead(); this.el.classList.toggle('on', on); this.onToggle(on); /* from the top, wherever the focus went */ if (on) this.el.querySelector('.sheet-card')!.scrollTop = 0; }
 }

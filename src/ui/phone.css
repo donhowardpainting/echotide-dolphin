@@ -1,0 +1,67 @@
+/* A phone keeps its screen for the sea. `.neat` is on the HUD there unless the player asks for every button (Settings, "Show every button"): who you are on the left, one Menu button on the right, the thumbs at the bottom, and nothing else unless it has something to say. All of what is put away is in the Menu. */
+#hud.neat { --p: 84px; --s: 52px; /* the first free row under your name and its meters */ --row: calc(var(--t) + 62px); /* and the row over the two big buttons */ --up: calc(var(--b) + var(--p) + 12px); }
+#hud.neat :is(.an-btn, .rail-pill, .explore .xp-top, .explore .xp-depth, .kit header, .thint [data-k=thR]:empty), #hud.neat .crest > *:not(.an-chip), #hud.neat.nogoal .feat:not(.tn), #hud.nogoal:not(.neat) .feat:not(.tn) { display: none !important; }
+
+/* Who you are, and the Menu. */
+#hud.neat .id { min-height: 44px; } #hud.neat .tr { gap: 8px; } #hud.neat .online-pill { position: static; height: 44px; border-radius: 22px; } #hud.neat .online-pill:not([data-status=offline]) .op-word { display: none; }
+/* the octopus has one more control of its own */ #hud.neat.compact .crest { top: var(--row); left: auto; right: var(--r); height: 44px; max-width: none; } #hud.neat .crest .an-chip { border-radius: 22px; } #hud.neat.painting .crest { z-index: 6; }
+
+/* The wild speaks up only when something is coming for you; the whole feed is in the Menu. */
+#hud.neat.compact .cf { top: var(--row); width: calc(100vw - var(--l) - var(--r)); } #hud.neat .cf:not([data-zoom=stream]) :is(.cf-zoom, #wild-voice, #wildlife-event:not([data-kind=defense])) { display: none; } #hud.neat .cf:not([data-zoom=stream]) .cf-lines { display: grid; }
+
+/* What there is to do, if it has been asked for, and the chart under it. */
+#hud.neat.compact .feat { top: var(--row); } #hud.neat.compact .mm { --mm: 88px; left: var(--l); right: auto; top: calc(var(--row) + 4px); bottom: auto; } #hud.neat.compact:not(.nogoal) .mm { top: calc(var(--row) + 40px); } #hud.neat.compact .mm-way { display: none; }
+#hud.neat.compact:is(.surviving, .threatened) .mm { top: calc(var(--row) + 92px); } #hud.neat.compact:has(:is(.toast, .trick, .xp-toast, .xp-sonar, .cf-line).on) .mm { visibility: hidden; transition: none; }
+
+/* One thing to try: a line, and then it is gone. */
+#hud.neat.compact .feat.tn { top: var(--row); left: 50%; transform: translateX(-50%); width: max-content; height: 36px; border-radius: 18px; background: rgba(5, 24, 38, .5); box-shadow: none; animation: hint-by 7s ease-in-out both; } #hud.neat .tn-x { display: none; } #hud.neat .tn-go { padding: 0 15px 0 11px; } #hud.neat.compact .feat.tn b { font-size: 13.5px; } @keyframes hint-by { 0%, 100% { opacity: 0; } 9%, 78% { opacity: .92; } }
+
+/* Messages, one at a time, in that same row. */
+#hud.neat.compact .toast { top: var(--row); } #hud.neat.compact .trick { top: calc(var(--row) + 70px); } #hud.neat.compact :is(.xp-toast, .xp-sonar) { top: var(--row); } #hud.neat.compact .xp-sonar { left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - var(--l) - var(--r)); } #hud.neat.compact .xp-banner { top: calc(var(--row) + 40px); } #hud.neat.compact:is(.threatened, .surviving) .xp-banner { top: calc(var(--row) + 100px); }
+#hud.neat.compact:has(.toast.on, .xp-toast.on) :is(.cf, .feat) { visibility: hidden; } #hud.neat.compact:has(.toast.on) .xp-sonar:not(.xp-way) { visibility: hidden; }
+#hud.neat.compact .boss { top: var(--row); } #hud.neat.compact.bossing .toast { top: calc(var(--row) + 74px); } #hud.neat.compact.bossing .trick { top: calc(var(--row) + 140px); }
+#hud.neat.compact.godly :is(.toast, .trick) { top: calc(var(--t) + 114px); } #hud.neat.compact.godly.bossing .boss { top: calc(var(--t) + 114px); } #hud.neat.compact.godly.bossing :is(.toast, .trick) { top: calc(var(--t) + 190px); }
+#hud.neat.compact .sv { top: var(--row); } #hud.neat.compact .sv-threat { top: calc(var(--row) + 42px); } #hud.neat.compact.surviving :is(.toast, .xp-toast, .xp-sonar) { top: calc(var(--row) + 42px); } #hud.neat.compact.threatened :is(.toast, .xp-toast, .xp-sonar) { top: calc(var(--row) + 96px); } #hud.neat.compact.surviving .trick { top: calc(var(--row) + 164px); } #hud.neat.surviving .feat.tn { display: none !important; }
+
+/* The lesson: what to do, and no more. */
+#hud.neat.compact .tut { top: var(--row); padding: 8px 10px 10px 12px; } #hud.neat .tut-say { display: none; } #hud.neat .tut header b { font-size: 15.5px; } #hud.neat .tut-how { margin-top: 3px; font-size: 14.5px; font-weight: 500; } #hud.neat .tut header button { height: 36px; border-radius: 18px; } #hud.neat.compact.tutoring :is(.toast, .trick) { top: calc(var(--row) + 104px); } #hud.neat.tutoring .thint { opacity: 0; }
+
+/* The thumbs: two big buttons in the corner, the small ones in a row over them, and Become over those when there is somebody to be. */
+#hud.neat .pad { --p: inherit; } #hud.neat .pad .dsh { right: calc(var(--r) + var(--p) + 12px); width: 70px; height: 70px; } #hud.neat .pad .bec { right: calc(var(--r) + 2px); bottom: calc(var(--up) + var(--s) + 12px); width: 78px; height: 78px; }
+#hud.neat.hunter .pad .act { right: calc(var(--r) + 2px + 2 * (var(--s) + 10px)); bottom: var(--up); width: var(--s); height: var(--s); } #hud.neat.hunter .pad .act span { display: none; } #hud.neat.hunter .pad .act svg { width: 24px; height: 24px; } #hud.neat.hunter.nokit .pad .act { right: calc(var(--r) + 2px); }
+#hud.neat.touch .side { left: auto; right: calc(var(--r) + 2px); bottom: var(--up); width: auto; } #hud.neat.touch .kit { width: auto; } #hud.neat.touch .kit-row { display: flex; gap: 10px; } /* the first is the big button already */ #hud.neat.touch .kit-slot[data-slot="1"], #hud.neat.touch .kit-slot b { display: none; }
+#hud.neat.touch .kit-slot { display: grid; place-items: center; place-content: center; width: var(--s); height: var(--s); padding: 0; border: 0; border-radius: 50%; background: var(--glass); } #hud.neat.touch .kit-ring { width: var(--s); height: var(--s); background: none; } #hud.neat.touch .kit-art svg { width: 24px; height: 24px; } #hud.neat.touch .kit-slot:not(.cooling) .kit-ring::before { background: rgba(247, 251, 249, .5); }
+#hud.neat.touch .ret .tag { display: none; } #hud.neat .ret > svg { stroke-width: 2; opacity: .8; }
+#hud.neat .thint { bottom: calc(var(--up) + var(--s) + 102px); }
+#hud.neat.decked.touch .deck { bottom: calc(var(--up) + var(--s) + 102px); }
+@media (max-width: 359px) { #hud.neat { --p: 78px; --s: 48px; } #hud.neat .pad .dsh { width: 64px; height: 64px; right: calc(var(--r) + var(--p) + 10px); } #hud.neat .pad .bec { width: 74px; height: 74px; } #hud.neat .rest { width: 98px; height: 98px; } #hud.neat .thint { font-size: 12px; } }
+
+/* On its side: the same, and messages keep to the middle of the top, between your name and the Menu. */
+@media (max-height: 480px) {
+  #hud.neat { --p: 78px; --s: 48px; --t: max(10px, env(safe-area-inset-top)); --b: max(14px, env(safe-area-inset-bottom)); --row: calc(var(--t) + 2px); } #hud.neat .pad .bec { bottom: calc(var(--up) + var(--s) + 10px); width: 74px; height: 74px; }
+  #hud.neat.compact :is(.tut, .feat, .toast, .trick, .xp-toast, .xp-sonar, .boss, .sv) { left: 50%; right: auto; transform: translateX(-50%); } #hud.neat.compact .tut { width: min(340px, 44vw); } #hud.neat.compact .toast { max-width: 46vw; } #hud.neat.compact .feat { height: 34px; max-width: 46vw; } #hud.neat.compact .boss { width: 44vw; } #hud.neat.compact .xp-toast { width: min(440px, 52vw); }
+  #hud.neat.compact .cf { left: 50%; transform: translateX(-50%); width: 44vw; max-width: none; } #hud.neat.compact .mm { top: calc(var(--t) + 62px) !important; } #hud.neat.compact .crest { top: calc(var(--t) + 52px); }
+  #hud.neat.compact .sv-threat { left: 50%; transform: translateX(-50%); top: calc(var(--row) + 40px); max-width: 50vw; } #hud.neat.compact.tutoring :is(.toast, .trick) { top: calc(var(--row) + 100px); }
+  #hud.neat .thint { right: auto; bottom: calc(var(--b) + 128px); } #hud.neat.decked.touch .deck { bottom: var(--b); }
+}
+
+/* The news: four short rows, all of them in view. */
+#hud.neat .sheet { padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+#hud.neat .news .sheet-card { width: min(420px, 100%); padding: 12px 14px; } #hud.neat .news h2 { font-size: 17px; } #hud.neat .news ul { gap: 8px; margin: 8px 0; } #hud.neat .news li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 54px; padding: 6px 8px 6px 10px; } #hud.neat .news li > div { display: block; } #hud.neat .news li p { display: none; } #hud.neat .news li > i { width: 34px; height: 34px; } #hud.neat .news li svg { width: 21px; height: 21px; } #hud.neat .news li b { font-size: 15px; line-height: 1.2; margin: 0; } #hud.neat .news li .new-tag { display: none; } #hud.neat .news .try { grid-column: 3; grid-row: 1; min-width: 68px; height: 42px; padding: 0 12px; font-size: 14px; } #hud.neat .news .go { width: auto; } #hud.neat .news .hush { padding: 0 8px; }
+@media (max-height: 480px) { #hud.neat .news .sheet-card { width: min(720px, 100%); } #hud.neat .news ul { grid-template-columns: 1fr 1fr; } }
+
+/* The Menu has what the screen gave up; and the settings a phone is most likely to want come first. */
+#hud:not(.neat) .hub-extras :is([data-extra=ping], [data-extra=feed], [data-extra=scales]) { display: none; } #hud:not(.neat):not(.compact) .set-switch[data-set=allHud] { display: none; } #hud.neat .set-main > :is(.set-look, [data-set=minimap], [data-set=goal], [data-set=allHud]) { order: -1; } .set-look .set-seg { flex: none; }
+@media (prefers-reduced-motion: reduce) { #hud.neat.compact .feat.tn { animation: none; } }
+/* there is room for a discovery now, so the thumbs keep everything they had */ #hud.neat.compact.finding .kit { visibility: visible; }
+
+/* A hunt asks for more buttons than anything else: two even rows of them over the thumbs, and the whale and the meters up top, with the sea between. Nobody changes animal in the middle of one. */
+#hud.neat.hunting .pad .bec, #hud.neat.hunting.bossing .hunt-boss { display: none; } #hud.neat.compact .hunt-boss, #hud.neat.compact.hunting.bossing .boss { top: var(--row); } #hud.neat.compact .hunt { top: calc(var(--row) + 54px); } #hud.neat.compact.hunting.bossing .hunt { top: calc(var(--row) + 68px); } #hud.neat .hunt-say { max-width: none; }
+#hud.neat .hunt-row { left: var(--l); right: var(--r); width: auto; grid-template-columns: repeat(4, 1fr); gap: 7px; } #hud.neat .hunt-row.pods { bottom: calc(var(--up) + var(--s) + 12px); } #hud.neat .hunt-row.blows { bottom: calc(var(--up) + var(--s) + 63px); } #hud.neat .hunt-row button { height: 44px; border-radius: 14px; }
+#hud.neat.compact.hunting :is(.toast, .trick) { top: calc(var(--row) + 156px); left: 50%; width: max-content; max-width: calc(100vw - var(--l) - var(--r)); } #hud.neat.hunting:has(.trick.on) .toast { visibility: hidden; }
+@media (max-height: 480px) {
+  #hud.neat.compact .hunt-boss, #hud.neat.compact.hunting.bossing .boss { left: 50%; right: auto; width: 40vw; transform: translateX(-50%); } #hud.neat.compact .hunt, #hud.neat.compact.hunting.bossing .hunt { top: calc(var(--t) + 54px); right: auto; width: 204px; } #hud.neat .hunt-foot button { min-width: 0; padding: 0 7px; } 
+  #hud.neat .hunt-row.pods { left: calc(var(--l) + 128px); right: calc(var(--r) + 176px); bottom: var(--b); } #hud.neat .hunt-row.pods button { font-size: 12px; } #hud.neat .hunt-row.blows { left: auto; top: calc(var(--t) + 54px); bottom: auto; width: 134px; grid-template-columns: 1fr 1fr; } #hud.neat.compact.hunting :is(.toast, .trick) { top: calc(var(--row) + 70px); max-width: 46vw; }
+}
+#hud.neat .set-keys { display: none; }
+/* the chart waits until the hunt is over: there is no room for both */ #hud.neat.compact.hunting .mm { display: none; }

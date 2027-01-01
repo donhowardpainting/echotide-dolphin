@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { FULL_HUD } from './full-hud';
+
+/* on a phone this is about every button there is */ test.use(FULL_HUD);
 
 type Snap = Record<string, any>;
 const BASE = `http://localhost:${process.env.PORT ?? '4173'}`;

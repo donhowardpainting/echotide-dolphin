@@ -1,5 +1,8 @@
 import { mkdirSync } from 'node:fs'; import { basin } from '../src/core/voyage';
 import { expect, test, type Page } from '@playwright/test';
+import { FULL_HUD } from './full-hud';
+
+/* on a phone this is about every button there is */ test.use(FULL_HUD);
 
 /** Whole-Earth exploration: eight seas loaded one at a time, four depth zones, thirty-six discoveries, sonar and the World Map. */
 type Snap = Record<string, any>;

@@ -1,5 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { FULL_HUD } from './full-hud';
+
+/* on a phone this is about every button there is */ test.use(FULL_HUD);
 
 /** Mycelium Hollow: the ways in and out, what grows there, the wood wide web, the slime mold, the fungi of the sea, and the codex. */
 type Snap = Record<string, any>;

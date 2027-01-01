@@ -89,7 +89,7 @@ const tidy = (p: Page) => p.evaluate(() => {
   const e = m.querySelector('[data-ai=learned]')!, R = e.getBoundingClientRect(), sw = e.querySelector('i')!.getBoundingClientRect(); for (const q of ['b', 'small', '.lai-badge']) { const r = e.querySelector(q)!.getBoundingClientRect(); if (r.right > sw.left + 0.5) bad.push(`${q} runs under the switch`); if (r.top < R.top || r.bottom > R.bottom) bad.push(`${q} leaves its row`); } return bad;
 });
 /** Bring the row into view, look at it, and take its picture. */
-const look = async (p: Page, name: string) => { await row(p).evaluate((e) => e.scrollIntoView({ block: 'center' })); await expect(row(p)).toBeInViewport({ ratio: 1 }); expect(await tidy(p), name).toEqual([]); await p.waitForTimeout(400); await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
+const look = async (p: Page, name: string) => { /* a menu goes to its first control on the frame after it opens */ await frames(p, 2); await row(p).evaluate((e) => e.scrollIntoView({ block: 'center' })); await expect(row(p)).toBeInViewport({ ratio: 1 }); expect(await tidy(p), name).toEqual([]); await p.waitForTimeout(400); await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
 
 test('it fits: the settings and the sea, on a desktop and on two phones', async ({ page }) => {
   await open(page); await api(page, 'openSettings'); await look(page, 'desktop-settings-off'); await row(page).click(); await reaches(page, 'active'); await look(page, 'desktop-settings-on'); await api(page, 'closeMenus');

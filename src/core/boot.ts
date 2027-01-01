@@ -5,6 +5,8 @@ declare global { interface Window { __recover?: (why: Trouble, detail?: string) 
 
 /** A graphics level chosen on the recovery screen, or stepped down to after a visit that never got going. */ const CHOICE = 'echotide.graphics';
 /** Present only while a visit is starting. If it is still there next time, the tab died before it could say so. */ const TRYING = 'echotide.starting';
+/** Who made that choice: 'player' for one made on purpose. Anything else was this file's doing, and is undone after a healthy visit. */ const BY = 'echotide.graphics.by';
+/** Seconds of play after which a visit counts as healthy. */ const HEALTHY = 20;
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } };
 
@@ -16,10 +18,16 @@ export function fail(why: Trouble, e?: unknown) { put(TRYING, null); if (e !== u
 
 /** Note that a visit is starting, and draw the lesson if the last one never finished. */
 export function begin() {
-  if (get(TRYING)) put(CHOICE, get(CHOICE) ? 'lite' : 'medium'); put(TRYING, String(Date.now()));
+  if (get(TRYING) && get(BY) !== 'player') put(CHOICE, get(CHOICE) ? 'lite' : 'medium'); put(TRYING, String(Date.now()));
   const done = () => put(TRYING, null); addEventListener('pagehide', done); // left on purpose; a crash never gets this far
   const t = setInterval(() => { if (window.__GAME_READY__) { clearInterval(t); setTimeout(done, 4000); } }, 500);
+  /* one bad start is not for ever: once a visit has gone well, the next has full graphics again */
+  let well = 0; const w = setInterval(() => { if (!window.__GAME_READY__ || document.hidden || document.getElementById('recovery')) return; if (++well < HEALTHY) return; clearInterval(w); if (get(BY) !== 'player') put(CHOICE, null); }, 1000);
 }
+/** The player has chosen for themselves, so what was stepped down to no longer stands. @returns whether the page has to be opened again for all of it. */
+export function full() { const was = get(CHOICE); put(CHOICE, null); put(BY, null); return was === 'lite'; }
+/** Begin a little softer, and sharpen once it is clear this phone keeps up: little memory, few cores, or a last visit that never got going. */
+export function gently() { const n = navigator as { deviceMemory?: number }; return get(CHOICE) !== null || (n.deviceMemory ?? 8) <= 3 || (navigator.hardwareConcurrency || 8) < 4; }
 
 /** The level for this machine when none was asked for in the address. */
 export function graphics(maxTexture: number): Tier {
@@ -29,8 +37,8 @@ export function graphics(maxTexture: number): Tier {
 
 /** A line saying graphics are turned down, with the way back. */
 export function note() {
-  if (!get(CHOICE)) return; const e = document.createElement('div'), b = document.createElement('button'); e.id = 'graphics-note'; e.setAttribute('role', 'status'); e.append('Playing with lighter graphics', b); b.type = 'button'; b.textContent = 'Use full graphics';
-  b.onclick = () => { put(CHOICE, null); const u = new URL(location.href); u.searchParams.delete('quality'); location.replace(u); }; for (const k of ['keydown', 'pointerdown'] as const) e.addEventListener(k, (v) => v.stopPropagation()); document.body.append(e); setTimeout(() => e.remove(), 14_000);
+  const c = get(CHOICE); /* a phone only starts softer after one bad start, and sharpens by itself: nothing to say */ if (!c || (c !== 'lite' && matchMedia('(pointer: coarse)').matches)) return; const e = document.createElement('div'), b = document.createElement('button'); e.id = 'graphics-note'; e.setAttribute('role', 'status'); e.append('Playing with lighter graphics', b); b.type = 'button'; b.textContent = 'Use full graphics';
+  b.onclick = () => { full(); const u = new URL(location.href); u.searchParams.delete('quality'); location.replace(u); }; for (const k of ['keydown', 'pointerdown'] as const) e.addEventListener(k, (v) => v.stopPropagation()); document.body.append(e); setTimeout(() => e.remove(), 14_000);
 }
 
 /** Runs the parts the game can do without. One that keeps failing is switched off, and the rest carries on. */

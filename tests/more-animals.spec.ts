@@ -1,5 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { FULL_HUD } from './full-hud';
+
+/* on a phone this is about every button there is */ test.use(FULL_HUD);
 
 /** More animals: the new bodies, the octopus's skin, four lives from the beginning, a diver's air, the swimming crab, the switcher, and no more offers to become what you are. */
 type Snap = Record<string, any>;
