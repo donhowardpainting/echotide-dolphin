@@ -19,6 +19,7 @@ export interface Host { form: FormId; name: string; breath: 'Gills' | 'Lungs'; b
 const H = (form: FormId, name: string, breath: Host['breath'], bpm: number, tint: string): Host => ({ form, name, breath, bpm, tint });
 /** Beats are quicker here than a real whale's, which may be six a minute, and slower than a small fish's. */
 export const HOSTS: readonly Host[] = [H('whale', 'Humpback Whale', 'Lungs', 34, '#ff5a6e'), H('dolphin', 'Dolphin', 'Lungs', 56, '#ff6a7c'), H('orca', 'Orca', 'Lungs', 44, '#f0506a'), H('shark', 'Shark', 'Gills', 42, '#e8566a'), H('manta', 'Manta Ray', 'Gills', 40, '#e85a80'), H('turtle', 'Sea Turtle', 'Lungs', 36, '#f0705c'), H('fish', 'Reef Fish', 'Gills', 68, '#ff7a6a'), H('sea-lion', 'Sea Lion', 'Lungs', 60, '#ff6070')];
+/** "a dolphin", "an orca". */ export const aHost = (h: Host) => `${/^[AEIOU]/.test(h.name) ? 'an' : 'a'} ${h.name.toLowerCase()}`;
 export const hostOf = (f: string | null | undefined) => HOSTS.find((h) => h.form === f) ?? null;
 
 export type ZoneId = 'vessel' | 'gut' | 'gills' | 'heart';

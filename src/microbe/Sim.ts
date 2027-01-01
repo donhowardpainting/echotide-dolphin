@@ -14,13 +14,14 @@ export interface Cell { u: number; a: number; k: number; push: Vector3; p: Vecto
 /** What happens, for whoever makes the noise and writes the words. */
 export interface Events { ate(kind: Food, from: Vector3): void; ready(): void; divided(n: number): void; hit(left: 'colony' | 'heart'): void; washed(): void; tagged(n: number): void; swallowed(n: number): void; dashed(): void; pulsed(hit: number, found: number): void; zone(z: ZoneId, first: boolean): void; stepped(s: StepId): void; met(f: FactId): void; out(): void; hunted(): void; beat(k: number): void }
 const quiet = () => {}; const SILENT: Events = { ate: quiet, ready: quiet, divided: quiet, hit: quiet, washed: quiet, tagged: quiet, swallowed: quiet, dashed: quiet, pulsed: quiet, zone: quiet, stepped: quiet, met: quiet, out: quiet, hunted: quiet, beat: quiet };
+/** Seconds a new one takes to pinch off and drift into place, and a lost one to shrink away. */ export const GROW = 1.1, FADE = 0.7;
 /** Most followers. */ export const COLONY = 7;
-const place = (): Place => ({ u: 0, d: 0, a: 0, i: 0 }), V = new Vector3(), W = new Vector3(), F = new Vector3();
+const place = (): Place => ({ u: 0, d: 0, a: 0, i: 0 }), V = new Vector3(), W = new Vector3(), F = new Vector3(), L0 = new Vector3();
 export const heading = (yaw: number, pitch: number, out: Vector3) => out.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
 /** Everything that moves inside an animal, and the rules it moves by. It draws nothing, so it can be stepped as fast as anybody likes. */
 export class Sim {
-  readonly vessel = new Vessel(); readonly pos = new Vector3(); readonly vel = new Vector3(); readonly at = place(); yaw = 0; pitch = 0; roll = 0; readonly colony: Vector3[] = []; who: Microbe; on: Events = SILENT;
+  readonly vessel = new Vessel(); readonly pos = new Vector3(); readonly vel = new Vector3(); readonly at = place(); yaw = 0; pitch = 0; roll = 0; readonly colony: Vector3[] = []; /** How long each of them has been alive. */ readonly ages: number[] = []; /** Those just lost, still shrinking. */ readonly lost: { p: Vector3; t: number; i: number }[] = []; /** Seconds since you last split. */ splitT = 99; /** The way out has been seen. */ spotted = false; who: Microbe; on: Events = SILENT;
   energy = 0; hearts = 3; /** Seconds nothing can hurt you. */ safe = 0; dashT = 0; dashRest = 0; glowRest = 0; /** Seconds since the last pulse, and where it began. */ pulseT = 99; readonly pulseAt = new Vector3(); /** Drawn into the light of things that were near. */ shine = 0;
   readonly motes: Mote[] = []; readonly hunters: Hunter[] = []; readonly seekers: Seeker[] = []; readonly germs: Germ[] = []; readonly cells: Cell[] = []; readonly door = new Vector3(); readonly done = new Set<StepId>(); absorbed = 0; cleared = 0; zone: ZoneId = 'vessel'; time = 0; private readonly back = place(); private readonly R: Rng; private armed = false; private thump = 0; private readonly met = new Set<FactId>(); private wasReady = false; private idle = 9; private green = 0; /** Pressed against the wall, 0..1. */ rub = 0;
   constructor(readonly host: Host, form: MicrobeId, seed: number, /** How many red cells to draw. */ cells: number, calm = false) {
@@ -42,6 +43,7 @@ export class Sim {
 
   // ------------------------------------------------------------ what you can do
   /** Food it takes to split once more. */ get need() { return Math.min(8, 5 + Math.floor(this.colony.length / 2)); } get canDivide() { return this.energy >= this.need && this.colony.length < COLONY; } get tags() { let n = 0; for (const s of this.seekers) if (s.stuck > 0) n++; return n; }
+  /** Followers still growing. */ get growing() { return this.ages.filter((a) => a < GROW).length; } /** How much of this animal has been seen, in hundredths: its three organs and the way out. */ get explored() { return 25 * ((['gut', 'gills', 'heart'] as const).filter((z) => this.done.has(z)).length + Number(this.spotted)); }
   get steps() { return stepsFor(this.who); } get next(): StepId { return this.steps.find((s) => !this.done.has(s)) ?? 'exit'; } /** All but leaving. */ get won() { return this.steps.every((s) => s === 'exit' || this.done.has(s)); }
   dash() { if (this.dashRest > 0) return false; this.dashT = 0.42; this.dashRest = this.who.rest; this.safe = Math.max(this.safe, 0.35); this.on.dashed(); return true; }
   /** Light that runs outward: it dazzles what is hunting you, shakes off antibodies and shows what is hidden. A colony glows further. */
@@ -51,7 +53,7 @@ export class Sim {
     if (this.colony.length) this.meet('quorum'); if (found) this.meet('atp'); this.on.pulsed(hit, found); return true;
   }
   get reach() { return this.who.light + this.colony.length * 0.9; }
-  divide() { if (!this.canDivide) return false; this.energy -= this.need; this.wasReady = false; this.colony.push(this.pos.clone().addScaledVector(heading(this.yaw, this.pitch, V), -0.5)); this.hearts = Math.min(this.who.hearts, this.hearts + 1); this.finish('divide'); this.meet('divide'); this.on.divided(this.colony.length); return true; }
+  divide() { if (!this.canDivide) return false; this.energy -= this.need; this.wasReady = false; this.colony.push(this.pos.clone().addScaledVector(heading(this.yaw, this.pitch, V), -0.15)); this.ages.push(0); this.splitT = 0; this.hearts = Math.min(this.who.hearts, this.hearts + 1); this.finish('divide'); this.meet('divide'); this.on.divided(this.colony.length); return true; }
   private meet(f: FactId) { if (this.met.has(f)) return; this.met.add(f); this.on.met(f); }
   finish(s: StepId) { if (this.done.has(s)) return; this.done.add(s); if (this.steps.includes(s)) this.on.stepped(s); }
 
@@ -77,7 +79,7 @@ export class Sim {
   }
   /** Something has got hold of you. A follower goes first, then a heart; with none left the current carries you somewhere quiet, and nothing you have done is lost. */
   hurt(from: Vector3) {
-    if (this.safe > 0) return false; this.safe = 2.6; V.copy(this.pos).sub(from); if (V.lengthSq() < 0.01) V.copy(this.vessel.t[this.at.i]); this.vel.copy(V.setLength(15)); if (this.colony.length) { this.colony.pop(); this.on.hit('colony'); return true; } this.hearts--; if (this.hearts > 0) { this.on.hit('heart'); return true; }
+    if (this.safe > 0) return false; this.safe = 2.6; V.copy(this.pos).sub(from); if (V.lengthSq() < 0.01) V.copy(this.vessel.t[this.at.i]); this.vel.copy(V.setLength(15)); if (this.colony.length) { this.lost.push({ p: this.colony.pop()!, t: 0, i: this.colony.length }); this.ages.pop(); this.on.hit('colony'); return true; } this.hearts--; if (this.hearts > 0) { this.on.hit('heart'); return true; }
     this.hearts = this.who.hearts; for (const s of this.seekers) s.stuck = 0; for (const h of this.hunters) { h.mood = 'rest'; h.t = 2; } /* back to the pipe before this place */ const u = this.at.u; this.start([0.88, 0.605, 0.35, ENTRY].find((k) => k < u && Math.abs(lap(k, u)) > 0.02) ?? ENTRY); this.safe = 4; this.on.washed(); return true;
   }
   private hunt(dt: number) {
@@ -109,10 +111,13 @@ export class Sim {
   private stream(dt: number) {
     const L = this.vessel, q = this.back; let near = false; for (const c of this.cells) { q.u = c.u; q.d = c.k * L.radius(c.u); q.i = Math.floor(c.u * L.n) % L.n; const v = L.current(c.u) * Math.max(0.2, 1 - c.k * c.k); c.u = (c.u + (v * dt) / L.length) % 1; c.a += dt * 0.12 * Math.sin(this.time * 0.3 + c.h * 30); L.point(c.u, c.k * (L.now(c.u) - 1.5), c.a, c.p).add(c.push); V.copy(c.p).sub(this.pos); const d = V.length(); if (d < 2.3 && d > 0.01) c.push.addScaledVector(V, ((2.3 - d) / d) * Math.min(1, 9 * dt)); c.push.multiplyScalar(Math.exp(-1.3 * dt)); if (d < 8) near = true; } if (near && this.time > 4) this.meet('red');
   }
-  private follow(dt: number) { const f = heading(this.yaw, this.pitch, F); this.colony.forEach((p, i) => { const a = this.time * 1.4 + i * 2.4, r = 0.75 + 0.12 * i; V.copy(this.pos).addScaledVector(f, -1.2 - i * 0.55); W.set(-f.z, 0, f.x).normalize(); V.addScaledVector(W, Math.cos(a) * r); V.y += Math.sin(a) * r * 0.8; p.lerp(V, 1 - Math.exp(-(6.5 - i * 0.45) * dt)); }); }
+  private follow(dt: number) {
+    this.splitT += dt; for (let i = this.lost.length - 1; i >= 0; i--) { const g = this.lost[i]; g.t += dt; g.p.addScaledVector(L0.copy(this.vel), 0.35 * dt); if (g.t > FADE) this.lost.splice(i, 1); }
+    const f = heading(this.yaw, this.pitch, F); this.colony.forEach((p, i) => { const age = (this.ages[i] += dt), free = smooth(0.4, GROW, age); const a = this.time * 1.4 + i * 2.4, r = 0.75 + 0.12 * i; W.set(-f.z, 0, f.x).normalize().multiplyScalar(Math.cos(a)); W.y += Math.sin(a) * 0.8; V.copy(this.pos).addScaledVector(f, -1.2 - i * 0.55).addScaledVector(W, r); /* a new one bulges out of its parent's side at first, and is let go a little at a time */ if (free < 1) V.lerp(L0.copy(this.pos).addScaledVector(f, -0.15).addScaledVector(W, 0.16 + 0.44 * smooth(0, 0.5, age)), 1 - free); p.lerp(V, 1 - Math.exp(-(6.5 - i * 0.45 + 22 * (1 - free)) * dt)); });
+  }
   private look() {
     const L = this.vessel, z = L.zone(this.at.u); if (z !== this.zone) { this.zone = z; const first = z !== 'vessel' && !this.done.has(z as StepId); this.on.zone(z, first); if (z !== 'vessel') this.finish(z); } if (z === 'gut') this.meet('villi'); else if (z === 'gills') this.meet(this.host.breath === 'Gills' ? 'gills' : 'lungs'); else if (z === 'heart') this.meet('heart');
-    const d = this.pos.distanceTo(this.door); if (d > 9) this.armed = true; else if (this.armed && d < 2.4) { this.armed = false; this.on.out(); }
+    const d = this.pos.distanceTo(this.door); if (d < 15) this.spotted = true; if (d > 9) this.armed = true; else if (this.armed && d < 2.4) { this.armed = false; this.on.out(); }
   }
   /** For review: be here, in the middle of a room or a pipe. */ put(z: ZoneId | 'exit' | 'entry') { this.start(z === 'vessel' ? 0.36 : z === 'entry' ? ENTRY : z === 'exit' ? EXIT.u - 0.03 : ZONES[z].at - ZONES[z].half * 0.6); this.zone = 'vessel'; this.look(); this.armed = true; }
 }
