@@ -23,6 +23,7 @@ import { WorldRegion } from '../worlds/WorldRegions';
 import { isWonder } from '../wonders/wondersData';
 import { WondersManager } from '../wonders/WondersManager';
 import type { Solid, Touch } from '../worlds/Solids';
+import { full } from '../core/boot';
 import { Crossing, RISE } from './Crossing';
 import type { Game } from './Game';
 
@@ -30,6 +31,9 @@ import type { Game } from './Game';
 interface Detail { cap: number; density: number; reach: number; fx: number }
 const INTO: Touch = { d: 0, n: new Vector3(), solid: null as unknown as Solid };
 const STEPS: readonly Detail[] = [{ cap: 9, density: 1, reach: 1.1, fx: 2 }, { cap: 1.25, density: 0.62, reach: 0.9, fx: 1 }, { cap: 1, density: 0.42, reach: 0.75, fx: 0 }, { cap: 0.85, density: 0.28, reach: 0.62, fx: 0 }], FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: STEPS[0], medium: STEPS[1], low: STEPS[3] };
+/** The same for a phone. Resolution is Scaler's business there, so Auto gives up scenery only when that has nothing left to give; Smooth is light on the battery without being a blur. */
+const PHONE: readonly Detail[] = [{ cap: 2, density: 1, reach: 1.1, fx: 1 }, { cap: 2, density: 0.7, reach: 0.95, fx: 1 }, { cap: 2, density: 0.5, reach: 0.8, fx: 0 }], PHONE_FIXED: Record<Exclude<Quality, 'auto'>, Detail> = { high: { cap: 2.5, density: 1, reach: 1.1, fx: 1 }, medium: PHONE[1], low: { cap: 1.25, density: 0.5, reach: 0.8, fx: 0 } };
+/** Seconds a phone does without the rich light before it is offered again, doubled each time it proves too much, up to the second. */ const REST = 40, RESTS = 320;
 /** How far from an edge the sea beyond it is begun on, metres. */ const AHEAD = 58;
 /** The living-light sheen a body can wear, by its number in the skins. */ const GLOW = 3;
 /** Metres past the edge before it counts as crossed, and seconds after a crossing before there can be another. */ const PAST = 6, COOL = 3; /** How long the way ahead has to have been on the screen before it is taken, seconds. */ const TOLD = 0.7; /** Seconds without a hand on anything after which nobody is steering, and after which the body picks its own way. */ const LET_GO = 0.6, ROAM = 5;
@@ -209,7 +213,7 @@ export class WorldExplorer {
   }
   /** Once a frame, by the clock on the wall. */
   frame(dt: number) {
-    const g = this.g, C = this.crossing; if ((!this.sea || g.fungi.inside) && C.active) C.cancel(true); C.frame(dt, g.sheet || g.busy); this.say(dt); this.wonders.frame(dt, this.sea && !g.fungi.inside && !g.busy); const n = this.log.of(this.here), V = this.sailing ? this.lane : null; this.pace(dt); if (this.pinged && this.hud.hearing) this.hud.sonar(this.readout(this.pinged), 0); this.map.state(this.here, this.save.quality, this.note); this.map.passage(V && this.map.open ? { at: V.here, line: V.route.pts, to: V.bound } : null);
+    const g = this.g, C = this.crossing; if ((!this.sea || g.fungi.inside) && C.active) C.cancel(true); C.frame(dt, g.sheet || g.busy); this.say(dt); this.wonders.frame(dt, this.sea && !g.fungi.inside && !g.busy); if (g.quest.settings.open) this.tell(); const n = this.log.of(this.here), V = this.sailing ? this.lane : null; this.pace(dt); if (this.pinged && this.hud.hearing) this.hud.sonar(this.readout(this.pinged), 0); this.map.state(this.here, this.save.quality, this.note); this.map.passage(V && this.map.open ? { at: V.here, line: V.route.pts, to: V.bound } : null);
     this.hud.frame({ on: this.sea && !g.busy, name: this.place, short: V ? basin(V.here).short : this.abroad || g.country.id === 'bahamas' ? this.region.short : g.country.name, color: this.region.color, found: n.total || V ? this.log.count : 0, total: this.log.total, depth: depthOf(g.body.pos.y), paused: g.sheet, ...g.fungi.label });
     this.mini.show(settings.minimap && this.sea && !g.busy && !g.fungi.inside && !g.quest.photo.open); if (g.sheet || !this.mini.shown) return; if (V) { this.mini.sail(dt, () => ({ at: V.here, line: V.route.pts, km: V.km / Math.max(1, V.route.km), to: V.bound, far: V.far, course: V.bearing - this.off(V), from: V.from })); return; } if (this.survey(Math.max(5, Math.min(60, dt * 250)))) this.mini.frame(dt, () => this.model()); else this.mini.blank();
   }
@@ -266,16 +270,21 @@ export class WorldExplorer {
   /** Count what the sea itself cost, before the passes laid over it. */ count() { const i = this.g.r.info.render; this.tally = { calls: i.calls, triangles: i.triangles }; const C = this.crossing; if (C.active || this.mist > 0.004) this.g.post.haze(Math.max(smooth(0, 1, C.haze), this.mist), Math.max(13, this.g.chase.offset.length() * 2.4), smooth(0, 1, C.old), 1 / this.adapt, this.g.reef.cam); }
 
   // ------------------------------------------------------------ how good it looks
-  private auto = 0; private get detail() { return this.save.quality === 'auto' ? STEPS[this.auto] : FIXED[this.save.quality]; } /** Most pixels to a point. */ get cap() { return this.detail.cap; }
-  private get note() { return this.save.quality === 'auto' ? (this.auto ? `Eased down to keep ${Math.round(this.g.fps)} fps smooth` : 'Adjusts itself to stay smooth') : ''; }
-  setQuality(q: Quality) { this.save.quality = q; this.save.write(); this.auto = this.slow = this.fine = this.rises = 0; this.apply(); this.g.resize(); this.map.state(this.here, q, this.note); return q; }
-  /** A phone begins with the plain light it has always had, whatever is asked for, and is given the rest only after it has kept up its pace for a while; the moment that costs it any, it is taken back and not tried again. */
-  private gift = 0; private lag = 0; private get rich() { const T = this.g.tier, most = T === 'high' ? 2 : T === 'medium' || T === 'mobile' ? 1 : 0, d = this.detail.fx; return Math.min(most, T === 'mobile' && this.gift !== 1 ? 0 : d); }
+  private auto = 0; private get phone() { return this.g.tier === 'mobile'; } private get steps() { return this.phone ? PHONE : STEPS; } private get detail() { const q = this.save.quality; return q === 'auto' ? this.steps[this.auto] : (this.phone ? PHONE_FIXED : FIXED)[q]; } /** A sea is being built or swapped, and frames say nothing about the picture. */ get unsettled() { return this.crossing.active || !!this.crossing.busy; } /** Most pixels to a point. */ get cap() { return this.detail.cap; }
+  private get note() { return this.again ? 'Full detail comes back the next time you open the game' : this.save.quality === 'auto' ? (this.auto ? `Eased down to keep ${Math.round(this.g.fps)} fps smooth` : 'Adjusts itself to stay smooth') : ''; }
+  /** Say so in the settings. */ tell() { this.g.quest.settings.graphics(this.save.quality, this.again || this.auto ? this.note : ''); }
+  setQuality(q: Quality) { this.save.quality = q; this.save.write(); this.auto = this.slow = this.fine = this.rises = this.lag = this.dark = 0; this.rest = REST; this.plain = false; if (q !== 'low' && full()) this.again = this.g.tier === 'lite'; this.g.tune(q === 'high'); this.apply(); this.g.resize(); this.map.state(this.here, q, this.note); return q; }
+  /** Full graphics were asked for on a visit that started without them. */ private again = false;
+  /** A phone has the rich light from the start. If it cannot keep up even with fewer pixels, the light goes plain for a while, and is then offered again: never taken away for good. */
+  private plain = false; private lag = 0; private dark = 0; private rest = REST; private get rich() { const T = this.g.tier, most = T === 'high' ? 2 : T === 'medium' || T === 'mobile' ? 1 : 0; return Math.min(most, this.phone && this.plain ? 0 : this.detail.fx); }
   private apply() { const d = this.detail; G.uFx.value.x = this.rich; G.uFx.value.y = still() ? 0.15 : 1; this.seas.scene?.tune(d.density, d.reach); this.wonders.tune(d.density, d.reach); this.g.dirty = 3; }
   private pace(dt: number) {
     this.dt += dt; const g = this.g; const own = this.save.quality === 'auto', phone = g.tier === 'mobile'; if (!(own || phone) || g.review || g.sheet || g.busy || this.crossing.active || this.crossing.busy || document.hidden || g.frames < 90 || dt > 0.24) return; const f = g.fps; this.slow = f < SLOW ? this.slow + dt : Math.max(0, this.slow - dt); this.fine = f > FINE ? this.fine + dt : 0;
-    if (phone) { this.lag = this.gift === 1 && f < FINE - 3 ? this.lag + dt : 0; if (this.gift === 0 && this.detail.fx > 0 && this.fine > 15) { this.gift = 1; this.fine = 0; this.apply(); return; } if (this.lag > 1.5) { this.gift = 2; this.lag = this.slow = this.fine = 0; this.apply(); return; } if (!own) return; }
-    if (this.slow > 2.5 && this.auto < STEPS.length - 1) { this.auto++; this.slow = this.fine = 0; this.apply(); g.resize(); } else if (this.fine > 20 && this.auto > 0 && this.rises < 2) { this.auto--; this.rises++; this.fine = 0; this.apply(); g.resize(); }
+    if (phone) {
+      /* fewer pixels first: nothing else is given up until that has been tried */ const S = g.scaler; if (this.plain) { this.dark = f > SLOW ? this.dark + dt : 0; if (this.dark > this.rest) { this.plain = false; this.dark = this.lag = 0; this.rest = Math.min(RESTS, this.rest * 2); this.apply(); } } else if (this.detail.fx > 0) { this.lag = S.strained ? this.lag + dt : 0; if (this.lag > 2) { this.plain = true; this.lag = this.dark = this.slow = 0; this.apply(); return; } }
+      if (!own) return; if (!S.strained || (!this.plain && this.detail.fx > 0)) this.slow = 0;
+    }
+    if (this.slow > 2.5 && this.auto < this.steps.length - 1) { this.auto++; this.slow = this.fine = 0; this.apply(); g.resize(); } else if (this.fine > 20 && this.auto > 0 && this.rises < 2) { this.auto--; this.rises++; this.fine = 0; this.apply(); g.resize(); }
   }
 
   stats(): WorldStats {
