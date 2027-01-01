@@ -1,5 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { FULL_HUD } from './full-hud';
+
+/* on a phone this is about every button there is */ test.use(FULL_HUD);
 
 /** The Micro-Lens: every subject and level, honest units, the codex, the limits on what is drawn, the ways in and out, and the layout on phones. */
 type Snap = Record<string, any>;

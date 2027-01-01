@@ -1,0 +1,2 @@
+/** A phone keeps most of its HUD in the Menu. A spec about where all of those pieces go starts with Settings, "Show every button" on: `test.use(FULL_HUD)`. The clean one has phone-hud.spec.ts. */
+export const FULL_HUD = { storageState: { cookies: [], origins: [{ origin: `http://localhost:${process.env.PORT ?? '4173'}`, localStorage: [{ name: 'echotide.settings.v1', value: JSON.stringify({ allHud: true }) }] }] } };
