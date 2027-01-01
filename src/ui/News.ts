@@ -1,27 +1,28 @@
-import { COMPASS } from './icons';
-import { PAD_ICON } from './PadToast';
-import { GEAR } from './PauseHub';
+import './news.css';
+import { FEATURES, UPDATE, updates, type FeatureId } from '../core/updates';
+import { MICROBE_ICON } from '../microbe/MicrobeHUD';
 import { svg } from './glyphs';
-import { glyph } from './xbox';
+import { MAP_ICON } from './ExplorationHUD';
+import { navHint } from './xbox';
 
-const KEY = 'echotide.news', VERSION = '12';
-const ITEMS: [string, string, string][] = [
-  [svg('<path d="M12 3v18M6 9l6-6 6 6M6 15l6 6 6-6"/>'), 'Up is up', 'Press Up and every swimmer and flier climbs. Press Down and it dives. Turn at the same time, on keys, mouse or thumb.'],
-  [PAD_ICON, 'Made for an Xbox controller too', 'The left stick flies like a plane: pull back to climb, or flip it in Settings. The right stick looks around. Y becomes, the bumpers change animal, Menu opens everything.'],
-  [GEAR, 'Controls & Settings', 'Every key can be moved. Invert pitch, look sensitivity, camera distance, mouse aim and vibration are yours to set. Classic controls are still there.'],
-  [svg('<path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/>'), 'One menu for everything', 'The Menu button, Esc or Start. Arrow keys, a D-pad or a thumb all work, and Esc or B always goes back.'],
-  [COMPASS, 'A goal tracker that points the way', 'The line under your name shows what to try, and an arrow to the nearest thing still hidden.'],
-];
-/** What changed in this version. Shown once to each browser, then whenever the badge is pressed. */
+/** One picture for each thing there is to try, for the card and for the line that suggests one. */
+export const FEATURE_ICON: Record<FeatureId, string> = {
+  microbe: MICROBE_ICON.bacterium, lab: svg('<path d="M9.500 3v6L4.500 18a2 2 0 0 0 1.800 3h11.400a2 2 0 0 0 1.800-3l-5-9V3M8 3h8M7 15h10"/>'), travel: MAP_ICON,
+  ai: svg('<path d="M2.500 12c3.500-5 10-6 14.500-2l4-3v10l-4-3c-4.500 4-11 3-14.500-2z"/><circle cx="8" cy="11.500" r="1"/><path d="M12 3.500v2M9 4l.7 1.700M15 4l-.7 1.700"/>'),
+};
+/** What this version brought, and a way straight into each piece of it. Shown once by itself, then whenever the badge or the menu asks. */
 export class News {
-  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onGesture = () => {};
+  readonly el = document.createElement('section'); open = false; onToggle = (_: boolean) => {}; onGesture = () => {}; /** Take me there. */ onTry = (_: FeatureId) => {};
   constructor(root: HTMLElement) {
-    const e = this.el, key = (k: string, g: Parameters<typeof glyph>[0], t: string) => `<span><kbd class="k">${k}</kbd><span class="x">${glyph(g)}</span>${t}</span>`; e.id = 'whats-new'; e.className = 'sheet news'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', "What's New in ECHOTIDE v12");
-    e.innerHTML = `<div class="sheet-card"><header><h2>What's New in ECHOTIDE v12</h2><button class="close" aria-label="Close what's new">×</button></header><ul>${ITEMS.map(([i, t, d]) => `<li>${i}<div><b>${t}</b><p>${d}</p></div></li>`).join('')}</ul><p class="news-keys">${key('Esc', 'menu', 'menu')}${key('G', 'view', 'explorer’s log')}${key('N', 'right', 'travel')}${key('E', 'Y', 'become')}${key('Q', 'X', 'signature ability')}</p><footer><button class="go" data-nav-first>Dive in</button></footer></div>`;
-    const shut = () => { this.onGesture(); this.toggle(false); }; e.querySelector('.close')!.addEventListener('click', shut); e.querySelector('.go')!.addEventListener('click', shut); e.addEventListener('pointerdown', (v) => { if (v.target === e) shut(); }); root.append(e);
+    const e = this.el; e.id = 'whats-new'; e.className = 'sheet news'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-modal', 'true'); e.setAttribute('aria-label', `What's New in ECHOTIDE v${UPDATE}`);
+    e.innerHTML = `<div class="sheet-card"><header><h2>What's New in ECHOTIDE v${UPDATE}</h2><button class="close" aria-label="Close what's new">×</button></header><ul>${FEATURES.map((f) => `<li data-feature="${f.id}"${f.fresh ? ' class="big"' : ''}><i>${FEATURE_ICON[f.id]}</i><div><b>${f.title}</b><em class="new-tag">New</em><p>${f.say}</p></div><button class="try" data-try="${f.id}" aria-label="Try it: ${f.title}">Try it</button></li>`).join('')}</ul><footer><button class="hush" data-hush>Hide New badges</button><button class="go" data-nav-first>Got it</button></footer></div>`;
+    const shut = () => { this.onGesture(); this.toggle(false); }; e.querySelector('.sheet-card')!.append(navHint()); e.querySelector('.close')!.addEventListener('click', shut); e.querySelector('.go')!.addEventListener('click', shut); e.addEventListener('pointerdown', (v) => { if (v.target === e) shut(); }); root.append(e);
+    for (const b of e.querySelectorAll<HTMLElement>('[data-try]')) b.addEventListener('click', () => { shut(); this.onTry(b.dataset.try as FeatureId); }); e.querySelector('[data-hush]')!.addEventListener('click', () => { this.onGesture(); for (const f of FEATURES) updates.dismiss(f.id); e.querySelector<HTMLElement>('.go')!.focus({ preventScroll: true }); }); updates.onChange(() => this.mark()); this.mark();
   }
-  get seen() { try { return localStorage.getItem(KEY) === VERSION; } catch { return true; } }
+  /** Badges on what has not been tried. */
+  private mark() { for (const li of this.el.querySelectorAll<HTMLElement>('[data-feature]')) { const id = li.dataset.feature as FeatureId; li.querySelector<HTMLElement>('.new-tag')!.hidden = !updates.isNew(id); li.classList.toggle('tried', updates.tried(id)); } this.el.querySelector<HTMLElement>('[data-hush]')!.hidden = !updates.any; }
+  get seen() { return updates.read; }
   /** Open it by itself the first time. Review links and automated browsers are left alone unless they ask with `?news=1`; `?news=0` never shows it. */
   greet(review: boolean, ask: string | null) { if (ask === '1') { this.toggle(true); return; } if (ask === '0' || review || navigator.webdriver || this.seen) return; this.toggle(true); }
-  toggle(on = !this.open) { if (on === this.open) return; this.open = on; if (on) this.el.querySelector('.sheet-card')!.scrollTop = 0; else try { localStorage.setItem(KEY, VERSION); } catch { /* private mode */ } this.el.classList.toggle('on', on); this.onToggle(on); }
+  toggle(on = !this.open) { if (on === this.open) return; this.open = on; if (on) this.el.querySelector('.sheet-card')!.scrollTop = 0; else updates.markRead(); this.el.classList.toggle('on', on); this.onToggle(on); }
 }

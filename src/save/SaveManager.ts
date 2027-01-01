@@ -3,6 +3,8 @@ import { FORMS, isEraWorld, type OceanForm } from '../core/forms';
 import { isMicro } from '../micro/microCodex';
 import { HOME_REGION } from '../core/regions';
 import { settings } from '../core/Settings';
+import { updates, UPDATES_KEY } from '../core/updates';
+import { MICROBE_KEY } from '../microbe/MicrobeLog';
 import type { Game } from '../game/Game';
 import { EXPOSURE } from '../game/Game';
 import { lifeStages } from '../survival/lifeStage';
@@ -26,13 +28,13 @@ export class SaveManager {
   // ------------------------------------------------------------ what a save is
   capture(): SaveData {
     const g = this.g, w = g.dir.world, m = g.eras.here ? g.me : g.body, J = g.journal, custom = g.reef.creatures.some((c) => c.form === 'custom') || g.eras.all.some((e) => e.hasCustom), stage = lifeStages.current, r3 = (n: number) => +n.toFixed(3);
-    const d: SaveData = { v: VERSION, at: Date.now(), label: { name: g.nameOf(g.form, FORMS[g.form].world === 'ocean' ? g.body : null), place: w === 'ocean' ? g.earth.place : isEraWorld(w) ? ERAS[eraOfWorld(w)].name : FORMS[g.form].name, found: this.found, score: J.score }, form: g.form, world: w, body: g.body.form, at3: !g.eras.here && g.earth.sailing ? g.earth.berth : [r3(m.pos.x), r3(m.pos.y), r3(m.pos.z)], yaw: +m.yaw.toFixed(4), pitch: +m.pitch.toFixed(4), country: g.country.id, region: g.earth.port, lab: g.released && custom ? { genome: structuredClone(g.released.genome), biome: eraOfWorld(FORMS.custom.world) } : null, mode: settings.gameMode, difficulty: settings.difficulty, survival: g.survival.death || !g.survival.run.time ? null : g.survival.state, settings: settings.data, progress: { world: g.earth.save.data, journal: J.data, notes: g.notes.data, mastery: g.kits.mastery.data, collection: g.quest.wild.log.data, feats: g.quest.wild.feats.data, trophies: g.quest.trophies.data, micro: g.lens.log.data, levels: g.progress.levels.data, quests: g.progress.store.data, den: g.progress.den.data, creatures: g.creatures.data } };
+    const d: SaveData = { v: VERSION, at: Date.now(), label: { name: g.nameOf(g.form, FORMS[g.form].world === 'ocean' ? g.body : null), place: w === 'ocean' ? g.earth.place : isEraWorld(w) ? ERAS[eraOfWorld(w)].name : FORMS[g.form].name, found: this.found, score: J.score }, form: g.form, world: w, body: g.body.form, at3: !g.eras.here && g.earth.sailing ? g.earth.berth : [r3(m.pos.x), r3(m.pos.y), r3(m.pos.z)], yaw: +m.yaw.toFixed(4), pitch: +m.pitch.toFixed(4), country: g.country.id, region: g.earth.port, lab: g.released && custom ? { genome: structuredClone(g.released.genome), biome: eraOfWorld(FORMS.custom.world) } : null, mode: settings.gameMode, difficulty: settings.difficulty, survival: g.survival.death || !g.survival.run.time ? null : g.survival.state, settings: settings.data, progress: { world: g.earth.save.data, journal: J.data, notes: g.notes.data, mastery: g.kits.mastery.data, collection: g.quest.wild.log.data, feats: g.quest.wild.feats.data, trophies: g.quest.trophies.data, micro: g.lens.log.data, levels: g.progress.levels.data, quests: g.progress.store.data, den: g.progress.den.data, creatures: g.creatures.data, microbe: g.microbe.log.data, updates: updates.data } };
     if (stage) d.lifeStage = { ...stage }; return d;
   }
   /** Be exactly there again. What has been found and earned is added to what is here, never taken from it. */
   private apply(d: SaveData) {
     const g = this.g, staged = g.staging; g.staging = true; try {
-      g.hold = false; g.checkpoint = ''; g.pod.stop(true); g.quest.hunt.dismiss(); g.tutorial.on && g.tutorial.end(false); g.settle(); g.earth.still(); const P = d.progress; g.earth.save.absorb(P.world); g.notes.absorb(P.notes); g.kits.mastery.absorb(P.mastery); g.quest.wild.log.absorb(P.collection); g.quest.wild.feats.absorb(P.feats); g.quest.trophies.absorb(P.trophies); g.lens.log.absorb(P.micro); g.progress.levels.absorb(P.levels); g.progress.store.absorb(P.quests); g.progress.den.absorb(P.den); g.creatures.absorb(P.creatures);
+      g.hold = false; g.checkpoint = ''; g.pod.stop(true); g.quest.hunt.dismiss(); g.tutorial.on && g.tutorial.end(false); g.settle(); g.earth.still(); const P = d.progress; g.earth.save.absorb(P.world); g.notes.absorb(P.notes); g.kits.mastery.absorb(P.mastery); g.quest.wild.log.absorb(P.collection); g.quest.wild.feats.absorb(P.feats); g.quest.trophies.absorb(P.trophies); g.lens.log.absorb(P.micro); g.progress.levels.absorb(P.levels); g.progress.store.absorb(P.quests); g.progress.den.absorb(P.den); g.creatures.absorb(P.creatures); g.microbe.log.absorb(P.microbe); updates.absorb(P.updates);
       if (g.country.id !== d.country) { g.enter(d.country); g.planet.faceHome(); } if (g.earth.here !== d.region && d.region === HOME_REGION) g.earth.home(); if (d.lab) { g.release(d.lab.genome, d.lab.biome); if (P.notes) g.notes.absorb(P.notes); }
       const sea: OceanForm = d.world === 'ocean' ? (d.form as OceanForm) : d.body; if (g.dir.world !== 'ocean') g.jump('ocean', g.body.form); if (g.body.form !== sea) { if (sea === 'custom') g.revive(); g.possess(g.reef.find(sea, g.body.pos, g.body)); } g.settle(); if (d.region !== HOME_REGION && g.earth.here !== d.region) g.earth.arrive(d.region);
       const [x, y, z] = d.at3, b = g.body; if (isEraWorld(d.world)) { g.arrive(d.world, d.form); const e = g.eras.world(d.world); e.body.place(x, y, z, d.yaw, e); e.body.pitch = d.pitch; e.snap(); } else {
@@ -54,6 +56,7 @@ export class SaveManager {
     const g = this.g, W = g.quest.wild, staged = g.staging, J = of('echotide.v1'), micro = of('echotide.micro.v1'); g.staging = true; try {
       g.earth.save.absorb(of('echotide.world.v1')); g.notes.absorb(of('echotide.notes')); g.kits.mastery.absorb(of('echotide.mastery')); W.log.absorb(of('echotide.collection')); W.feats.absorb(of('echotide.activities')); g.quest.trophies.absorb(of('echotide.trophies')); if (Array.isArray(micro)) for (const id of micro) if (typeof id === 'string' && isMicro(id)) g.lens.log.find(id);
       if (J && typeof J === 'object') { const r = J as Record<string, unknown>; /* the records, and this session as it stands */ g.journal.absorb({ ...g.journal.data, best: r.best, chain: r.chain, leap: r.leap, everForms: r.forms }); }
+      g.microbe.log.absorb(of(MICROBE_KEY)); updates.absorb(of(UPDATES_KEY));
     } finally { g.staging = staged; } g.dirty = 3; this.key = '';
   }
   /** Save by hand. */

@@ -1,8 +1,8 @@
 import { rng } from '../core/math';
 
 /** Everything that is counted. Some count things done; `landmark`, `micro`, `be` and `find` count different ones. */
-export type Metric = 'swim' | 'landmark' | 'survive' | 'eat' | 'ability' | 'micro' | 'evolve' | 'be' | 'find' | 'daily' | 'creature' | 'player' | 'den';
-export const METRICS: readonly Metric[] = ['swim', 'landmark', 'survive', 'eat', 'ability', 'micro', 'evolve', 'be', 'find', 'daily', 'creature', 'player', 'den'];
+export type Metric = 'swim' | 'landmark' | 'survive' | 'eat' | 'ability' | 'micro' | 'evolve' | 'be' | 'find' | 'daily' | 'creature' | 'player' | 'den' | 'absorb' | 'host' | 'microbe';
+export const METRICS: readonly Metric[] = ['swim', 'landmark', 'survive', 'eat', 'ability', 'micro', 'evolve', 'be', 'find', 'daily', 'creature', 'player', 'den', 'absorb', 'host', 'microbe'];
 /** Counted from what is there, and never kept as a number of their own. */ export const DERIVED = new Set<Metric>(['creature', 'player', 'den']);
 export interface Quest { id: string; metric: Metric; goal: number; name: string; how: string; /** For you and for the animal you are. */ xp: number }
 const Q = (id: string, metric: Metric, goal: number, name: string, how: string, xp: number): Quest => ({ id, metric, goal, name, how, xp });
@@ -26,6 +26,7 @@ export const LADDERS: readonly (readonly Quest[])[] = [
   ladder('survive', 'Great Escape', (n) => `Get away from predators ${n} ${n === '1' ? 'time' : 'times'}`, [[1, 60], [5, 150], [20, 350], [60, 800]]), ladder('evolve', 'New Life', (n) => `Grow up ${n} ${n === '1' ? 'stage' : 'stages'}. Animals, then Start young`, [[1, 80], [4, 200], [8, 400]]),
   ladder('micro', 'Tiny Explorer', (n) => (n === '1' ? 'Open the Micro-Lens and look around' : `Visit ${n} Micro-Lens levels, all the way to atoms`), [[1, 50], [5, 200]]), ladder('be', 'Many Lives', (n) => `Be ${n} different animals`, [[3, 60], [10, 180], [20, 400]]),
   ladder('find', 'Treasure Bag', (n) => `Find ${n} hidden ${n === '1' ? 'treasure' : 'treasures'} for your den`, [[1, 60], [6, 150], [15, 350], [30, 700]]), ladder('creature', 'Star Trainer', (n) => `Train one animal to level ${n}`, [[5, 60], [15, 150], [40, 400], [100, 1000]]), ladder('den', 'Decorator', (n) => `Put ${n} things in your Home Den`, [[3, 50], [10, 150]]),
+  ladder('absorb', 'Tiny Appetite', (n) => `Eat ${n} nutrients as a microbe, inside an animal`, [[5, 60], [40, 160], [150, 400]]), ladder('microbe', 'Inner Space', (n) => `Finish ${n === '1' ? 'a microbe quest' : `${n} microbe quests`} and swim out again`, [[1, 120], [4, 300]]),
 ];
 export const LADDER_QUESTS = LADDERS.flat();
 export const questById = (id: string) => LADDER_QUESTS.find((q) => q.id === id) ?? ALL_DAILY.find((q) => q.id === id);
@@ -36,7 +37,7 @@ export const BADGES: readonly Badge[] = [
   B('explorer', 'Explorer', 'Discover 5 landmarks', 'landmark', 5, '#6cf6ff'), B('globetrotter', 'Globetrotter', 'Discover 12 landmarks', 'landmark', 12, '#4fb3ff'), B('marathon', 'Marathon Swimmer', 'Travel 5,000 metres', 'swim', 5000, '#7be0a8'), B('migrator', 'Great Migrator', 'Travel 25,000 metres', 'swim', 25000, '#3fcf8e'),
   B('slippery', 'Slippery', 'Get away 3 times', 'survive', 3, '#ffb84d'), B('untouchable', 'Untouchable', 'Get away 25 times', 'survive', 25, '#ff7a5c'), B('grownup', 'All Grown Up', 'Grow 2 life stages', 'evolve', 2, '#c9f07a'), B('atomic', 'Down to the Atoms', 'Visit all 5 Micro-Lens levels', 'micro', 5, '#b78cff'),
   B('shifter', 'Shape Shifter', 'Be 8 different animals', 'be', 8, '#ff8be4'), B('collector', 'Collector', 'Find 10 treasures', 'find', 10, '#ffd75e'), B('trainer', 'Trainer', 'An animal at level 10', 'creature', 10, '#8fd8ff'), B('champion', 'Champion', 'An animal at level 50', 'creature', 50, '#ff9a2e'),
-  B('legend', 'Living Legend', 'An animal at level 100', 'creature', 100, '#fff3c4'), B('rising', 'Rising Star', 'Reach player level 10', 'player', 10, '#ffe08a'), B('helper', 'Daily Hero', 'Finish 7 daily quests', 'daily', 7, '#59e8a6'), B('cosy', 'Cosy Home', 'Put 8 things in your den', 'den', 8, '#ff9a8a'),
+  B('legend', 'Living Legend', 'An animal at level 100', 'creature', 100, '#fff3c4'), B('rising', 'Rising Star', 'Reach player level 10', 'player', 10, '#ffe08a'), B('helper', 'Daily Hero', 'Finish 7 daily quests', 'daily', 7, '#59e8a6'), B('cosy', 'Cosy Home', 'Put 8 things in your den', 'den', 8, '#ff9a8a'), B('inner', 'Inner Explorer', 'Go inside 3 different animals as a microbe', 'host', 3, '#5dffc8'),
 ];
 
 export type Gate = { by: 'player' | 'creature' | 'badges' | 'quests'; n: number } | null;

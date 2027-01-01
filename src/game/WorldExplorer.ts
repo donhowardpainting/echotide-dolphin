@@ -1,3 +1,4 @@
+import { updates } from '../core/updates';
 import { Vector3 } from 'three';
 import { isInsect } from '../core/forms';
 import { depthOf, moodAt, zoneAt, DEEPEST } from '../core/depthZones';
@@ -47,7 +48,7 @@ export class WorldExplorer {
   constructor(private readonly g: Game) {
     const root = g.hud.root, R = g.reef; this.hud = new ExplorationHUD(root); this.map = new WorldMapModal(root, this.log, this.save.regions, g.lens.log); this.mini = new Minimap(root); this.beacon = new SonarBeacon(R.scene); this.veil.className = 'warp'; root.prepend(this.veil); this.seas = new RegionStreamer(); this.crossing = new Crossing(g, () => this.here, () => this.detail); this.wonders = new WondersManager(g, () => this.here);
     R.onHome = () => this.home(); this.hud.onMap = () => { g.input.onGesture(); this.open(true, 'map'); }; this.mini.onOpen = this.hud.onMap; this.mini.onZoom = () => g.input.onGesture(); this.mini.onThumb = (e) => g.input.through(e, () => { /* the button's own click opens it */ }); this.hud.onSonar = () => { g.input.onGesture(); this.sound(); }; const M = this.map; M.onGesture = () => g.input.onGesture();
-    M.onToggle = (on) => { if (on) g.quest.close(); g.sheeted(); if (!on) g.focus(); }; M.onTravel = (id) => { M.toggle(false); this.travel(id); }; M.onVoyage = (id) => { M.toggle(false); this.voyage(id); }; M.onSwim = (id) => { M.toggle(false); this.swim(id); }; M.onQuality = (q) => this.setQuality(q); M.onLens = (id) => { M.toggle(false); g.lens.visit(id); }; addEventListener('keydown', (e) => this.key(e), true); this.load(HOME_REGION);
+    M.onToggle = (on) => { if (on) { updates.try('travel'); g.quest.close(); } g.sheeted(); if (!on) g.focus(); }; M.onTravel = (id) => { M.toggle(false); this.travel(id); }; M.onVoyage = (id) => { M.toggle(false); this.voyage(id); }; M.onSwim = (id) => { M.toggle(false); this.swim(id); }; M.onQuality = (q) => this.setQuality(q); M.onLens = (id) => { M.toggle(false); g.lens.visit(id); }; addEventListener('keydown', (e) => this.key(e), true); this.load(HOME_REGION);
   }
   get region() { return REGIONS[this.here]; } get here(): RegionId { return this.seas.active ?? HOME_REGION; } get abroad() { return this.here !== HOME_REGION; } /** The sea being crossed into, or this one. */ get bound() { return this.crossing.to ?? this.here; }
   // ------------------------------------------------------------ the open sea

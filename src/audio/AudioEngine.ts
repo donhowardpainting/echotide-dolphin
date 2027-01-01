@@ -301,6 +301,7 @@ export class AudioEngine {
   summon(kind: string, size: number) { this.nemesis(); if (kind === 'trex') this.voice('trex', 0.9, 1); else if (kind === 'lion') this.voice('lion', 0.9, 1); else if (WARNS[kind]) this.voice(WARNS[kind]!, 0.9, clamp(size / 6, 0.7, 1.4)); }
   /** The rally: this body's own voice, long and twice over. */
   whistle(form: FormId) { const v: Partial<Record<FormId, VoiceName>> = { whale: 'whale', orca: 'orca', lion: 'lion-grunt', trex: 'trex-growl', velociraptor: 'raptor', pteranodon: 'pteranodon', bird: 'gull', mosasaurus: 'mosasaur', crab: 'crab' }, n = v[form] ?? 'whistle'; this.voice(n, 1.3); if (n !== 'whale') this.voice(n, 1.1, 1, 0.75); [0, 7, 12].forEach((s, i) => this.tone(hz(294, s), hz(294, s), 1.1, 0.05, { at: 0.15 + i * 0.16, atk: 0.05, wet: 1.1, ui: true })); }
+  /** Lub-dub, from the inside: 0..1 how near the heart is. */ heartbeat(k: number) { this.tone(58, 36, 0.24, 0.6 * k, { ui: true, atk: 0.008 }); this.tone(50, 32, 0.28, 0.42 * k, { ui: true, at: 0.24, atk: 0.01 }); }
   chime(n: number) { this.bell(hz(523, PENTA[Math.min(10, n)]), 0.075); }
   cosmic() { [0, 4, 7, 12, 16, 19, 24, 28].forEach((k, i) => this.bell(hz(196, k), 0.12, i * 0.09)); }
 }
